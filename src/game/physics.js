@@ -1,17 +1,47 @@
 import { TAU, clamp, mix, smooth, random } from '../core/math.js';
 import { LANE, LEVEL, FORK_AT } from '../data/constants.js';
 
+// Physical profiles follow the same order as colors and rivalShip geometry.
+const makeProfile = (mass, kmh, accelerationTime, straightTime, diagonalTime) =>
+  Object.freeze({
+    mass: mass * 1000,
+    maxSpeed: kmh / 3.6,
+    accelerationTime,
+    straightTime,
+    diagonalTime,
+  });
+
+export const playerProfile = makeProfile(15, 900, 30, 1, 1.5);
+
+export const rivalProfiles = Object.freeze([
+  makeProfile(17, 807, 20, 1.3, 1.9),
+  makeProfile(14, 880, 27, 0.8, 1.5),
+  makeProfile(13.5, 910, 35, 1.1, 1.7),
+]);
+
+export function profile(v, player = null, bots = []) {
+  if (player && v === player) return playerProfile;
+  return rivalProfiles[v.profileIndex ?? Math.max(0, bots.indexOf(v)) % 3] || rivalProfiles[0];
+}
+
+export function rivalCruise(b, race, player = null, bots = []) {
+  const p = profile(b, player, bots);
+  return race.kind === 'highway'
+    ? Math.min(p.maxSpeed, (b.cruise ?? b.v) * (1 + 0.10 * Math.sin(race.time * 0.085 + (b.pulse ?? 0))))
+    : p.maxSpeed;
+}
+
 export function vehicle(x, y, z) {
   return { x, y, z, v: 0, col: x, row: y, move: null, cool: 0, next: 3 + random() * 4 };
 }
 
-export function shift(v, dx, dy, race) {
+export function shift(v, dx, dy, race, vehicleProfile = playerProfile) {
   if (v.move || v.cool > 0) return;
   const x = clamp(v.col + Math.sign(dx), -1, 1);
   const y = race?.kind === 'fork' && race.branch === 'small' ? 0 : clamp(v.row + Math.sign(dy), -1, 1);
   if (x === v.col && y === v.row) return;
   const diagonal = x !== v.col && y !== v.row;
-  const loss = diagonal ? 0.10 : (y === v.row && v.row === -1 ? 0.06 : 0);
+  const loss = diagonal ? 0.10 : y === v.row && v.row === -1 ? 0.06 : 0;
   v.move = {
     loss,
     x0: v.x,
@@ -19,13 +49,13 @@ export function shift(v, dx, dy, race) {
     x,
     y,
     t: 0,
-    d: diagonal ? 1.5 : 1,
+    d: diagonal ? vehicleProfile.diagonalTime : vehicleProfile.straightTime,
   };
   v.col = x;
   v.row = y;
 }
 
-export function stepMove(v, dt, isPlayer = false) {
+export function stepMove(v, dt, cooldownSeconds = 0.25) {
   v.cool = Math.max(0, v.cool - dt);
   const m = v.move;
   if (!m) return;
@@ -35,7 +65,7 @@ export function stepMove(v, dt, isPlayer = false) {
   v.y = mix(m.y0, m.y, f);
   if (m.t + 1e-9 >= m.d) {
     v.move = null;
-    v.cool = isPlayer ? 0.24 : 0.25;
+    v.cool = cooldownSeconds;
   }
 }
 
@@ -47,7 +77,7 @@ export function advance(v, target, accel, decel, dt) {
   let loss = 0;
   if (m) {
     const fraction = clamp((m.t + dt) / m.d, 0, 1);
-    const depth = m.loss ?? (m.x !== m.x0 && m.y !== m.y0 ? 0.10 : (m.y === m.y0 && m.y === -1 ? 0.06 : 0));
+    const depth = m.loss ?? (m.x !== m.x0 && m.y !== m.y0 ? 0.10 : m.y === m.y0 && m.y === -1 ? 0.06 : 0);
     loss = depth * smooth(Math.min(1, fraction / 0.18, (1 - fraction) / 0.18));
   }
   v.v = v.driveSpeed * (1 - loss);
@@ -61,9 +91,9 @@ export function forkOffset(z, branch) {
 }
 
 export function makeFields(length, rng = Math.random) {
-  if (length !== 10000) return [];
-  return [0, 1].map((i) => ({
-    z: Math.round((i ? 6000 : 2600) + rng() * 2000),
+  if (length !== 15000) return [];
+  return [1950, 5100, 8550, 12000].map((start) => ({
+    z: Math.round(start + rng() * 1000),
     col: rng() < 0.5 ? -1 : 0,
     row: rng() < 0.5 ? -1 : 0,
     seed: Math.floor(rng() * 2147483647),
@@ -79,6 +109,7 @@ export function traffic() {
     const cell = i % 9;
     const z = 100 + (i + random() * 0.7) * 650;
     const b = vehicle((cell % 3) - 1, Math.floor(cell / 3) - 1, z);
+    b.profileIndex = i % 3;
     b.cruise = 50 + random() * 125;
     b.v = b.cruise;
     b.pulse = random() * TAU;

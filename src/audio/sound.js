@@ -18,6 +18,7 @@ export function bindSound() {
       state.sound = !state.sound;
       $('sound').setAttribute('aria-pressed', String(state.sound));
       $('sound').title = state.sound ? 'Выключить звук' : 'Включить звук';
+      $('soundLabel').textContent = $('sound').title;
     } catch {
       // Ignore Web Audio restrictions if AudioContext cannot start.
     }

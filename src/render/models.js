@@ -1,57 +1,86 @@
-import { TAU } from '../core/math.js';
+import { TAU, clamp } from '../core/math.js';
 import { state } from '../core/state.js';
 import { HANGAR_FLOOR, RIVAL_COLORS } from '../data/constants.js';
+import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../data/hullMesh.js';
 import { pilotCoords, pilotFaces } from '../data/pilotMesh.js';
-import { poly, lamp, tint } from './engine3d.js';
+import { clipFace, poly, lamp, tint } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
 
-// Crimson Starwing QUAD EDITION. Every ship panel has four corners.
-// The GPU may internally rasterize quads as triangles, but each panel is a seamless single color.
-export function ship(o, col = '#d83934', hero = true) {
-  // The delta deck and its dark lower chine share one swept perimeter.
-  for (const side of [-1, 1]) {
-    for (const z of [-1.72, 0.62]) {
-      const x = side * (z < 0 ? 1.15 : 0.49);
-      hull(o, [[x - 0.29, z - 0.39], [x + 0.29, z - 0.39], [x + 0.30, z + 0.27], [x, z + 0.53], [x - 0.30, z + 0.27]], -0.34, 0.095, '#55515b', 1.14);
-      box(o, x, z - 0.19, 0.43, 0.46, -0.42, -0.33, '#292732', 0.90);
-      box(o, x, z - 0.43, 0.29, 0.035, -0.393, -0.345, '#adfff7');
-      lamp([o[0] + x, o[1] - 0.36, o[2] + z - 0.451]);
+export function lowerWires(o, swayAmount = 1, underLight = 0) {
+  const first = state.faces.length;
+  for (let n = 0; n < lowerSockets.length; n++) {
+    const [x, y, z] = lowerSockets[n];
+    let previous;
+    box(o, x, z, 0.11, 0.13, y - 0.035, y + 0.045, '#343035');
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      const sway = swayAmount * t * t * 0.047 * Math.sin(state.clock * (5.7 + n) + n * 2 + t * 3);
+      const center = [
+        o[0] + x + (n - 1) * 0.20 * t + sway,
+        o[1] + y - (0.18 + n * 0.035) * Math.sin(t * Math.PI * 0.74),
+        o[2] + z - (0.67 + 0.14 * n) * t,
+      ];
+      const ring = Array.from({ length: 6 }, (_, j) => [
+        center[0] + 0.027 * Math.cos((TAU * j) / 6),
+        center[1] + 0.027 * Math.sin((TAU * j) / 6),
+        center[2],
+      ]);
+      if (previous) {
+        for (let j = 0; j < 6; j++) {
+          const k = (j + 1) % 6;
+          poly(
+            [previous[j], previous[k], ring[k], ring[j]],
+            i === 10 ? '#c08759' : j < 3 ? ['#504952', '#633743', '#50525a'][n] : '#25242a'
+          );
+        }
+      }
+      previous = ring;
     }
-    lamp([o[0] + side * 1.31, o[1] + 0.40, o[2] - 2.474]);
+    poly(previous, '#d3a075');
   }
-  const outline = [[-1.95, -2.45], [1.95, -2.45], [0.11, 3.48], [-0.11, 3.48]];
-  hull(o, outline, 0.02, 0.23, '#262b31', 1);
-  hull(o, outline, 0.23, 0.44, col, 0.975);
-  for (const side of [-1, 1]) {
-    const panel = [[side * 1.80, -2.32], [side * 0.67, -2.32], [side * 0.37, 0.90], [side * 0.56, 1.54]];
-    hull(o, panel, 0.446, 0.49, side < 0 && hero ? '#92938c' : '#802d34', 0.98);
-    hull(o, [[side * 1.43, -2.40], [side * 1.24, -2.40], [side * 0.85, -0.60], [side * 0.96, -0.45]], 0.492, 0.515, '#9effe9', 1);
-    box(o, side * 1.31, -2.44, 0.22, 0.06, 0.26, 0.50, '#9effe9');
-    for (let j = 0; j < 4; j++) box(o, side * 0.92, -2.12 + j * 0.18, 0.36, 0.07, 0.493, 0.51, '#35383c');
+  if (underLight) {
+    for (let i = first; i < state.faces.length; i++) state.faces[i].glow = 0.15 * underLight;
   }
-  // A continuous teardrop fairing runs from the aft deck into the nose.
-  const sections = 16;
-  const arches = 8;
-  const surface = (i, j) => {
-    const t = i / sections;
-    const arc = (j * Math.PI) / arches;
-    const profile = Math.sin(Math.PI * t);
-    const width = 0.58 * profile * (1.20 - 0.38 * t);
-    return [o[0] + width * Math.cos(arc), o[1] + 0.448 + 0.46 * profile * profile * Math.sin(arc), o[2] - 2.30 + 4.68 * t];
-  };
-  for (let i = 0; i < sections; i++) {
-    for (let j = 0; j < arches; j++) {
-      const glass = i >= 5 && i <= 11 && j >= 1 && j < 7;
-      const light = 0.60 + 0.38 * Math.sin(((j + 0.5) * Math.PI) / arches) + 0.10 * Math.cos(((i + 0.5) * Math.PI) / sections);
-      poly([surface(i, j), surface(i + 1, j), surface(i + 1, j + 1), surface(i, j + 1)], tint(glass ? '#48616b' : col, light));
+}
+
+export function ship(o, swayAmount = 1, underLight = 0) {
+  const points = [];
+  for (let i = 0; i < hullXYZ.length; i += 3) {
+    points.push([o[0] + hullXYZ[i] / 4000, o[1] + hullXYZ[i + 1] / 4000, o[2] + hullXYZ[i + 2] / 4000]);
+  }
+  for (let i = 0; i < hullPanels.byteLength; i += 9) {
+    const indices = [0, 2, 4, 6].map((offset) => hullPanels.getUint16(i + offset, true));
+    const tile = i / 9;
+    const tx = (tile % 48) * 40 + 4.5;
+    const ty = Math.floor(tile / 48) * 40 + 4.5;
+    const uv = [
+      [tx, ty],
+      [tx + 31, ty],
+      [tx + 31, ty + 31],
+      [tx, ty + 31],
+    ].map(([u, v]) => [u / 2048, v / 2048, -1]);
+    const p = clipFace(
+      indices.map((k) => points[k]),
+      state.atlasPixels ? uv : null
+    );
+    if (p.length >= 3) {
+      let glow = 0;
+      if (underLight) {
+        const localY = indices.reduce((sum, k) => sum + hullXYZ[k * 3 + 1] / 4000, 0) / 4;
+        const localZ = indices.reduce((sum, k) => sum + hullXYZ[k * 3 + 2] / 4000, 0) / 4;
+        const localX = indices.reduce((sum, k) => sum + hullXYZ[k * 3] / 4000, 0) / 4;
+        const proximity = Math.max(
+          ...lowerSockets.map(([x, y, z]) => Math.exp(-((localX - x) ** 2 + (localY - y) ** 2 + (localZ - z) ** 2) / 1.3))
+        );
+        glow = underLight * clamp((0.09 - localY) / 0.30, 0, 1) * (0.035 + 0.12 * proximity);
+      }
+      state.faces.push({ p, color: hullEnamel[hullPanels.getUint8(i + 8)], glow });
     }
   }
-  if (hero) {
-    hull(o, [[-1.32, -1.44], [-0.99, -1.16], [-1.13, -1.19], [-0.88, -0.65], [-1.25, -1.04], [-1.10, -1.03]], 0.516, 0.525, '#24262b');
-    for (let k = 0; k < 3; k++) hull(o, [[0.64 + k * 0.23, -1.53], [0.80 + k * 0.23, -1.54], [0.63 + k * 0.23, -1.16]], 0.519, 0.526, '#f1d7ad');
-    const wob = 0.045 * Math.sin(state.clock * 8);
-    box(o, -1.46, -1.96, 0.055, 0.08, 0.49, 0.84 + wob, '#a1a6a5');
-    box(o, -1.46, -1.96, 0.085, 0.11, 0.84 + wob, 0.90 + wob, '#ffad62');
+  lowerWires(o, swayAmount, underLight);
+  for (const [x, y, z] of hullOutlets) {
+    box(o, x, z - 0.027, 0.25, 0.06, y - 0.034, y + 0.034, '#a8fff3');
+    lamp([o[0] + x, o[1] + y, o[2] + z - 0.061]);
   }
 }
 

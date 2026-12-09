@@ -1,12 +1,89 @@
-import { TAU, clamp, mix, smooth } from '../core/math.js';
+import { TAU, clamp, smooth } from '../core/math.js';
 import { state } from '../core/state.js';
 import { LANE, LEVEL, FORK_AT } from '../data/constants.js';
+import { hullOutlets } from '../data/hullMesh.js';
 import { forkOffset } from '../game/physics.js';
-import { cameraAt, project, poly, paint, line } from './engine3d.js';
+import { $ } from '../ui/dom.js';
+import { cameraAt, project, viewPoint, clipFace, poly, paint, line } from './engine3d.js';
 import { hull, box } from './primitives.js';
 import { ship, rivalShip } from './models.js';
 
 const wreckageCache = new WeakMap();
+
+const gridFrame = new Image();
+let gridFrameLoaded = false;
+function ensureGridFrame() {
+  if (gridFrameLoaded) return;
+  gridFrameLoaded = true;
+  gridFrame.src = getComputedStyle(document.documentElement)
+    .getPropertyValue('--frame-cyan')
+    .trim()
+    .replace(/^url\(["']?|["']?\)$/g, '');
+}
+
+const gridFeeds = Array.from({ length: 3 }, () => {
+  const c = document.createElement('canvas');
+  c.width = 480;
+  c.height = 240;
+  return c;
+});
+let lastFeedTime = -1;
+
+const gridScreenSlots = [[-39, 21.6], [0, 30.24], [39, 21.6]];
+const screenSlots = [
+  [-115, 14], [-66, 14], [-27, 23], [24, 23], [72, 14],
+  [115, 14], [109, 51], [-99, 52], [-44, 60], [42, 60],
+];
+
+// One repeat of the five-sided mesh, including the edges cut by the tile seam.
+const guardPattern = [
+  [[34, 0], [23, 23], [45, 34], [67, 23], [56, 0]], [[34, 0], [56, 0]],
+  [[0, 11], [23, 23], [11, 45], [0, 45]], [[67, 23], [79, 45], [90, 45]], [[67, 23], [90, 11]],
+  [[45, 34], [45, 56]], [[11, 45], [23, 67], [0, 79]], [[79, 45], [67, 67], [90, 79]],
+  [[23, 67], [45, 56], [67, 67], [56, 90]], [[23, 67], [34, 90]], [[0, 0], [0, 11]], [[0, 79], [0, 90]],
+];
+const guardRadius = 23;
+const guardAxisY = 7.5;
+const guardStep = 5;
+const guardNodes = [];
+const guardEdges = [];
+{
+  const indices = new Map();
+  const bands = 15;
+  function node(band, [z, u]) {
+    const key = (band * 90 + u) * 100 + z;
+    if (!indices.has(key)) {
+      const rimExtension = 0.1;
+      const angle = ((Math.PI + 2 * rimExtension) * (band + u / 90)) / bands - rimExtension;
+      indices.set(key, guardNodes.length);
+      guardNodes.push({ x: -Math.cos(angle), y: -Math.sin(angle), arc: angle * guardRadius, z: (z / 90) * guardStep });
+    }
+    return indices.get(key);
+  }
+  for (let band = 0; band < bands; band++) {
+    for (const path of guardPattern) {
+      const ids = path.map((point) => node(band, point));
+      for (let i = 1; i < ids.length; i++) guardEdges.push([ids[i - 1], ids[i]]);
+    }
+  }
+}
+
+const wallProfile = Array.from({ length: 31 }, (_, i) => {
+  const a = ((Math.PI + 0.2) * i) / 30 - 0.1;
+  return [-guardRadius * Math.cos(a), guardAxisY - guardRadius * Math.sin(a)];
+});
+
+function speedBlend() {
+  // Keep the lane lamps' original 640-700 km/h transition unchanged.
+  const t = clamp((state.player.v * 3.6 - 640) / 60, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function guardBlend() {
+  // The guard mesh only becomes a translucent wall close to 850 km/h.
+  const t = clamp((state.player.v * 3.6 - 700) / 150, 0, 1);
+  return smooth(t);
+}
 
 export function forkPoint(x, y, distance, branch) {
   const { race, player } = state;
@@ -24,6 +101,227 @@ export function ringPoint(x, y, distance) {
   const radius = race.length / TAU;
   const angle = distance / radius;
   return [radius - (radius - x) * Math.cos(angle), y, (radius - x) * Math.sin(angle)];
+}
+
+export function onStartingGrid() {
+  return state.race?.kind === 'orbit' && state.phase === 'countdown' && state.player.z < 1;
+}
+
+function drawGridFrame() {
+  ensureGridFrame();
+  if (!gridFrame.complete || !gridFrame.naturalWidth) return;
+  const { ctx } = state;
+  const xs = [0, 58, gridFrame.naturalWidth - 58, gridFrame.naturalWidth];
+  const ys = [0, 50, gridFrame.naturalHeight - 52, gridFrame.naturalHeight];
+  const dx = [0, 23, 457, 480];
+  const dy = [0, 23, 217, 240];
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  for (let y = 0; y < 3; y++) {
+    for (let x = 0; x < 3; x++) {
+      ctx.drawImage(gridFrame, xs[x], ys[y], xs[x + 1] - xs[x], ys[y + 1] - ys[y], dx[x], dy[y], dx[x + 1] - dx[x], dy[y + 1] - dy[y]);
+    }
+  }
+  ctx.restore();
+}
+
+export function updateGridFeed() {
+  if (state.clock - lastFeedTime < 1 / 15) return;
+  lastFeedTime = state.clock;
+  const saved = [state.ctx, state.W, state.H, state.camera, state.fx, state.fy, state.focal, state.faces, state.glints];
+  try {
+    const count = clamp(Math.ceil(state.elapsed), 1, 3);
+    for (let shot = 0; shot < 3; shot++) {
+      state.ctx = gridFeeds[shot].getContext('2d');
+      state.W = 480;
+      state.H = 240;
+      state.faces = [];
+      state.glints = [];
+      const ctx = state.ctx;
+      ctx.clearRect(0, 0, state.W, state.H);
+      ctx.fillStyle = 'rgba(11,78,113,.25)';
+      ctx.fillRect(0, 0, state.W, state.H);
+      if (shot !== 1) {
+        const angle = (shot === 0 ? 2.55 : -1.04) + 0.12 * (3 - state.elapsed);
+        cameraAt([0, 1.7, 0], 29, angle, shot === 0 ? 0.31 : 0.65, state.W * 0.5, state.H * 0.57, 295);
+        for (let edge = -1.5; edge <= 1.5; edge++) line([edge * LANE, -1.5, -22], [edge * LANE, -1.5, 30], '#377b92', 1);
+        for (const [i, b] of state.bots.entries()) {
+          if (b.destroyedAt == null) rivalShip([b.x * LANE, b.y * LEVEL, b.z - state.player.z], i % 3);
+        }
+        ship([state.player.x * LANE, state.player.y * LEVEL, 0]);
+        ctx.globalAlpha = 0.64;
+        paint();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = 'rgba(20,28,47,.20)';
+        ctx.fillRect(12, 8, state.W - 24, 29);
+        ctx.fillStyle = '#9af5ff';
+        ctx.font = 'bold 16px monospace';
+        ctx.fillText('ПРЯМОЙ ЭФИР / КАМЕРА 0' + (shot === 0 ? 1 : 2), 24, 29);
+      } else {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#9af5ff';
+        ctx.font = 'bold 22px monospace';
+        ctx.fillText('ДО СТАРТА', state.W / 2, 38);
+        ctx.shadowColor = '#22cfff';
+        ctx.shadowBlur = 18;
+        ctx.font = 'bold 150px monospace';
+        ctx.fillText(String(count), state.W / 2, 190);
+        ctx.shadowBlur = 0;
+      }
+      drawGridFrame();
+    }
+  } finally {
+    [state.ctx, state.W, state.H, state.camera, state.fx, state.fy, state.focal, state.faces, state.glints] = saved;
+  }
+}
+
+function drawGridScreen(dz, index) {
+  const [angle, w] = gridScreenSlots[index];
+  const aRad = (angle * Math.PI) / 180;
+  const radius = 45;
+  const x = radius * Math.sin(aRad);
+  const z = dz + radius * Math.cos(aRad);
+  const h = (w * 190) / 360;
+  const cy = 12.8;
+  const corners = [
+    [-w / 2, cy + h / 2],
+    [w / 2, cy + h / 2],
+    [w / 2, cy - h / 2],
+    [-w / 2, cy - h / 2],
+  ].map(([u, y]) => project(ringPoint(x + u * Math.cos(aRad), y, z - u * Math.sin(aRad))));
+  if (corners.some((p) => !p)) return;
+  const [a, b, c, d] = corners;
+  const { ctx } = state;
+  for (const [origin, right, lower, points] of [
+    [a, b, d, [a, b, d]],
+    [[b[0] + d[0] - c[0], b[1] + d[1] - c[1]], b, d, [b, c, d]],
+  ]) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(...points[0].slice(0, 2));
+    for (const p of points.slice(1)) ctx.lineTo(p[0], p[1]);
+    ctx.closePath();
+    ctx.clip();
+    ctx.transform((right[0] - origin[0]) / 480, (right[1] - origin[1]) / 480, (lower[0] - origin[0]) / 240, (lower[1] - origin[1]) / 240, origin[0], origin[1]);
+    ctx.drawImage(gridFeeds[index], 0, 0);
+    ctx.restore();
+  }
+}
+
+export function drawFinishProjectors() {
+  const { race, player, finishFilm, phase } = state;
+  const orbit = race.kind === 'orbit';
+  const dz = orbit ? (player.z < race.length / 2 ? 0 : race.length) + 7 - player.z : (finishFilm?.z ?? player.z) - player.z + 24;
+  if (Math.abs(dz) > 430) return;
+  if (onStartingGrid()) for (let i = 0; i < 3; i++) drawGridScreen(dz, i);
+  for (const side of [-1, 1]) {
+    const foot = ringPoint(side * 20, 0, dz);
+    box(foot, 0, 0, 1.2, 1.3, -9, 10.6, '#263e52');
+    box(foot, 0, -0.7, 0.17, 0.11, -8, 10.7, '#74eaff');
+    box(foot, 0, 0, 1.65, 1.55, 10.5, 11.2, '#a0f6ff');
+  }
+  if (phase !== 'result') return;
+}
+
+export function positionFinishScreens() {
+  const film = state.finishFilm;
+  const { player, fx, fy, focal } = state;
+  for (const [i, el] of film.screens.entries()) {
+    const isCongrats = el.classList.contains('finish-congratulations');
+    const [az, elv] = (isCongrats ? [0, 43] : screenSlots[i]).map((v) => (v * Math.PI) / 180);
+    const r = isCongrats ? 32 : 26;
+    const c = Math.cos(az);
+    const s = Math.sin(az);
+    const x = film.x + r * s * Math.cos(elv);
+    const y = film.y + r * Math.sin(elv);
+    const dz = film.z - player.z + r * c * Math.cos(elv);
+    const width = isCongrats ? 34 : i === 0 ? 24.8 : 21.6;
+    const height = (width * el.offsetHeight) / 360;
+    const corner = (u, v) => viewPoint(ringPoint(x + (u - 0.5) * width * c, y + (0.5 - v) * height, dz - (u - 0.5) * width * s));
+    const homogeneous = ([hx, hy, hz]) => [fx * hz + focal * hx, fy * hz - focal * hy, hz];
+    const [o, a, b] = [corner(0, 0), corner(1, 0), corner(0, 1)].map(homogeneous);
+    if (Math.min(o[2], a[2], b[2]) <= 0.22) {
+      el.style.opacity = 0;
+      continue;
+    }
+    const u = a.map((n, k) => (n - o[k]) / 360);
+    const v = b.map((n, k) => (n - o[k]) / el.offsetHeight);
+    const matrix = [u[0], u[1], 0, u[2], v[0], v[1], 0, v[2], 0, 0, 1, 0, o[0], o[1], 0, o[2]];
+    el.style.transform = 'matrix3d(' + matrix.join(',') + ')';
+    el.style.opacity = isCongrats ? 0.72 * clamp(film.age * 3, 0, 1) : clamp((film.age - i * 0.045) * 3, 0, 1);
+  }
+}
+
+export function photographWinnerLinelead(botIndex, view = { a: -0.44, e: 0.65, d: 8.3 }) {
+  const oldCamera = state.camera;
+  const oldFx = state.fx;
+  const oldFy = state.fy;
+  const oldFocal = state.focal;
+  const oldFaces = state.faces;
+  const oldGlints = state.glints;
+  const oldOffset = state.displayOffset;
+  const { ctx, canvas, W, H } = state;
+  try {
+    state.faces = [];
+    state.glints = [];
+    state.displayOffset = [0, 0, 0];
+    ctx.save();
+    const fade = ctx.createLinearGradient(0, 0, W, H);
+    fade.addColorStop(0, '#071522');
+    fade.addColorStop(0.56, '#1b2e43');
+    fade.addColorStop(1, '#130a28');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(82,224,255,.15)';
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 9; k++) {
+      const y = H * 0.65 + k * k * H * 0.006;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    cameraAt([0, 0, 0], view.d, view.a, view.e, W * 0.5, H * 0.49, Math.min(H * 1.20, W * 1.25));
+    if (botIndex < 0) ship([0, 0, 0]);
+    else rivalShip([0, 0, 0], botIndex % 3);
+    paint();
+    const snapCanvas = document.createElement('canvas');
+    snapCanvas.width = 720;
+    snapCanvas.height = 440;
+    const cropW = Math.min(W * 0.99, H * 1.16 * (720 / 440));
+    const cropH = (cropW * 440) / 720;
+    snapCanvas
+      .getContext('2d')
+      .drawImage(
+        canvas,
+        ((W - cropW) / 2) * (canvas.width / W),
+        (H * 0.51 - cropH / 2) * (canvas.height / H),
+        cropW * (canvas.width / W),
+        cropH * (canvas.height / H),
+        0,
+        0,
+        720,
+        440
+      );
+    ctx.restore();
+    return snapCanvas.toDataURL('image/png');
+  } catch (e) {
+    console.warn('Фотография лайнлида:', e);
+    try {
+      ctx.restore();
+    } catch {
+      // ignore
+    }
+    return '';
+  } finally {
+    state.camera = oldCamera;
+    state.fx = oldFx;
+    state.fy = oldFy;
+    state.focal = oldFocal;
+    state.faces = oldFaces;
+    state.glints = oldGlints;
+    state.displayOffset = oldOffset;
+  }
 }
 
 export function drawForkSigns() {
@@ -165,13 +463,14 @@ export function drawTrails() {
   ctx.lineCap = 'round';
   ctx.globalCompositeOperation = 'lighter';
   [player, ...bots].forEach((v, i) => {
-    if (Math.abs(v.z - player.z) > 600 || v.v < 1) return;
+    if (v.destroyedAt != null || Math.abs(v.z - player.z) > 600 || v.v < 1) return;
     const history = trails[i] || [];
     const samples = history.concat([[v.x * LANE, v.y * LEVEL, v.z, race.time]]);
     for (const side of [-1, 1]) {
       let prev;
       for (const [x, y, z, time] of samples) {
-        const p = project(ringPoint(x + side * 1.31, y + (i ? 0.1 : 0.39), z - player.z - (i ? 2.51 : 2.44)));
+        const nozzle = i ? [side * 1.31, 0.1, -2.51] : hullOutlets[side < 0 ? 0 : 1];
+        const p = project(ringPoint(x + nozzle[0], y + nozzle[1], z - player.z + nozzle[2]));
         if (p && prev) {
           const opacity = clamp(1 - (race.time - time) / 0.53, 0, 1);
           const width = clamp((focal * 0.14) / p[2], 0.5, 9);
@@ -232,59 +531,207 @@ export function drawDebrisBlast(x, y) {
   ctx.restore();
 }
 
-export function raceScene() {
-  const { player, race, bots, particles, phase, elapsed, yaw, pitch, zoom, W, H, ctx, focal } = state;
-  const px = player.x * LANE;
-  const py = player.y * LEVEL;
-  cameraAt([px, py + 0.9, 2], 11 * zoom, yaw, pitch, W * 0.5, H * 0.57, Math.min(H * 0.91, W * 1.06));
-  const offset = player.z % 1.6;
-  const track = ringPoint;
-  for (const branch of race.kind === 'fork' ? ['large', 'small'] : ['large']) {
+function drawOrbitGuard() {
+  const { player, race, phase, elapsed, camera, ctx, focal } = state;
+  const blend = guardBlend() * (phase === 'wreck' ? Math.max(0, 1 - elapsed * 5) : 1);
+  const wave = phase === 'wreck' && elapsed < 2.4;
+  const sourceArc = guardRadius * Math.atan2(guardAxisY - player.y * LEVEL, -player.x * LANE);
+  const first = Math.floor((player.z - 185) / guardStep);
+  const last = Math.ceil((player.z + 185) / guardStep);
+  const radius = race.length / TAU;
+  for (let i = first; i < last; i++) {
+    const d = i * guardStep - player.z;
+    const fade = Math.max(0, 1 - Math.abs(d) / 185);
+    const center = ringPoint(0, guardAxisY, d);
+    if (camera.front.reduce((v, n, k) => v + n * (center[k] - camera.p[k]), 0) < -guardRadius - guardStep) continue;
+    if (blend > 0) {
+      const outline = [
+        ...wallProfile.map(([x, y]) => ringPoint(x, y, d)),
+        ...wallProfile.slice().reverse().map(([x, y]) => ringPoint(x, y, d + guardStep)),
+      ];
+      ctx.beginPath();
+      for (let j = 0; j < wallProfile.length - 1; j++) {
+        const k = outline.length - 1 - j;
+        const face = clipFace([outline[j], outline[j + 1], outline[k - 1], outline[k]]);
+        if (face.length < 3) continue;
+        ctx.moveTo(face[0][0], face[0][1]);
+        for (let h = 1; h < face.length; h++) ctx.lineTo(face[h][0], face[h][1]);
+        ctx.closePath();
+      }
+      ctx.fillStyle = 'rgba(90,201,255,' + 0.20 * blend * fade + ')';
+      ctx.fill();
+    }
+    const coords = [];
+    const crest = [];
+    const rotations = new Map();
+    for (const n of guardNodes) {
+      const dz = d + n.z;
+      let amplitude = 0;
+      if (wave && Math.abs(dz) < elapsed * 38 + 12) {
+        const lag = elapsed - Math.hypot(dz, n.arc - sourceArc) / 38;
+        if (lag >= 0) amplitude = Math.sin(lag * 20) * Math.exp(-lag * 3 - elapsed * 0.55);
+      }
+      const radial = guardRadius + 1.25 * amplitude;
+      const x = n.x * radial;
+      let rotation = rotations.get(n.z);
+      if (!rotation) {
+        rotation = [Math.cos(dz / radius), Math.sin(dz / radius)];
+        rotations.set(n.z, rotation);
+      }
+      coords.push(project([radius - (radius - x) * rotation[0], guardAxisY + n.y * radial, (radius - x) * rotation[1]]));
+      crest.push(Math.abs(amplitude));
+    }
+    function stroke(highlight) {
+      ctx.beginPath();
+      for (const [a, b] of guardEdges) {
+        const p = coords[a];
+        const q = coords[b];
+        if (!p || !q || (highlight && (crest[a] + crest[b]) * 0.5 < 0.17)) continue;
+        ctx.moveTo(p[0], p[1]);
+        ctx.lineTo(q[0], q[1]);
+      }
+      ctx.lineWidth = clamp((focal * 0.029) / Math.max(Math.abs(d), 6), 0.45, 1.8);
+      ctx.strokeStyle = 'rgba(92,213,255,' + fade * (1 - 0.44 * blend) * (highlight ? 0.49 : 0.30) + ')';
+      ctx.stroke();
+    }
+    stroke(false);
+    if (wave && Math.abs(d) < elapsed * 38 + 12) stroke(true);
+  }
+}
+
+function drawLaneLamps() {
+  const { player, race, ctx, W, H, focal } = state;
+  const blend = speedBlend();
+  const pitchMetres = 8;
+  const loop = race.kind === 'orbit';
+  const fork = race.kind === 'fork';
+  const first = Math.ceil((player.z - 104) / pitchMetres);
+  const last = Math.floor((player.z + 800) / pitchMetres);
+  const tierColors = ['115,187,248', '123,245,207', '191,147,239'];
+  for (const branch of fork ? ['large', 'small'] : ['large']) {
     if (race.branch && branch !== race.branch && player.z >= FORK_AT + 1000) continue;
-    for (let j = -1; j <= 1; j++) {
-      const intensity = Math.max(0, 1 - Math.abs(player.y - j));
-      const color = j === -1 ? '115,187,248' : j === 1 ? '191,147,239' : '123,245,207';
-      for (let k = -1.5; k <= 1.5; k++) {
-        let prev = null;
-        for (let n = -60; n <= 490; n++) {
-          const z = n * 1.6 - offset;
-          const worldZ = player.z + z;
-          if (race.kind === 'fork' && ((branch === 'small' && worldZ >= FORK_AT && j !== 0) || (branch === 'small' && worldZ < FORK_AT))) {
-            prev = null;
-            continue;
+    const end = fork ? (branch === 'small' ? 15000 : 30000) : race.length;
+    for (let row = -1; row <= 1; row++) {
+      if (branch === 'small' && row !== 0) continue;
+      const brightness = 0.21 + 0.79 * Math.max(0, 1 - Math.abs(player.y - row));
+      const color = tierColors[row + 1];
+      for (let index = first; index <= last; index++) {
+        const station = index * pitchMetres;
+        if ((!loop && (station < 0 || station > end)) || (branch === 'small' && station < FORK_AT)) continue;
+        const distance = station - player.z;
+        const periodic = loop ? ((index % (race.length / pitchMetres)) + race.length / pitchMetres) % (race.length / pitchMetres) : index;
+        const accent = periodic % 5 === 0;
+        for (let edge = -1.5; edge <= 1.5; edge++) {
+          const x = edge * LANE;
+          const y = row * LEVEL - 1.5;
+          if (blend > 0 && (loop || station + pitchMetres <= end)) {
+            const at = (offset) => (fork ? forkPoint(x, y, distance + offset, branch) : ringPoint(x, y, distance + offset));
+            const mid = project(at(pitchMetres / 2));
+            if (mid) {
+              line(
+                at(0),
+                at(pitchMetres * blend),
+                'rgba(' + color + ',' + brightness * blend * Math.min(1, 380 / mid[2]) + ')',
+                clamp((focal * 0.19) / mid[2], 0.8, 8)
+              );
+            }
+            if (blend === 1) continue;
           }
-          const p = project(race.kind === 'fork' ? forkPoint(k * LANE, j * LEVEL - 1.5, z, branch) : track(k * LANE, j * LEVEL - 1.5, z));
-          if (!p) {
-            prev = null;
-            continue;
-          }
-          const [x, y, d] = p;
-          if (prev && x > -30 && x < W + 30 && y > -30 && y < H + 30) {
-            const fade = Math.min(1, 200 / d);
-            const w = clamp((focal * 0.052) / d, 0.42, 4);
+          const screen = project(fork ? forkPoint(x, y, distance, branch) : ringPoint(x, y, distance));
+          if (!screen) continue;
+          const [sx, sy, d] = screen;
+          if (sx < -12 || sx > W + 12 || sy < -12 || sy > H + 12) continue;
+          const size = clamp((focal * (accent ? 0.13 : 0.095)) / d, 0.55, 7);
+          const alpha = (1 - blend) * brightness * Math.min(1, 380 / d);
+          ctx.fillStyle = 'rgba(' + color + ',' + alpha + ')';
+          ctx.beginPath();
+          ctx.arc(sx, sy, size, 0, TAU);
+          ctx.fill();
+          if (size > 1.5) {
+            ctx.fillStyle = 'rgba(' + color + ',' + 0.16 * alpha + ')';
             ctx.beginPath();
-            ctx.moveTo(mix(prev[0], x, 0.20), mix(prev[1], y, 0.20));
-            ctx.lineTo(x, y);
-            ctx.strokeStyle = 'rgba(' + color + ',' + fade * (0.14 + 0.81 * intensity) + ')';
-            ctx.lineWidth = w * (1 + intensity * 0.7);
-            ctx.stroke();
+            ctx.arc(sx, sy, size * 2, 0, TAU);
+            ctx.fill();
           }
-          prev = p;
         }
       }
     }
   }
+}
+
+function drawFinishForeground(shipFaces) {
+  const layer = $('finishShipForeground');
+  if (!layer) return;
+  const { canvas, W, H } = state;
+  if (layer.width !== canvas.width || layer.height !== canvas.height) {
+    layer.width = canvas.width;
+    layer.height = canvas.height;
+  }
+  const g = layer.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, layer.width, layer.height);
+  g.save();
+  g.scale(layer.width / W, layer.height / H);
+  g.beginPath();
+  for (const { p } of shipFaces) {
+    const pts = p.slice();
+    const area = pts.reduce((a, [x, y], i) => {
+      const [u, v] = pts[(i + 1) % pts.length];
+      return a + x * v - u * y;
+    }, 0);
+    if (area < 0) pts.reverse();
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (const q of pts.slice(1)) g.lineTo(q[0], q[1]);
+    g.closePath();
+  }
+  g.clip();
+  g.drawImage(canvas, 0, 0, W, H);
+  g.restore();
+}
+
+export function raceScene() {
+  const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
+  const px = player.x * LANE;
+  const py = player.y * LEVEL;
+  const followX = clamp(1 - (W / (W + H)) * 0.58, 0.56, 0.86);
+  cameraAt([px * followX, py * 0.73 + 0.9, 2], 11 * zoom, yaw, pitch, W * 0.5, H * 0.57, Math.min(H * 0.91, W * 1.06));
+  if (phase === 'result' && finishFilm) {
+    cameraAt([px, py + 0.8, 2], W < H ? 30 : 21, yaw, pitch, W * 0.5, H * 0.69, Math.min(H * 0.8, W * 0.76));
+    positionFinishScreens();
+  }
+  const track = ringPoint;
+  if (race.kind === 'orbit') drawOrbitGuard();
+  drawLaneLamps();
   if (race.kind === 'fork') drawForkSigns();
   drawGate();
   drawFields();
   drawTrails();
+  if (race.kind === 'orbit' || phase === 'result') drawFinishProjectors();
+  const firstShipFace = state.faces.length;
   for (let i = 0; i < bots.length; i++) {
     const b = bots[i];
     const z = b.z - player.z;
+    if (b.destroyedAt != null) {
+      const t = race.time - b.destroyedAt;
+      if (t >= 0 && t < 2.4 && Math.abs(z) < 800) {
+        for (const q of b.blast || []) {
+          const size = q.size * (1 - t / 2.4);
+          box(track(b.x * LANE + q.vx * t, b.y * LEVEL + q.vy * t, z + q.vz * t), 0, 0, size, size * 0.7, 0, size * 0.4, q.c);
+        }
+        if (t < 0.28) {
+          const p = track(b.x * LANE, b.y * LEVEL, z);
+          box(p, 0, 0, 2 * (1 - t / 0.28), 1.5 * (1 - t / 0.28), 0, 2 * (1 - t / 0.28), '#fff3a0');
+        }
+      }
+      continue;
+    }
     if (Math.abs(z) < 800) rivalShip(track(b.x * LANE, b.y * LEVEL, z), i % 3);
   }
+  const finishAge = phase === 'result' && finishFilm ? finishFilm.age : null;
+  const swayAmount = finishAge === null ? 1 : clamp(1 - finishAge / 10, 0, 1);
+  const underLight = finishAge === null ? 0 : smooth(clamp((finishAge - 9.65) / 0.35, 0, 1));
   if (phase !== 'wreck') {
-    ship([px, py, 0]);
+    ship([px, py, 0], swayAmount, underLight);
   } else {
     for (const q of particles) {
       const t = elapsed;
@@ -292,7 +739,9 @@ export function raceScene() {
       box(pos, 0, 0, q.size, q.size * 0.7, 0, q.size * 0.4, q.c);
     }
   }
+  const shipFaces = phase === 'result' ? state.faces.slice(firstShipFace) : null;
   paint();
+  if (shipFaces) drawFinishForeground(shipFaces);
   if (phase === 'wreck') drawDebrisBlast(px, py);
   if (phase === 'wreck' && elapsed < 0.4) {
     ctx.fillStyle = 'rgba(255,182,113,' + 0.48 * (1 - elapsed / 0.4) + ')';

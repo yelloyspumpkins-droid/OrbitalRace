@@ -4,13 +4,17 @@ import { savedRace } from '../core/storage.js';
 export const $ = (id) => document.getElementById(id);
 
 export function hideDialog() {
+  state.finishFilm = null;
   if ($('panel').open) $('panel').close();
-  $('panel').classList.remove('finish');
+  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish');
+  $('panel').style.removeProperty('--finish-sky');
 }
 
 export function modal(html, closeable = true) {
   $('panel').dataset.window = html.includes('ХАРАКТЕРИСТИКИ ЭКИПАЖА')
-    ? (html.includes('>Rill</h2>') ? 'pilot' : 'ship')
+    ? html.includes('>Rill</h2>')
+      ? 'pilot'
+      : 'ship'
     : html.includes('РУКОВОДСТВО ПИЛОТА')
       ? 'help'
       : html.includes('<h2>Пауза</h2>')
@@ -21,6 +25,16 @@ export function modal(html, closeable = true) {
   if (!$('panel').open) $('panel').showModal();
 }
 
+export function closeFleet() {
+  $('fleetMenu').hidden = true;
+  $('fleetToggle').setAttribute('aria-expanded', 'false');
+}
+
+export function closeSettings() {
+  $('settingsMenu').hidden = true;
+  $('settingsToggle').setAttribute('aria-expanded', 'false');
+}
+
 export function setCleanScreen(enabled) {
   const active = Boolean(enabled);
   document.body.classList.toggle('cleanRaceUI', active);
@@ -28,6 +42,7 @@ export function setCleanScreen(enabled) {
   control.setAttribute('aria-pressed', String(active));
   control.title = active ? 'Показать интерфейс' : 'Скрыть интерфейс';
   control.setAttribute('aria-label', control.title);
+  $('cleanLabel').textContent = active ? 'Вернуть интерфейс' : 'Очистить экран';
 }
 
 export function refreshGas() {
@@ -50,8 +65,8 @@ export function modeOptions() {
   const star = $('route').value === 'star';
   $('mode').innerHTML = star
     ? '<option value="20">Шоссе · 20 км</option><option value="fork">Развилка 32</option>'
-    : '<option value="10">10 км · Тестовый круг</option><option value="60">60 км · Полная орбита</option>';
-  $('mode').value = star ? '20' : '10';
+    : '<option value="15">15 км · Тестовый круг</option><option value="60">60 км · Полная орбита</option>';
+  $('mode').value = star ? '20' : '15';
 }
 
 export function updateResume() {

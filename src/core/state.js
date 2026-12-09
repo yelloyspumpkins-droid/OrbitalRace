@@ -7,7 +7,11 @@ export const state = {
   W: 0,
   H: 0,
   sky: null,
+  planetSprite: null,
   starSky: null,
+
+  atlasImage: null,
+  atlasPixels: null,
 
   clock: 0,
   phase: 'garage',
@@ -30,6 +34,9 @@ export const state = {
   bayStart: 0,
   bayClock: -2,
   pickMeshes: [],
+  hoverPoint: null,
+  hoverGlow: { ship: 0, pilot: 0 },
+  fingers: new Map(),
 
   wins: read('wins', 0),
   race: null,
@@ -40,6 +47,9 @@ export const state = {
   checkpoint: 0,
   trails: [],
   trailTick: 0,
+
+  finishFilm: null,
+  pilotView: null,
 
   gasInputs: new Set(),
   sound: false,

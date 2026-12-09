@@ -39,6 +39,7 @@ export function hud() {
       drawLine(105, 288, 105, 39, '#86cad5');
     }
     bots.forEach((b, i) => {
+      if (b.destroyedAt != null) return;
       const [x, y] = point(b.z);
       g.fillStyle = RIVAL_COLORS[i % 3];
       g.beginPath();
@@ -83,6 +84,7 @@ export function hud() {
     g.restore();
   }
   bots.forEach((b, i) => {
+    if (b.destroyedAt != null) return;
     const [x, y] = pos(b.z, 100 + 8 * i);
     g.beginPath();
     g.arc(x, y, 7, 0, TAU);
@@ -107,7 +109,7 @@ export function hud() {
   g.fillStyle = '#fff';
   g.textAlign = 'center';
   g.font = 'bold 32px monospace';
-  g.fillText(1 + bots.filter((b) => b.z > player.z).length + ' / 4', 160, 164);
+  g.fillText(1 + bots.filter((b) => b.destroyedAt == null && b.z > player.z).length + ' / 4', 160, 164);
   g.font = '18px monospace';
   g.fillText(race.length / 1000 + ' км', 160, 191);
   const next = race.fields.find((f) => f.z >= player.z - 10 && f.z - player.z < 1300);

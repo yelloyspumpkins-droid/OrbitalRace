@@ -1,4 +1,4 @@
-import { TAU } from '../core/math.js';
+import { TAU, mix } from '../core/math.js';
 import { state, bayPosition } from '../core/state.js';
 import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, WALL_PAINT } from '../data/constants.js';
 import { $ } from '../ui/dom.js';
@@ -31,7 +31,6 @@ export function buildRoom() {
       }
       panel(roomSurfaces, x + 1.65, 8.95, 2.9, 0.075, ROOM_HALF - 0.035, '#bcbcab');
     }
-    // Two full-length stacks close the corners; the adjoining stacks meet their front faces.
     const span = side % 2 ? ROOM_HALF - FREIGHT_DEPTH : ROOM_HALF;
     const count = side % 2 ? 15 : 17;
     const cell = (2 * span) / count;
@@ -113,6 +112,33 @@ export function drawHangar() {
   roomKey = key;
 }
 
+export function pickCrew(x, y) {
+  let best = 0;
+  let tab = null;
+  for (const f of state.pickMeshes) {
+    const a = f.p[0];
+    for (let j = 1; j < f.p.length - 1; j++) {
+      const b = f.p[j];
+      const c = f.p[j + 1];
+      const bx = b[0] - a[0];
+      const by = b[1] - a[1];
+      const cx = c[0] - a[0];
+      const cy = c[1] - a[1];
+      const det = bx * cy - by * cx;
+      if (Math.abs(det) < 1e-8) continue;
+      const u = ((x - a[0]) * cy - (y - a[1]) * cx) / det;
+      const v = (bx * (y - a[1]) - by * (x - a[0])) / det;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      const z = a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2]);
+      if (z > best) {
+        best = z;
+        tab = f.tab;
+      }
+    }
+  }
+  return tab;
+}
+
 export function showroom() {
   const { W, H, yaw, pitch, zoom, ctx } = state;
   state.pickMeshes = [];
@@ -140,6 +166,8 @@ export function showroom() {
 
   const position = bayPosition();
   const labels = [];
+  let crewSplit = 0;
+  let crewVisible = false;
   {
     // Exchange models beyond the side edge so no neighbouring bay peeks into view.
     const nearest = Math.round(position);
@@ -154,13 +182,28 @@ export function showroom() {
       const origin = [0, HANGAR_FLOOR + 0.42 * 1.28, 0];
       state.modelTransform = { origin, scale: 1.28 };
       ship(origin);
-      const split = state.faces.length;
+      crewSplit = state.faces.length;
       state.modelTransform = null;
       pilot([W / H < 0.85 ? -3.68 : -4.10, HANGAR_FLOOR, 0.25]);
-      state.pickMeshes = state.faces.map((f, i) => ({ p: f.p, tab: i < split ? 'ship' : 'pilot' }));
+      crewVisible = true;
+      state.pickMeshes = state.faces.map((f, i) => ({ p: f.p, tab: i < crewSplit ? 'ship' : 'pilot' }));
     } else {
       const height = cover(slot);
       labels.push(project([state.displayOffset[0], HANGAR_FLOOR + height + 0.47, state.displayOffset[2]]));
+    }
+  }
+  const hovering =
+    crewVisible && state.bay === 0 && state.hoverPoint && !state.fingers.size && !$('panel').open
+      ? pickCrew(state.hoverPoint.x, state.hoverPoint.y)
+      : null;
+  const targetShip = hovering === 'ship' ? 0.19 : 0;
+  const targetPilot = hovering === 'pilot' ? 0.19 : 0;
+  state.hoverGlow.ship = mix(state.hoverGlow.ship, targetShip, 0.23);
+  state.hoverGlow.pilot = mix(state.hoverGlow.pilot, targetPilot, 0.23);
+  state.canvas.style.cursor = hovering ? 'pointer' : '';
+  if (crewVisible) {
+    for (let i = 0; i < state.faces.length; i++) {
+      state.faces[i].glow = i < crewSplit ? state.hoverGlow.ship : state.hoverGlow.pilot;
     }
   }
   state.displayOffset = [0, 0, 0];
@@ -173,31 +216,4 @@ export function showroom() {
   ctx.shadowBlur = 10;
   for (const p of labels) if (p) ctx.fillText('скоро', p[0], p[1]);
   ctx.restore();
-}
-
-export function pickCrew(x, y) {
-  let best = 0;
-  let tab = null;
-  for (const f of state.pickMeshes) {
-    const a = f.p[0];
-    for (let j = 1; j < f.p.length - 1; j++) {
-      const b = f.p[j];
-      const c = f.p[j + 1];
-      const bx = b[0] - a[0];
-      const by = b[1] - a[1];
-      const cx = c[0] - a[0];
-      const cy = c[1] - a[1];
-      const det = bx * cy - by * cx;
-      if (Math.abs(det) < 1e-8) continue;
-      const u = ((x - a[0]) * cy - (y - a[1]) * cx) / det;
-      const v = (bx * (y - a[1]) - by * (x - a[0])) / det;
-      if (u < 0 || v < 0 || u + v > 1) continue;
-      const z = a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2]);
-      if (z > best) {
-        best = z;
-        tab = f.tab;
-      }
-    }
-  }
-  return tab;
 }

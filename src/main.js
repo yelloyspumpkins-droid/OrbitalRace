@@ -1,21 +1,25 @@
 import { state } from './core/state.js';
 import { initCanvas, drawSky } from './render/canvas.js';
+import { initShipAtlas } from './render/atlas.js';
 import { initMeshRenderer } from './render/engine3d.js';
 import { buildRoom, showroom, pickCrew } from './render/hangar.js';
-import { raceScene } from './render/raceScene.js';
+import { onStartingGrid, updateGridFeed, raceScene } from './render/raceScene.js';
 import { bindSound, updateSound } from './audio/sound.js';
 import { $, updateResume } from './ui/dom.js';
 import { hud } from './ui/hud.js';
+import { laintWallet, refreshLaints, purchaseGuide, studyGuide, reactionTicks } from './game/economy.js';
 import { startGame, tick, finish, hitField } from './game/simulation.js';
-import { tuning, pause, help, result } from './ui/dialogs.js';
+import { tuning, pause, help, result, showGuideShop, drawPilotPreview } from './ui/dialogs.js';
 import { bindInputs } from './ui/input.js';
 
 state.hooks.onResult = result;
 state.hooks.onStartGame = startGame;
 
 initCanvas();
+initShipAtlas();
 initMeshRenderer();
 buildRoom();
+refreshLaints();
 bindSound();
 bindInputs();
 updateResume();
@@ -33,12 +37,16 @@ function render(ms) {
     tick(1 / 60);
     bank -= 1 / 60;
   }
+  if (state.phase === 'countdown' && onStartingGrid()) updateGridFeed();
   drawSky();
   if (state.phase === 'garage') {
     showroom();
+    drawPilotPreview();
+  } else if (state.phase === 'result' && state.race.kind === 'fork' && $('panel').classList.contains('arrivalFinish')) {
+    // Dedicated destination arrival screen keeps the last frame behind the dialog.
   } else {
-    if (state.phase !== 'result') raceScene();
-    $('count').textContent = state.phase === 'countdown' ? String(Math.ceil(state.elapsed)) : '';
+    raceScene();
+    $('count').textContent = state.phase === 'countdown' && !onStartingGrid() ? String(Math.ceil(state.elapsed)) : '';
     if ((hudTime += dt) > 0.1) {
       hud();
       hudTime = 0;
@@ -52,6 +60,11 @@ requestAnimationFrame(render);
 
 window.__ORBITAL_RACE__ = {
   state,
+  laintWallet,
+  reactionTicks,
+  purchaseGuide,
+  studyGuide,
+  showGuideShop,
   tick,
   finish,
   hitField,

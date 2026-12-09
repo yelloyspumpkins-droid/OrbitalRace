@@ -13,6 +13,22 @@ export const FREIGHT_DEPTH = 3.3;
 export const RIVAL_COLORS = ['#ceb166', '#648ed6', '#65bb94'];
 export const RIVAL_NAMES = ['Вега', 'Ион', 'Эхо'];
 
+export const ALIAS_ROOTS = [
+  'HEX', 'VANTA', 'NOVA', 'SYN', 'GHOST', 'BYTE', 'KRYPT', 'VOID', 'VEX', 'RAZOR',
+  'NYX', 'NEON', 'ZERO', 'DRIFT', 'CHROME', 'CIPHER', 'KODE', 'GLITCH', 'SHARD', 'SPECTR', 'NIGHT', 'RIFT',
+];
+export const ALIAS_TAILS = ['7', '404', 'X', '9', '_77', '-13', '_VX', '_0', '-K', '_99', '_ECHO', '_6', '-RX', '_23'];
+
+export const BASE_REACTION = 2400;
+
+export const REACTION_GUIDES = [
+  { title: 'Руководство из подворотни', ticks: 1, price: 100000 },
+  { title: 'Сомнительное руководство', ticks: 5, price: 1000000 },
+  { title: 'Руководство для чайников', ticks: 9, price: 10000000 },
+  { title: 'Руководство гонщика', ticks: 30, price: 1000000000 },
+  { title: 'Руководство из легенд', ticks: 80, price: 100000000000 },
+];
+
 export const HANGAR_LIGHTS = {
   orbit: {
     dark: '#100d08',

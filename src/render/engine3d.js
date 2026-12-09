@@ -43,20 +43,20 @@ export function viewPoint(v) {
   return [dot(state.camera.r), dot(state.camera.up), dot(state.camera.front)];
 }
 
-export function clipFace(points) {
-  const view = points.map(viewPoint);
+export function clipFace(points, colors) {
+  const view = points.map((pt, i) => (colors ? viewPoint(pt).concat(colors[i]) : viewPoint(pt)));
   const out = [];
   let a = view[view.length - 1];
   for (const b of view) {
     if ((a[2] > 0.22) !== (b[2] > 0.22)) {
       const t = (0.22 - a[2]) / (b[2] - a[2]);
-      out.push([mix(a[0], b[0], t), mix(a[1], b[1], t), 0.22]);
+      out.push(a.map((value, i) => (i === 2 ? 0.22 : mix(value, b[i], t))));
     }
     if (b[2] > 0.22) out.push(b);
     a = b;
   }
   const { fx, fy, focal } = state;
-  return out.map(([x, y, z]) => [fx + (x * focal) / z, fy - (y * focal) / z, 1 / z]);
+  return out.map(([x, y, z, ...rgb]) => [fx + (x * focal) / z, fy - (y * focal) / z, 1 / z, ...rgb]);
 }
 
 export function poly(points, color) {
@@ -73,7 +73,7 @@ export function rgba(color) {
   return palette.get(color);
 }
 
-export function raster(a, b, c, color, w, h, buffer) {
+export function raster(a, b, c, color, w, h, buffer, glow = 0) {
   const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
   const x1 = Math.min(w - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
   const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
@@ -86,6 +86,7 @@ export function raster(a, b, c, color, w, h, buffer) {
   if (Math.abs(det) < 1e-8) return;
   const du = cy / det;
   const dv = -by / det;
+  const atlasPixels = state.atlasPixels;
   for (let y = y0; y <= y1; y++) {
     const dx = x0 + 0.5 - a[0];
     const dy = y + 0.5 - a[1];
@@ -97,7 +98,45 @@ export function raster(a, b, c, color, w, h, buffer) {
       const i = y * w + x;
       if (z >= depth[i]) {
         depth[i] = z;
-        buffer[i] = color;
+        if (a[5] < 0 && atlasPixels) {
+          const t = 1 - u - v;
+          const ix = (2048 * (t * a[2] * a[3] + u * b[2] * b[3] + v * c[2] * c[3])) / z;
+          const iy = (2048 * (t * a[2] * a[4] + u * b[2] * b[4] + v * c[2] * c[4])) / z;
+          const tx0 = Math.floor(ix - 0.5);
+          const ty0 = Math.floor(iy - 0.5);
+          const fx0 = ix - 0.5 - tx0;
+          const fy0 = iy - 0.5 - ty0;
+          const offset = 4 * (ty0 * 2048 + tx0);
+          const row = offset + 8192;
+          let packed = 0xff000000;
+          for (let ch = 0; ch < 3; ch++) {
+            const k = offset + ch;
+            const l = row + ch;
+            const upper = atlasPixels[k] + fx0 * (atlasPixels[k + 4] - atlasPixels[k]);
+            const lower = atlasPixels[l] + fx0 * (atlasPixels[l + 4] - atlasPixels[l]);
+            packed |= Math.round(upper + fy0 * (lower - upper)) << (8 * ch);
+          }
+          buffer[i] = packed;
+        } else if (a.length > 3) {
+          const t = 1 - u - v;
+          const r = t * a[3] + u * b[3] + v * c[3];
+          const g = t * a[4] + u * b[4] + v * c[4];
+          const bl = t * a[5] + u * b[5] + v * c[5];
+          buffer[i] = 0xff000000 | (bl << 16) | (g << 8) | r;
+        } else {
+          buffer[i] = color;
+        }
+        if (glow) {
+          const pixel = buffer[i];
+          const r = pixel & 255;
+          const g = (pixel >>> 8) & 255;
+          const bl = (pixel >>> 16) & 255;
+          buffer[i] =
+            0xff000000 |
+            (Math.round(bl + (255 - bl) * glow) << 16) |
+            (Math.round(g + (255 - g) * glow) << 8) |
+            Math.round(r + (255 - r) * glow);
+        }
       }
     }
   }
@@ -125,14 +164,14 @@ export function initMeshRenderer() {
     program,
     shader(
       gl.VERTEX_SHADER,
-      'attribute vec3 position; attribute vec3 pigment; varying lowp vec3 color; void main(){color=pigment;gl_Position=vec4(position,1.0);}'
+      'attribute vec3 position; attribute vec3 pigment; attribute float emphasis; varying mediump vec3 color; varying mediump float bright; void main(){color=pigment;bright=emphasis;gl_Position=vec4(position,1.0);}'
     )
   );
   gl.attachShader(
     program,
     shader(
       gl.FRAGMENT_SHADER,
-      'precision mediump float; varying lowp vec3 color; void main(){gl_FragColor=vec4(color,1.0);}'
+      'precision mediump float; varying mediump vec3 color; varying mediump float bright; uniform sampler2D coating; void main(){vec4 surface=color.z<0.0?texture2D(coating,color.xy/(-color.z)):vec4(color,1.0);gl_FragColor=vec4(mix(surface.rgb,vec3(1.0),bright),surface.a);}'
     )
   );
   gl.linkProgram(program);
@@ -143,18 +182,38 @@ export function initMeshRenderer() {
   gl.useProgram(program);
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  for (const [name, offset] of [['position', 0], ['pigment', 12]]) {
+  for (const [name, offset, size] of [
+    ['position', 0, 3],
+    ['pigment', 12, 3],
+    ['emphasis', 24, 1],
+  ]) {
     const id = gl.getAttribLocation(program, name);
     gl.enableVertexAttribArray(id);
-    gl.vertexAttribPointer(id, 3, gl.FLOAT, false, 24, offset);
+    gl.vertexAttribPointer(id, size, gl.FLOAT, false, 28, offset);
   }
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
+  const placeholder = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, placeholder);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  let coating;
   let data = new Float32Array(65536);
 
   drawHardware = function draw() {
     if (gl.isContextLost()) return false;
-    const { canvas, ctx, W, H, faces } = state;
+    const { canvas, ctx, W, H, faces, atlasPixels, atlasImage } = state;
+    if (!coating && atlasPixels && atlasImage) {
+      coating = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, coating);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasImage);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      for (const param of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, param, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      const ext = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    }
     if (layer.width !== canvas.width || layer.height !== canvas.height) {
       layer.width = canvas.width;
       layer.height = canvas.height;
@@ -163,13 +222,13 @@ export function initMeshRenderer() {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let used = 0;
-    for (const { p, color } of faces) {
+    for (const { p, color, glow = 0 } of faces) {
       const col = rgba(color);
       const r = (col & 255) / 255;
       const g = ((col >>> 8) & 255) / 255;
       const b = ((col >>> 16) & 255) / 255;
       for (let j = 1; j < p.length - 1; j++) {
-        if (used + 18 > data.length) {
+        if (used + 21 > data.length) {
           const next = new Float32Array(data.length * 2);
           next.set(data);
           data = next;
@@ -178,14 +237,21 @@ export function initMeshRenderer() {
           data[used++] = (2 * pt[0]) / W - 1;
           data[used++] = 1 - (2 * pt[1]) / H;
           data[used++] = 1 - 0.44 * pt[2];
-          data[used++] = r;
-          data[used++] = g;
-          data[used++] = b;
+          if (pt[5] < 0) {
+            data[used++] = pt[3] * pt[2];
+            data[used++] = pt[4] * pt[2];
+            data[used++] = -pt[2];
+          } else {
+            data[used++] = pt.length > 3 ? pt[3] / 255 : r;
+            data[used++] = pt.length > 3 ? pt[4] / 255 : g;
+            data[used++] = pt.length > 3 ? pt[5] / 255 : b;
+          }
+          data[used++] = glow;
         }
       }
     }
     gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, used), gl.DYNAMIC_DRAW);
-    gl.drawArrays(gl.TRIANGLES, 0, used / 6);
+    gl.drawArrays(gl.TRIANGLES, 0, used / 7);
     ctx.drawImage(layer, 0, 0, W, H);
     return true;
   };
@@ -218,7 +284,12 @@ export function paint() {
   if (!state.faces.length) return;
   const { canvas, ctx, W, H, phase, focal } = state;
   const hardware = drawHardware && drawHardware();
-  const scale = phase === 'garage' ? Math.max(2, canvas.width / W) : Math.min(1, 1350 / W, 950 / H);
+  const scale =
+    ctx.canvas.id === 'pilotPortrait'
+      ? ctx.canvas.width / W
+      : phase === 'garage'
+        ? Math.max(2, canvas.width / W)
+        : Math.min(1, 1350 / W, 950 / H);
   const w = Math.ceil(W * scale);
   const h = Math.ceil(H * scale);
   if (!hardware) {
@@ -232,10 +303,10 @@ export function paint() {
     buffer.fill(0);
     depth.fill(0);
     for (const face of state.faces) {
-      const p = face.p.map(([x, y, z]) => [x * scale, y * scale, z]);
+      const p = face.p.map(([x, y, z, ...rgb]) => [x * scale, y * scale, z, ...rgb]);
       const col = rgba(face.color);
       for (let i = 1; i < p.length - 1; i++) {
-        raster(p[0], p[i], p[i + 1], col, w, h, buffer);
+        raster(p[0], p[i], p[i + 1], col, w, h, buffer, face.glow || 0);
       }
     }
     meshCtx.putImageData(pixels, 0, 0);

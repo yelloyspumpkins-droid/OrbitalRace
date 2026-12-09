@@ -1,12 +1,26 @@
-import { random, clamp } from '../core/math.js';
+import { random, clamp, mix } from '../core/math.js';
 import { save, savedRace } from '../core/storage.js';
 import { state } from '../core/state.js';
-import { LANE, LEVEL, FORK_AT } from '../data/constants.js';
-import { vehicle, shift, stepMove, advance, makeFields, insideField, traffic } from './physics.js';
+import { LANE, LEVEL, FORK_AT, ALIAS_ROOTS, ALIAS_TAILS } from '../data/constants.js';
+import { reactionTicks, newRaceId } from './economy.js';
+import {
+  playerProfile,
+  profile,
+  rivalCruise,
+  vehicle,
+  shift,
+  stepMove,
+  advance,
+  makeFields,
+  insideField,
+  traffic,
+} from './physics.js';
 import {
   $,
   modal,
   hideDialog,
+  closeFleet,
+  closeSettings,
   setCleanScreen,
   releaseGas,
   syncTheme,
@@ -15,11 +29,32 @@ import {
 } from '../ui/dom.js';
 import { hud } from '../ui/hud.js';
 
+export function cyberAlias(taken) {
+  let nick;
+  do {
+    nick =
+      ALIAS_ROOTS[Math.floor(Math.random() * ALIAS_ROOTS.length)] +
+      ALIAS_TAILS[Math.floor(Math.random() * ALIAS_TAILS.length)];
+  } while (taken.has(nick));
+  taken.add(nick);
+  return nick;
+}
+
+export function assignRivalNames() {
+  const taken = new Set(['Rill']);
+  for (const rival of state.bots) {
+    if (!rival.alias || taken.has(rival.alias)) rival.alias = cyberAlias(taken);
+    else taken.add(rival.alias);
+  }
+}
+
 export function snap() {
   return { race: state.race, player: state.player, bots: state.bots };
 }
 
 export function activate() {
+  closeFleet();
+  closeSettings();
   setCleanScreen(false);
   document.body.classList.add('raceDisplay');
   syncTheme(state.race.kind === 'orbit' ? 'orbit' : 'star');
@@ -49,6 +84,11 @@ export function startGame(resume = false) {
   const old = resume && savedRace();
   if (old) {
     ({ race: state.race, player: state.player, bots: state.bots } = old);
+    if (state.race.length === 10000 && (state.race.kind == null || state.race.kind === 'orbit')) {
+      state.race.length = 15000;
+      const extra = makeFields(15000).slice(-1);
+      state.race.fields = [...(state.race.fields ?? []), ...extra];
+    }
     syncTheme((state.race.kind || 'orbit') === 'orbit' ? 'orbit' : 'star');
     modeOptions();
     $('mode').value = state.race.kind === 'fork' ? 'fork' : String(state.race.length / 1000);
@@ -71,6 +111,14 @@ export function startGame(resume = false) {
     if (kind === 'highway') state.bots = traffic();
     save('checkpoint', null);
   }
+  state.bots.forEach((b, i) => {
+    b.profileIndex = i % 3;
+    const p = profile(b, state.player, state.bots);
+    b.v = clamp(b.v, 0, p.maxSpeed);
+    if (b.driveSpeed != null) b.driveSpeed = clamp(b.driveSpeed, 0, p.maxSpeed);
+  });
+  state.race.rewardId ??= newRaceId();
+  assignRivalNames();
   activate();
 }
 
@@ -82,6 +130,9 @@ export function restartRace() {
 }
 
 export function garage() {
+  closeSettings();
+  state.hoverPoint = null;
+  state.hoverGlow.ship = state.hoverGlow.pilot = 0;
   setCleanScreen(false);
   document.body.classList.remove('raceDisplay');
   document.body.classList.add('inGarage');
@@ -95,6 +146,18 @@ export function garage() {
   updateResume();
 }
 
+export function beginFinishFilm() {
+  const entrants = [state.player, ...state.bots];
+  state.finishFilm = {
+    age: 0,
+    x: state.player.x * LANE,
+    y: state.player.y * LEVEL,
+    z: state.player.z,
+    speeds: entrants.map((v) => clamp(v.v * 0.015, 1.2, 3.4)),
+    screens: [],
+  };
+}
+
 export function finish(crash) {
   releaseGas();
   state.phase = crash ? 'wreck' : 'result';
@@ -102,11 +165,12 @@ export function finish(crash) {
   save('checkpoint', null);
   if (crash) return;
   $('race').hidden = true;
-  const place = 1 + state.bots.filter((b) => b.z >= state.race.length).length;
+  const place = 1 + state.bots.filter((b) => b.destroyedAt == null && b.z >= state.race.length).length;
   if (place === 1 && state.race.kind === 'orbit') {
     state.wins++;
     save('wins', state.wins);
   }
+  beginFinishFilm();
   state.hooks.onResult?.(place);
 }
 
@@ -132,13 +196,110 @@ export function hitField() {
 export function recordTrails() {
   if (++state.trailTick % 2) return;
   [state.player, ...state.bots].forEach((v, i) => {
+    if (v.destroyedAt != null) {
+      state.trails[i] = [];
+      return;
+    }
     const path = state.trails[i] ?? (state.trails[i] = []);
     path.push([v.x * LANE, v.y * LEVEL, v.z, state.race.time]);
     if (path.length > 16) path.shift();
   });
 }
 
+function brakeFinishedBot(bot, dt) {
+  const previous = bot.v;
+  const moving = Math.min(dt, previous / 25);
+  bot.v = Math.max(0, previous - 25 * moving);
+  bot.driveSpeed = bot.v;
+  bot.z += (previous + bot.v) * 0.5 * moving;
+}
+
+function advanceRacingBot(bot, cruise, dt) {
+  const { race } = state;
+  if (bot.z >= race.length) {
+    bot.finishedAt ??= race.time - dt;
+    brakeFinishedBot(bot, dt);
+    return;
+  }
+  const before = bot.z;
+  const previous = bot.v;
+  const p = profile(bot, state.player, state.bots);
+  advance(bot, clamp(cruise, 0, p.maxSpeed), p.maxSpeed / p.accelerationTime, 12, dt);
+  if (bot.z >= race.length) {
+    const fraction = clamp((race.length - before) / Math.max(1e-9, bot.z - before), 0, 1);
+    bot.finishedAt = race.time - dt + dt * fraction;
+    bot.z = race.length;
+    bot.v = mix(previous, bot.v, fraction);
+    bot.driveSpeed = bot.v;
+    brakeFinishedBot(bot, dt * (1 - fraction));
+  }
+}
+
+function planBotField(bot, field) {
+  if (!field) return;
+  const decisions = (bot.fieldDecisions ??= Object.create(null));
+  const key = String(field.z) + ':' + String(field.seed);
+  const decision = (decisions[key] ??= { hit: Math.random() < 0.20, applied: false });
+  if (decision.applied || bot.move || bot.cool > 0) return;
+  const targetCol = decision.hit ? field.col : 1 - 2 * (field.col + 1);
+  const targetRow = decision.hit ? field.row : bot.row;
+  shift(bot, Math.sign(targetCol - bot.col), Math.sign(targetRow - bot.row), state.race, profile(bot, state.player, state.bots));
+}
+
+function resolveBotFields(bot, before) {
+  for (const field of state.race.fields) {
+    if (before > field.z + 24 || bot.z < field.z - 24) continue;
+    const decisions = (bot.fieldDecisions ??= Object.create(null));
+    const key = String(field.z) + ':' + String(field.seed);
+    const decision = (decisions[key] ??= { hit: Math.random() < 0.20, applied: false });
+    if (decision.applied) continue;
+    decision.applied = true;
+    if (decision.hit) {
+      bot.destroyedAt = state.race.time;
+      bot.z = clamp(bot.z, field.z - 24, field.z + 24);
+      bot.v = 0;
+      bot.driveSpeed = 0;
+      bot.move = null;
+      bot.blast = Array.from({ length: 48 }, (_, i) => ({
+        vx: (Math.random() - 0.5) * 22,
+        vy: (Math.random() - 0.5) * 18,
+        vz: (Math.random() - 0.5) * 28,
+        size: 0.08 + Math.random() * 0.32,
+        c: i % 3 ? '#ff9956' : '#e9ead1',
+      }));
+      return;
+    }
+  }
+}
+
+function advanceFinishFilm(dt) {
+  const { finishFilm, player, race, bots } = state;
+  if (!finishFilm) return;
+  const age = finishFilm.age;
+  const step = Math.min(dt, Math.max(0, 10 - age));
+  player.z += finishFilm.speeds[0] * step * (1 - (age + step / 2) / 10);
+  race.time += dt;
+  bots.forEach((bot) => {
+    if (bot.destroyedAt != null) return;
+    const cruise = rivalCruise(bot, race, player, bots);
+    if (bot.z < race.length) {
+      const ahead = race.fields.find((f) => f.z - bot.z >= -15 && f.z - bot.z < 1600);
+      planBotField(bot, ahead);
+    }
+    const before = bot.z;
+    advanceRacingBot(bot, cruise, dt);
+    stepMove(bot, dt, 0.25);
+    resolveBotFields(bot, before);
+  });
+  finishFilm.age = Math.min(10, age + step);
+  recordTrails();
+}
+
 export function tick(dt) {
+  if (state.phase === 'result') {
+    advanceFinishFilm(dt);
+    return;
+  }
   if (state.phase === 'countdown') {
     state.elapsed -= dt;
     if (state.elapsed <= 0) state.phase = 'race';
@@ -146,18 +307,18 @@ export function tick(dt) {
   }
   if (state.phase === 'wreck') {
     state.elapsed += dt;
-    if (state.elapsed > 1.45 && !$('panel').open) state.hooks.onResult?.();
+    if (state.elapsed > (state.race.kind === 'orbit' ? 2.4 : 1.45) && !$('panel').open) state.hooks.onResult?.();
     return;
   }
   if (state.phase !== 'race') return;
 
   const { race, player, bots } = state;
   race.time += dt;
-  const target = (250 * race.gas) / 100;
-  const acc = 250 / 30;
+  const target = (playerProfile.maxSpeed * race.gas) / 100;
+  const acc = playerProfile.maxSpeed / playerProfile.accelerationTime;
   const old = [player, ...bots].map((v) => [v.x * LANE, v.y * LEVEL, v.z]);
   advance(player, target, acc, 4.2, dt);
-  stepMove(player, dt, true);
+  stepMove(player, dt, reactionTicks() / 10000);
 
   if (race.kind === 'fork' && !race.branch && player.z >= FORK_AT) {
     race.branch = player.x >= 0.5 ? 'small' : 'large';
@@ -175,47 +336,33 @@ export function tick(dt) {
   }
 
   bots.forEach((b, i) => {
-    if (race.kind === 'highway' && b.z >= race.length) {
-      b.z %= race.length;
-      old[i + 1][2] = b.z;
-      state.trails[i + 1] = [];
-    } else if (b.z >= race.length) {
+    if (b.destroyedAt != null) return;
+    if (b.z >= race.length) {
+      advanceRacingBot(b, 0, dt);
+      stepMove(b, dt, 0.25);
       return;
     }
-
-    const ahead = race.fields.find((f) => f.z - b.z >= -15 && f.z - b.z < 1200);
-    if (ahead && !b.move && insideField(b, ahead)) {
-      const safe = 1 - 2 * (ahead.col + 1);
-      shift(b, Math.sign(safe - b.col), 0, race);
-    }
+    const ahead = race.fields.find((f) => f.z - b.z >= -15 && f.z - b.z < 1600);
+    planBotField(b, ahead);
     b.next -= dt;
     if (!ahead && b.next <= 0 && !b.move) {
       const dx = Math.floor(random() * 3) - 1;
       const dy = Math.floor(random() * 3) - 1;
       const x = clamp(b.col + dx, -1, 1);
       const y = clamp(b.row + dy, -1, 1);
-      if (!bots.some((k) => k !== b && k.col === x && k.row === y && Math.abs(k.z - b.z) < 90)) {
-        shift(b, dx, dy, race);
+      if (!bots.some((k) => k !== b && k.destroyedAt == null && k.col === x && k.row === y && Math.abs(k.z - b.z) < 90)) {
+        shift(b, dx, dy, race, profile(b, player, bots));
       }
       b.next = 4 + random() * 9;
     }
-
-    const pace = (race.rookie ? [0.935, 0.952, 0.968] : [0.986, 0.995, 1])[i % 3];
-    const cruise =
-      race.kind === 'highway'
-        ? b.cruise * (1 + 0.10 * Math.sin(race.time * 0.085 + b.pulse))
-        : 250 * pace * (0.994 + 0.006 * Math.sin(race.time * 0.12 + i));
-    // On the introductory lap the escorts yield before the shared finish gate.
-    const remaining = race.length - 20 - b.z;
-    const approach = race.rookie ? Math.sqrt(2 * 12 * Math.max(0, remaining)) : 250;
-    advance(b, Math.min(cruise, approach), [8.05, 8.22, 8.40][i % 3], 12, dt);
-    if (race.rookie && b.z >= race.length - 20) {
-      b.z = race.length - 20;
-      b.v = 0;
-    }
-    stepMove(b, dt, false);
+    const cruise = rivalCruise(b, race, player, bots);
+    const before = b.z;
+    advanceRacingBot(b, cruise, dt);
+    stepMove(b, dt, 0.25);
+    resolveBotFields(b, before);
 
     if (
+      b.destroyedAt == null &&
       state.phase === 'race' &&
       Math.abs(b.z - player.z) < 5.5 &&
       Math.abs(b.x - player.x) * LANE < 2.9 &&
@@ -228,7 +375,8 @@ export function tick(dt) {
           const v = k ? b : player;
           return [(v.x * LANE - p[0]) / dt, (v.y * LEVEL - p[1]) / dt, (v.z - p[2]) / dt];
         });
-      const bulk = velocities[0].map((u, k) => (15000 * u + 15000 * velocities[1][k]) / 30000);
+      const bMass = profile(b, player, bots).mass;
+      const bulk = velocities[0].map((u, k) => (playerProfile.mass * u + bMass * velocities[1][k]) / (playerProfile.mass + bMass));
       explode(bulk);
     }
   });

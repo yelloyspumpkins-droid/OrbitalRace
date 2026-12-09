@@ -1,12 +1,14 @@
 import { clamp } from '../core/math.js';
 import { save } from '../core/storage.js';
 import { state } from '../core/state.js';
-import { shift } from '../game/physics.js';
+import { playerProfile, shift } from '../game/physics.js';
 import { snap, startGame } from '../game/simulation.js';
 import { pickCrew } from '../render/hangar.js';
 import {
   $,
   hideDialog,
+  closeFleet,
+  closeSettings,
   setCleanScreen,
   refreshGas,
   releaseGas,
@@ -14,7 +16,7 @@ import {
   modeOptions,
   selectBay,
 } from './dom.js';
-import { tuning, pause } from './dialogs.js';
+import { tuning, pause, showGuideShop } from './dialogs.js';
 
 export function bindInputs() {
   $('prevShip').onclick = () => selectBay(-1);
@@ -31,6 +33,48 @@ export function bindInputs() {
       $('routes').close();
     };
   }
+
+  $('fleetToggle').onclick = () => {
+    const open = $('fleetMenu').hidden;
+    closeSettings();
+    $('fleetMenu').hidden = !open;
+    $('fleetToggle').setAttribute('aria-expanded', String(open));
+    if (open) $('fleetMenu').querySelector('button').focus();
+  };
+  $('fleetMenu').onclick = (e) => {
+    const page = e.target.closest('button:enabled')?.dataset.page;
+    if (!page) return;
+    closeFleet();
+    $('fleetToggle').focus();
+    if (page === 'shop') showGuideShop();
+    if (page === 'routes') $('routes').showModal();
+    if (page === 'pilots' || page === 'ships') {
+      if (state.bay !== 0) selectBay(state.bay === 1 ? -1 : 1);
+      tuning(page === 'pilots' ? 'pilot' : 'ship');
+    }
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#fleetMenu,#fleetToggle')) closeFleet();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('fleetMenu').hidden) {
+      closeFleet();
+      $('fleetToggle').focus();
+    }
+  });
+
+  $('settingsToggle').onclick = () => {
+    closeFleet();
+    const open = $('settingsMenu').hidden;
+    $('settingsMenu').hidden = !open;
+    $('settingsToggle').setAttribute('aria-expanded', String(open));
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('header .tools')) closeSettings();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeSettings();
+  });
 
   $('panel').addEventListener('selectstart', (e) => {
     if ($('panel').classList.contains('finish')) e.preventDefault();
@@ -52,6 +96,7 @@ export function bindInputs() {
   $('cleanScreen').onclick = () => {
     if (!['countdown', 'race', 'paused', 'wreck'].includes(state.phase)) return;
     setCleanScreen(!document.body.classList.contains('cleanRaceUI'));
+    closeSettings();
   };
 
   const keys = new Set();
@@ -63,7 +108,8 @@ export function bindInputs() {
         state.player,
         Number(keys.has('arrowright') || keys.has('d')) - Number(keys.has('arrowleft') || keys.has('a')),
         Number(keys.has('arrowup') || keys.has('w')) - Number(keys.has('arrowdown') || keys.has('s')),
-        state.race
+        state.race,
+        playerProfile
       );
     }
   }
@@ -134,7 +180,7 @@ export function bindInputs() {
     }
     if (release && state.phase === 'race' && d > r.width * 0.14) {
       const a = (Math.round((Math.atan2(dy, dx) * 4) / Math.PI) * Math.PI) / 4;
-      shift(state.player, Math.round(Math.cos(a)), Math.round(Math.sin(a)), state.race);
+      shift(state.player, Math.round(Math.cos(a)), Math.round(Math.sin(a)), state.race, playerProfile);
     }
   }
 
@@ -160,7 +206,7 @@ export function bindInputs() {
   $('stick').onpointercancel = release;
 
   const canvas = state.canvas;
-  const fingers = new Map();
+  const fingers = state.fingers;
   let drag = 0;
   let pinch = 0;
   let hitTime = 0;
@@ -170,6 +216,7 @@ export function bindInputs() {
   }
 
   canvas.onpointerdown = (e) => {
+    state.hoverPoint = null;
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 1) drag = 0;
@@ -179,6 +226,9 @@ export function bindInputs() {
     }
   };
   canvas.onpointermove = (e) => {
+    if (state.phase === 'garage' && e.pointerType === 'mouse') {
+      state.hoverPoint = fingers.size ? null : { x: e.clientX, y: e.clientY };
+    }
     const last = fingers.get(e.pointerId);
     if (!last) return;
     const dx = e.clientX - last.x;
@@ -201,6 +251,9 @@ export function bindInputs() {
   };
   canvas.onpointerup = (e) => {
     fingers.delete(e.pointerId);
+    if (state.phase === 'garage' && e.pointerType === 'mouse') {
+      state.hoverPoint = { x: e.clientX, y: e.clientY };
+    }
     if (drag < 6) {
       if (state.phase === 'garage') {
         const tab = pickCrew(e.clientX, e.clientY);
@@ -213,7 +266,14 @@ export function bindInputs() {
       hitTime = performance.now();
     }
   };
-  canvas.onpointercancel = (e) => fingers.delete(e.pointerId);
+  canvas.onpointercancel = (e) => {
+    fingers.delete(e.pointerId);
+    state.hoverPoint = null;
+  };
+  canvas.onpointerleave = () => {
+    state.hoverPoint = null;
+    canvas.style.cursor = '';
+  };
   canvas.onwheel = (e) => {
     e.preventDefault();
     state.zoom = clamp(state.zoom * Math.exp(e.deltaY * 0.001), 0.72, 1.55);

@@ -144,7 +144,26 @@ async function bundleScripts(entryPath) {
       throw new Error(`Circular dependency detected involving ${id}`);
     }
     visiting.add(id);
-    const code = await fs.readFile(absPath, 'utf8');
+    let code = await fs.readFile(absPath, 'utf8');
+    // Inline relative JS image asset paths (e.g. './assets/images/ship-atlas.png')
+    const jsAssetRe = /(['"])(\.\/assets\/images\/[^'"]+)\1/g;
+    const assetMatches = [...code.matchAll(jsAssetRe)];
+    if (assetMatches.length) {
+      let rewritten = '';
+      let lastIdx = 0;
+      for (const m of assetMatches) {
+        rewritten += code.slice(lastIdx, m.index);
+        const assetPath = path.resolve(rootDir, m[2]);
+        const ext = path.extname(assetPath).toLowerCase();
+        const mime = MIME_MAP[ext];
+        if (!mime) throw new Error(`Unsupported JS asset MIME type: ${assetPath}`);
+        const bytes = await fs.readFile(assetPath);
+        rewritten += JSON.stringify(`data:${mime};base64,${bytes.toString('base64')}`);
+        lastIdx = m.index + m[0].length;
+      }
+      rewritten += code.slice(lastIdx);
+      code = rewritten;
+    }
     const transformed = transformModule(code, absPath, resolveDep);
     for (const depId of transformed.deps) {
       await visit(path.join(rootDir, depId));
