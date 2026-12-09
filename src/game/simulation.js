@@ -14,6 +14,7 @@ import {
   ALIAS_ROOTS,
   ALIAS_TAILS,
 } from '../data/constants.js';
+import { RIVAL_TRAJECTORIES } from '../data/rivalTrajectories.js';
 import {
   playCountdownBeep,
   playExplosionSfx,
@@ -105,6 +106,9 @@ export function activate() {
   state.lastCountBeep = 4;
   state.lastWarnBeep = 0;
   state.barrierHitCool = 0;
+  state.collisionNoticeTimer = 0;
+  const notice = $('collisionNotice');
+  if (notice) notice.hidden = true;
   state.checkpoint = 0;
   state.particles = [];
   state.trails = [];
@@ -149,8 +153,12 @@ export function startGame(resume = false) {
     if (kind === 'highway') state.bots = traffic();
     save('checkpoint', null);
   }
+  const trajOffset = Math.floor(Math.random() * RIVAL_TRAJECTORIES.length);
   state.bots.forEach((b, i) => {
     b.profileIndex = i % 3;
+    if (state.race.kind === 'orbit' && b.trajectoryIndex == null) {
+      b.trajectoryIndex = (trajOffset + i) % RIVAL_TRAJECTORIES.length;
+    }
     const p = profile(b, state.player, state.bots);
     b.v = clamp(b.v, 0, p.maxSpeed);
     if (b.driveSpeed != null) b.driveSpeed = clamp(b.driveSpeed, 0, p.maxSpeed);
@@ -238,6 +246,7 @@ export function hitField() {
 }
 
 export function hitBarrier() {
+  state.collisionNoticeTimer = 1.15;
   if (state.barrierHitCool > 0) return;
   state.player.v *= 0.8;
   state.player.driveSpeed = (state.player.driveSpeed ?? state.player.v) * 0.8;
@@ -400,6 +409,7 @@ export function tick(dt) {
   }
 
   if (state.barrierHitCool > 0) state.barrierHitCool = Math.max(0, state.barrierHitCool - dt);
+  if (state.collisionNoticeTimer > 0) state.collisionNoticeTimer = Math.max(0, state.collisionNoticeTimer - dt);
   if (resolveBarrierHit(player, race)) {
     hitBarrier();
   } else if (nearBarrier(player, race)) {
@@ -421,16 +431,37 @@ export function tick(dt) {
     }
     const ahead = race.fields.find((f) => f.z - b.z >= -15 && f.z - b.z < 1600);
     planBotField(b, ahead);
-    b.next -= dt;
-    if (!ahead && b.next <= 0 && !b.move) {
-      const dx = Math.floor(random() * 3) - 1;
-      const dy = Math.floor(random() * 3) - 1;
-      const x = clamp(b.col + dx, -1, 1);
-      const y = clamp(b.row + dy, -1, 1);
-      if (!bots.some((k) => k !== b && k.destroyedAt == null && k.col === x && k.row === y && Math.abs(k.z - b.z) < 90)) {
-        shift(b, dx, dy, race, profile(b, player, bots));
+    if (!ahead && race.kind === 'orbit' && b.trajectoryIndex != null) {
+      if (!b.move && b.cool <= 0) {
+        const traj = RIVAL_TRAJECTORIES[b.trajectoryIndex % RIVAL_TRAJECTORIES.length];
+        const lapZ = b.z % 15000;
+        let target = null;
+        for (let k = 0; k < traj.length; k++) {
+          if (traj[k][0] <= lapZ) target = traj[k];
+          else break;
+        }
+        if (target && (b.col !== target[1] || b.row !== target[2])) {
+          const dx = Math.sign(target[1] - b.col);
+          const dy = Math.sign(target[2] - b.row);
+          const x = clamp(b.col + dx, -1, 1);
+          const y = clamp(b.row + dy, -1, 1);
+          if (!bots.some((k) => k !== b && k.destroyedAt == null && k.col === x && k.row === y && Math.abs(k.z - b.z) < 90)) {
+            shift(b, dx, dy, race, profile(b, player, bots));
+          }
+        }
       }
-      b.next = 4 + random() * 9;
+    } else {
+      b.next -= dt;
+      if (!ahead && b.next <= 0 && !b.move) {
+        const dx = Math.floor(random() * 3) - 1;
+        const dy = Math.floor(random() * 3) - 1;
+        const x = clamp(b.col + dx, -1, 1);
+        const y = clamp(b.row + dy, -1, 1);
+        if (!bots.some((k) => k !== b && k.destroyedAt == null && k.col === x && k.row === y && Math.abs(k.z - b.z) < 90)) {
+          shift(b, dx, dy, race, profile(b, player, bots));
+        }
+        b.next = 4 + random() * 9;
+      }
     }
     const cruise = rivalCruise(b, race, player, bots);
     const before = b.z;

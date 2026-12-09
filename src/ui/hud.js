@@ -5,6 +5,12 @@ import { $ } from './dom.js';
 
 export function hud() {
   const { player, race, bots } = state;
+  const notice = $('collisionNotice');
+  if (notice) {
+    const showNotice = state.phase === 'race' && state.collisionNoticeTimer > 0;
+    notice.hidden = !showNotice;
+    if (showNotice) notice.style.opacity = clamp(state.collisionNoticeTimer / 0.35, 0, 1).toFixed(2);
+  }
   const kmh = Math.round(player.v * 3.6);
   const m = Math.floor(Math.min(player.z, race.length));
   $('speed').textContent = kmh;

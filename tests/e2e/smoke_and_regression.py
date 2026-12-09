@@ -271,7 +271,14 @@ def run_target_suite(browser, label: str, url: str):
             const before = api.state.player.v;
             api.tick(1 / 60);
             if (slowed === null && api.state.barrierHitCool > 0) {
-                slowed = { before, after: api.state.player.v, cool: api.state.barrierHitCool };
+                api.hud();
+                slowed = {
+                    before,
+                    after: api.state.player.v,
+                    cool: api.state.barrierHitCool,
+                    noticeHidden: document.getElementById('collisionNotice').hidden,
+                    noticeText: document.getElementById('collisionNotice').textContent,
+                };
                 break;
             }
         }
@@ -279,6 +286,7 @@ def run_target_suite(browser, label: str, url: str):
     }""")
     assert barrier_res["phase"] == "race", barrier_res
     assert barrier_res["slowed"] is not None, barrier_res
+    assert barrier_res["slowed"]["noticeHidden"] is False and "Столкновение!" in barrier_res["slowed"]["noticeText"], barrier_res
     ratio = barrier_res["slowed"]["after"] / barrier_res["slowed"]["before"]
     assert 0.72 <= ratio <= 0.85, f"Expected ~20% slowdown on barrier hit, got ratio={ratio}: {barrier_res}"
     page.click("#pause")

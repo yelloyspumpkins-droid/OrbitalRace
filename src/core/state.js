@@ -60,6 +60,7 @@ export const state = {
   lastCountBeep: 0,
   lastWarnBeep: 0,
   barrierHitCool: 0,
+  collisionNoticeTimer: 0,
   sound: false,
   ac: null,
   osc: null,

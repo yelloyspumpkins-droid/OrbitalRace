@@ -239,6 +239,55 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
     }
   }
 
+  // Sweeping stardust clusters ("россыпи звёздной пыли") wrapped seamlessly across tile edges.
+  const dustRand = makeRand(warmStars ? 5201 : 8403);
+  const dustBands = warmStars
+    ? [
+        { y0: 0.34, amp: 0.14, phase: 0.4, spread: 0.11, count: 620 },
+        { y0: 0.66, amp: 0.1, phase: 2.6, spread: 0.08, count: 380 },
+      ]
+    : [
+        { y0: 0.38, amp: 0.15, phase: 0.9, spread: 0.12, count: 650 },
+        { y0: 0.68, amp: 0.09, phase: 3.1, spread: 0.08, count: 380 },
+      ];
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const band of dustBands) {
+    // Soft luminous dust veil along the band
+    for (let k = 0; k < 18; k++) {
+      const u = k / 18;
+      const bx = u * W;
+      const by = (band.y0 + Math.sin(u * TAU + band.phase) * band.amp) * H;
+      const br = (0.06 + dustRand() * 0.06) * Math.min(W, H);
+      for (const dx of [-W, 0, W]) {
+        const g = ctx.createRadialGradient(bx + dx, by, 0, bx + dx, by, br);
+        g.addColorStop(0, warmStars ? 'rgba(255, 196, 178, 0.045)' : 'rgba(175, 226, 255, 0.045)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(bx + dx, by, br, 0, TAU);
+        ctx.fill();
+      }
+    }
+    // Fine glittering stardust specks concentrated along the band
+    for (let i = 0; i < band.count; i++) {
+      const u = dustRand();
+      const gauss = (dustRand() + dustRand() + dustRand() - 1.5) * 0.85;
+      const sx = u * W;
+      const sy = (band.y0 + Math.sin(u * TAU + band.phase) * band.amp + gauss * band.spread) * H;
+      if (sy < 0 || sy > H) continue;
+      const bright = Math.pow(dustRand(), 2.2);
+      const sz = 0.35 + bright * 1.15;
+      const tone = dustRand();
+      ctx.fillStyle = warmStars
+        ? tone > 0.65 ? '#ffe4d6' : tone > 0.35 ? '#ffb4a2' : '#f5d0fe'
+        : tone > 0.65 ? '#e0f2fe' : tone > 0.35 ? '#bae6fd' : '#ddd6fe';
+      ctx.globalAlpha = 0.14 + bright * 0.58;
+      ctx.fillRect(sx, sy, sz, sz);
+    }
+  }
+  ctx.restore();
+
   // Stars anchored directly to the sky background.
   for (const [x, y, v, tint] of stars) {
     const sx = x * W;
