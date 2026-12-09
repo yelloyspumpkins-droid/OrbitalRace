@@ -18,6 +18,8 @@ import {
   vehicle,
   shift,
   stepMove,
+  stepFreeMove,
+  hitsBarrier,
   advance,
   forkOffset,
   makeFields,
@@ -221,3 +223,27 @@ test('storage savedRace validates allowed track lengths', () => {
     delete globalThis.localStorage;
   }
 });
+
+test('stepFreeMove allows continuous non-grid movement and hitsBarrier detects tube & corridor walls', () => {
+  const v = vehicle(0, 0, 100);
+  const orbitRace = { kind: 'orbit' };
+  for (let i = 0; i < 30; i++) {
+    stepFreeMove(v, 0.6, 0.4, 1 / 60, orbitRace, 0.24);
+  }
+  assert.ok(v.x > 0.1 && v.x < 1, `Expected continuous x, got ${v.x}`);
+  assert.ok(v.y > 0.05 && v.y < 1, `Expected continuous y, got ${v.y}`);
+  assert.equal(hitsBarrier(v, orbitRace), false);
+
+  // Flying into top or side of the 360-degree tube triggers barrier hit
+  assert.equal(hitsBarrier({ x: 0, y: 3.1, z: 100 }, orbitRace), true);
+  assert.equal(hitsBarrier({ x: 0, y: -3.1, z: 100 }, orbitRace), true);
+  assert.equal(hitsBarrier({ x: 2.3, y: 0, z: 100 }, orbitRace), true);
+  assert.equal(hitsBarrier({ x: -2.3, y: 0, z: 100 }, orbitRace), true);
+
+  // Star highway corridor bounds
+  const highway = { kind: 'highway' };
+  assert.equal(hitsBarrier({ x: 1, y: 1, z: 500 }, highway), false);
+  assert.equal(hitsBarrier({ x: 2.3, y: 0, z: 500 }, highway), true);
+  assert.equal(hitsBarrier({ x: 0, y: 2.5, z: 500 }, highway), true);
+});
+

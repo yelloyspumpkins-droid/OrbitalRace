@@ -1,7 +1,6 @@
 import { clamp } from '../core/math.js';
 import { save } from '../core/storage.js';
 import { state } from '../core/state.js';
-import { playerProfile, shift } from '../game/physics.js';
 import { snap, startGame } from '../game/simulation.js';
 import { pickCrew } from '../render/hangar.js';
 import {
@@ -19,6 +18,11 @@ import {
 import { tuning, pause, showGuideShop } from './dialogs.js';
 
 export function bindInputs() {
+  // Prevent selecting or copying any text anywhere in the game.
+  document.addEventListener('selectstart', (e) => e.preventDefault());
+  document.addEventListener('copy', (e) => e.preventDefault());
+  document.addEventListener('cut', (e) => e.preventDefault());
+
   $('prevShip').onclick = () => selectBay(-1);
   $('nextShip').onclick = () => selectBay(1);
 
@@ -76,13 +80,6 @@ export function bindInputs() {
     if (e.key === 'Escape') closeSettings();
   });
 
-  $('panel').addEventListener('selectstart', (e) => {
-    if ($('panel').classList.contains('finish')) e.preventDefault();
-  });
-  $('panel').addEventListener('copy', (e) => {
-    if ($('panel').classList.contains('finish')) e.preventDefault();
-  });
-
   $('start').onclick = () => startGame();
   $('pause').onclick = pause;
   $('close').onclick = hideDialog;
@@ -99,19 +96,23 @@ export function bindInputs() {
     closeSettings();
   };
 
-  const keys = new Set();
-  let keyTimer = 0;
+  const keys = state.keys;
+  const steerKeys = new Set(['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown']);
 
-  function drive() {
-    if (state.phase === 'race') {
-      shift(
-        state.player,
-        Number(keys.has('arrowright') || keys.has('d')) - Number(keys.has('arrowleft') || keys.has('a')),
-        Number(keys.has('arrowup') || keys.has('w')) - Number(keys.has('arrowdown') || keys.has('s')),
-        state.race,
-        playerProfile
-      );
-    }
+  function updateSteer() {
+    const kx = Number(keys.has('arrowright') || keys.has('d')) - Number(keys.has('arrowleft') || keys.has('a'));
+    const ky = Number(keys.has('arrowup') || keys.has('w')) - Number(keys.has('arrowdown') || keys.has('s'));
+    state.steer.x = clamp(kx + state.joySteer.x, -1, 1);
+    state.steer.y = clamp(ky + state.joySteer.y, -1, 1);
+  }
+
+  function clearSteer() {
+    keys.clear();
+    state.joySteer.x = 0;
+    state.joySteer.y = 0;
+    state.steer.x = 0;
+    state.steer.y = 0;
+    $('knob').style.transform = '';
   }
 
   const canDrive = () => ['race', 'countdown'].includes(state.phase) && !$('panel').open;
@@ -131,7 +132,10 @@ export function bindInputs() {
         refreshGas();
       };
 
-  window.addEventListener('blur', releaseGas);
+  window.addEventListener('blur', () => {
+    releaseGas();
+    clearSteer();
+  });
 
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
@@ -146,13 +150,10 @@ export function bindInputs() {
       return;
     }
     if (state.phase !== 'race' || $('panel').open) return;
-    if (['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) {
+    if (steerKeys.has(k)) {
       e.preventDefault();
-      if (!e.repeat) {
-        keys.add(k);
-        clearTimeout(keyTimer);
-        keyTimer = setTimeout(drive, 46);
-      }
+      keys.add(k);
+      updateSteer();
     }
   });
 
@@ -161,27 +162,28 @@ export function bindInputs() {
       state.gasInputs.delete('space');
       refreshGas();
     }
-    if (keys.has(e.key.toLowerCase()) && keys.size === 1) {
-      clearTimeout(keyTimer);
-      drive();
-    }
-    keys.delete(e.key.toLowerCase());
+    const k = e.key.toLowerCase();
+    if (keys.delete(k)) updateSteer();
   });
 
   let joystick = null;
-  function steer(e, release = false) {
+  function steer(e) {
     const r = $('stick').getBoundingClientRect();
     const dx = e.clientX - r.left - r.width / 2;
     const dy = r.top + r.height / 2 - e.clientY;
+    const maxR = r.width * 0.29;
     const d = Math.hypot(dx, dy);
     if (d > 0) {
-      const v = Math.min(d, r.width * 0.29) / d;
+      const clamped = Math.min(d, maxR);
+      const v = clamped / d;
       $('knob').style.transform = 'translate(' + dx * v + 'px,' + -dy * v + 'px)';
+      state.joySteer.x = (dx * v) / maxR;
+      state.joySteer.y = (dy * v) / maxR;
+    } else {
+      state.joySteer.x = 0;
+      state.joySteer.y = 0;
     }
-    if (release && state.phase === 'race' && d > r.width * 0.14) {
-      const a = (Math.round((Math.atan2(dy, dx) * 4) / Math.PI) * Math.PI) / 4;
-      shift(state.player, Math.round(Math.cos(a)), Math.round(Math.sin(a)), state.race, playerProfile);
-    }
+    updateSteer();
   }
 
   $('stick').onpointerdown = (e) => {
@@ -195,13 +197,13 @@ export function bindInputs() {
   };
   function release() {
     joystick = null;
+    state.joySteer.x = 0;
+    state.joySteer.y = 0;
     $('knob').style.transform = '';
+    updateSteer();
   }
   $('stick').onpointerup = (e) => {
-    if (e.pointerId === joystick) {
-      steer(e, true);
-      release();
-    }
+    if (e.pointerId === joystick) release();
   };
   $('stick').onpointercancel = release;
 
@@ -281,7 +283,7 @@ export function bindInputs() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      keys.clear();
+      clearSteer();
       pause();
     }
   });

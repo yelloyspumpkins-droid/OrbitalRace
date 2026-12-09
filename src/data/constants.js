@@ -6,6 +6,13 @@ export const LANE = 8;
 export const LEVEL = 6;
 export const FORK_AT = 2000;
 
+export const GUARD_RADIUS = 19.5;
+export const GUARD_AXIS_Y = 0;
+export const BARRIER_MARGIN = 1.8;
+export const CORRIDOR_HALF_X = 17.2;
+export const CORRIDOR_HALF_Y = 13.5;
+export const SMALL_CORRIDOR_HALF_Y = 5.5;
+
 export const HANGAR_FLOOR = -0.48;
 export const ROOM_HALF = 27;
 export const FREIGHT_DEPTH = 3.3;

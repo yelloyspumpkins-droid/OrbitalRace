@@ -52,6 +52,9 @@ export const state = {
   pilotView: null,
 
   gasInputs: new Set(),
+  steer: { x: 0, y: 0 },
+  joySteer: { x: 0, y: 0 },
+  keys: new Set(),
   sound: false,
   ac: null,
   osc: null,

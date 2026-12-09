@@ -10,6 +10,8 @@ import {
   vehicle,
   shift,
   stepMove,
+  stepFreeMove,
+  hitsBarrier,
   advance,
   makeFields,
   insideField,
@@ -52,6 +54,16 @@ export function snap() {
   return { race: state.race, player: state.player, bots: state.bots };
 }
 
+function resetSteer() {
+  state.keys.clear();
+  state.steer.x = 0;
+  state.steer.y = 0;
+  state.joySteer.x = 0;
+  state.joySteer.y = 0;
+  const knob = $('knob');
+  if (knob) knob.style.transform = '';
+}
+
 export function activate() {
   closeFleet();
   closeSettings();
@@ -64,6 +76,7 @@ export function activate() {
   $('garage').hidden = true;
   $('race').hidden = false;
   releaseGas();
+  resetSteer();
   state.yaw = 0;
   state.pitch = 0.2;
   state.zoom = 1;
@@ -84,6 +97,8 @@ export function startGame(resume = false) {
   const old = resume && savedRace();
   if (old) {
     ({ race: state.race, player: state.player, bots: state.bots } = old);
+    state.player.vx ??= 0;
+    state.player.vy ??= 0;
     if (state.race.length === 10000 && (state.race.kind == null || state.race.kind === 'orbit')) {
       state.race.length = 15000;
       const extra = makeFields(15000).slice(-1);
@@ -131,6 +146,7 @@ export function restartRace() {
 
 export function garage() {
   closeSettings();
+  resetSteer();
   state.hoverPoint = null;
   state.hoverGlow.ship = state.hoverGlow.pilot = 0;
   setCleanScreen(false);
@@ -160,6 +176,7 @@ export function beginFinishFilm() {
 
 export function finish(crash) {
   releaseGas();
+  resetSteer();
   state.phase = crash ? 'wreck' : 'result';
   state.elapsed = 0;
   save('checkpoint', null);
@@ -187,6 +204,14 @@ export function explode(bulk) {
 
 export function hitField() {
   explode([0, 0, state.player.v * 0.70]);
+  for (const p of state.particles) {
+    p.vz = (p.vz + state.player.v * 0.30) * 0.8;
+    p.spark = true;
+  }
+}
+
+export function hitBarrier() {
+  explode([-(state.player.vx ?? 0) * LANE * 0.4, -(state.player.vy ?? 0) * LEVEL * 0.4, state.player.v * 0.65]);
   for (const p of state.particles) {
     p.vz = (p.vz + state.player.v * 0.30) * 0.8;
     p.spark = true;
@@ -318,15 +343,16 @@ export function tick(dt) {
   const acc = playerProfile.maxSpeed / playerProfile.accelerationTime;
   const old = [player, ...bots].map((v) => [v.x * LANE, v.y * LEVEL, v.z]);
   advance(player, target, acc, 4.2, dt);
-  stepMove(player, dt, reactionTicks() / 10000);
+  stepFreeMove(player, state.steer.x, state.steer.y, dt, race, reactionTicks() / 10000);
 
   if (race.kind === 'fork' && !race.branch && player.z >= FORK_AT) {
     race.branch = player.x >= 0.5 ? 'small' : 'large';
     race.length = race.branch === 'small' ? 15000 : 30000;
-    if (race.branch === 'small') {
-      player.move = { x0: player.x, y0: player.y, x: player.col, y: 0, t: 0, d: 1 };
-      player.row = 0;
-    }
+  }
+
+  if (hitsBarrier(player, race)) {
+    hitBarrier();
+    return;
   }
 
   const impact = race.fields.find((f) => old[0][2] <= f.z + 24 && player.z >= f.z - 24 && insideField(player, f));

@@ -1,5 +1,15 @@
 import { TAU, clamp, mix, smooth, random } from '../core/math.js';
-import { LANE, LEVEL, FORK_AT } from '../data/constants.js';
+import {
+  LANE,
+  LEVEL,
+  FORK_AT,
+  GUARD_RADIUS,
+  GUARD_AXIS_Y,
+  BARRIER_MARGIN,
+  CORRIDOR_HALF_X,
+  CORRIDOR_HALF_Y,
+  SMALL_CORRIDOR_HALF_Y,
+} from '../data/constants.js';
 
 // Physical profiles follow the same order as colors and rivalShip geometry.
 const makeProfile = (mass, kmh, accelerationTime, straightTime, diagonalTime) =>
@@ -32,7 +42,7 @@ export function rivalCruise(b, race, player = null, bots = []) {
 }
 
 export function vehicle(x, y, z) {
-  return { x, y, z, v: 0, col: x, row: y, move: null, cool: 0, next: 3 + random() * 4 };
+  return { x, y, z, v: 0, vx: 0, vy: 0, col: x, row: y, move: null, cool: 0, next: 3 + random() * 4 };
 }
 
 export function shift(v, dx, dy, race, vehicleProfile = playerProfile) {
@@ -69,6 +79,47 @@ export function stepMove(v, dt, cooldownSeconds = 0.25) {
   }
 }
 
+export function stepFreeMove(v, steerX, steerY, dt, race, reactionSeconds = 0.24) {
+  let sx = clamp(steerX, -1, 1);
+  let sy = clamp(steerY, -1, 1);
+  const mag = Math.hypot(sx, sy);
+  if (mag > 1) {
+    sx /= mag;
+    sy /= mag;
+  }
+  const maxRate = 1.35;
+  const response = clamp(5.5 + (0.24 - reactionSeconds) * 18, 5.5, 11);
+  const blend = 1 - Math.exp(-response * dt);
+  v.vx = mix(v.vx ?? 0, sx * maxRate, blend);
+  v.vy = mix(v.vy ?? 0, sy * maxRate, blend);
+  if (Math.abs(v.vx) < 1e-4 && sx === 0) v.vx = 0;
+  if (Math.abs(v.vy) < 1e-4 && sy === 0) v.vy = 0;
+
+  v.x += v.vx * dt;
+  v.y += v.vy * dt;
+
+  // Gentle vertical guide when first entering the single-tier small fork branch.
+  if (race?.kind === 'fork' && race.branch === 'small' && v.z < FORK_AT + 180 && sy === 0) {
+    v.y = mix(v.y, 0, 1 - Math.exp(-3 * dt));
+  }
+
+  v.col = Math.round(v.x);
+  v.row = Math.round(v.y);
+}
+
+export function hitsBarrier(v, race) {
+  const px = v.x * LANE;
+  const py = v.y * LEVEL;
+  if (race?.kind === 'orbit') {
+    return Math.hypot(px, py - GUARD_AXIS_Y) >= GUARD_RADIUS - BARRIER_MARGIN;
+  }
+  const maxY =
+    race?.kind === 'fork' && race.branch === 'small' && v.z >= FORK_AT + 180
+      ? SMALL_CORRIDOR_HALF_Y
+      : CORRIDOR_HALF_Y;
+  return Math.abs(px) >= CORRIDOR_HALF_X || Math.abs(py) >= maxY;
+}
+
 export function advance(v, target, accel, decel, dt) {
   const previous = v.v;
   const drive = v.driveSpeed ?? previous;
@@ -79,6 +130,10 @@ export function advance(v, target, accel, decel, dt) {
     const fraction = clamp((m.t + dt) / m.d, 0, 1);
     const depth = m.loss ?? (m.x !== m.x0 && m.y !== m.y0 ? 0.10 : m.y === m.y0 && m.y === -1 ? 0.06 : 0);
     loss = depth * smooth(Math.min(1, fraction / 0.18, (1 - fraction) / 0.18));
+  } else if (v.vx || v.vy) {
+    const lat = clamp(Math.hypot(v.vx ?? 0, v.vy ?? 0) / 1.35, 0, 1);
+    const diag = v.vx && v.vy ? 0.08 : 0.04;
+    loss = diag * lat;
   }
   v.v = v.driveSpeed * (1 - loss);
   v.z += (previous + v.v) * 0.5 * dt;

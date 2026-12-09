@@ -73,11 +73,22 @@ def run_target_suite(browser, label: str, url: str):
     page.wait_for_function("Boolean(window.__ORBITAL_RACE__?.state?.atlasPixels)", timeout=10000)
     page.wait_for_timeout(250)
 
-    # 1. Initial garage, textured ship atlas, wallet, non-blank 3D canvas
+    # 1. Initial garage, textured ship atlas, wallet, non-blank 3D canvas, global no-copy
     assert page.locator("body").evaluate("b => b.classList.contains('inGarage')")
     assert page.locator("#laintBalance").inner_text().strip() == "100"
     assert_canvas_non_blank(page)
-    print(f"  [PASS] {label}: initial garage + textured ship atlas + wallet + non-blank 3D canvas")
+    no_copy = page.evaluate("""() => {
+        const sels = ['body', 'h1', '#bayStatus', '#routeTitle', '#laintBalance'];
+        const userSelects = sels.map(s => getComputedStyle(document.querySelector(s)).userSelect);
+        const selEv = new Event('selectstart', { cancelable: true });
+        const copyEv = new Event('copy', { cancelable: true });
+        document.dispatchEvent(selEv);
+        document.dispatchEvent(copyEv);
+        return { userSelects, selPrevented: selEv.defaultPrevented, copyPrevented: copyEv.defaultPrevented };
+    }""")
+    assert all(u == "none" for u in no_copy["userSelects"]), no_copy
+    assert no_copy["selPrevented"] and no_copy["copyPrevented"], no_copy
+    print(f"  [PASS] {label}: initial garage + textured ship atlas + wallet + global no-copy")
 
     # 2. Fleet menu & Guide Shop & Pilot 3D portrait
     page.click("#fleetToggle")
@@ -133,7 +144,7 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator("#mode option").all_text_contents() == ["15 км · Тестовый круг", "60 км · Полная орбита"]
     print(f"  [PASS] {label}: route picker scenic previews & theme switching")
 
-    # 5. Orbit 15 km race: starting grid, settings menu (sound + clean UI), controls, pause/resume, spamFinish, wreck
+    # 5. Orbit 15 km race: starting grid, settings menu, free steering, barrier explosion, pause/resume, spamFinish
     page.select_option("#mode", "15")
     page.click("#start")
     assert page.locator("#garage").is_hidden()
@@ -182,29 +193,33 @@ def run_target_suite(browser, label: str, url: str):
     }""")
     assert race_metrics["v"] > 10 and race_metrics["z"] > 10 and race_metrics["speed"] > 30, race_metrics
 
-    # Keyboard lane steer (D -> right col=1)
+    # Free continuous keyboard steering (D + W -> smooth non-integer x & y)
     page.keyboard.down("KeyD")
-    page.wait_for_timeout(80)
-    page.keyboard.up("KeyD")
+    page.keyboard.down("KeyW")
     page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
-        for (let i = 0; i < 70; i++) api.tick(1 / 60);
+        for (let i = 0; i < 30; i++) api.tick(1 / 60);
     }""")
-    assert page.evaluate("window.__ORBITAL_RACE__.state.player.col") == 1
+    page.keyboard.up("KeyD")
+    page.keyboard.up("KeyW")
+    free_pos = page.evaluate("({ x: window.__ORBITAL_RACE__.state.player.x, y: window.__ORBITAL_RACE__.state.player.y })")
+    assert free_pos["x"] > 0.1 and free_pos["y"] > 0.1, f"Expected free movement: {free_pos}"
+    assert abs(free_pos["x"] - round(free_pos["x"])) > 1e-4 or abs(free_pos["y"] - round(free_pos["y"])) > 1e-4, f"Expected non-grid coords: {free_pos}"
 
-    # Virtual joystick drag left -> col=0
+    # Virtual joystick continuous analog drag left
     stick_box = page.locator("#stick").bounding_box()
     cx = stick_box["x"] + stick_box["width"] / 2
     cy = stick_box["y"] + stick_box["height"] / 2
     page.mouse.move(cx, cy)
     page.mouse.down()
-    page.mouse.move(cx - stick_box["width"] * 0.4, cy)
-    page.mouse.up()
+    page.mouse.move(cx - stick_box["width"] * 0.35, cy)
     page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
-        for (let i = 0; i < 70; i++) api.tick(1 / 60);
+        for (let i = 0; i < 45; i++) api.tick(1 / 60);
     }""")
-    assert page.evaluate("window.__ORBITAL_RACE__.state.player.col") == 0
+    page.mouse.up()
+    after_joy_x = page.evaluate("window.__ORBITAL_RACE__.state.player.x")
+    assert after_joy_x < free_pos["x"] - 0.15, (free_pos, after_joy_x)
 
     # Gas pedal mouse hold
     gas_box = page.locator("#gas").bounding_box()
@@ -228,6 +243,8 @@ def run_target_suite(browser, label: str, url: str):
     page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
         api.tick(3.1);
+        api.state.player.x = 0;
+        api.state.player.y = 0;
         api.state.player.z = 14995;
         api.state.player.driveSpeed = 120;
         api.state.player.v = 120;
@@ -240,19 +257,20 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator("#finishShipForeground").count() == 1
     assert page.evaluate("window.__ORBITAL_RACE__.laintWallet.balance") == 120
 
-    # Debris collision -> wreck (2.4s orbit delay) -> Столкновение modal
+    # Barrier collision -> wreck -> Столкновение modal
     page.click("#again")
     page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
         api.tick(3.1);
-        api.hitField();
+        api.state.steer.x = 1;
+        for (let i = 0; i < 300 && api.state.phase === 'race'; i++) api.tick(1 / 60);
         for (let i = 0; i < 26; i++) api.tick(0.1);
     }""")
     assert page.evaluate("window.__ORBITAL_RACE__.state.phase") == "wreck"
     assert page.locator("#panel").evaluate("p => p.open && !p.classList.contains('finish')")
     assert "Столкновение" in page.locator("#content h2").inner_text()
     page.click("#back")
-    print(f"  [PASS] {label}: Orbit 15km full gameplay, settings, checkpoint/resume, spamFinish & wreck")
+    print(f"  [PASS] {label}: Orbit 15km full gameplay, free steering, barrier explosion, checkpoint/resume & spamFinish")
 
     # 6. Orbit 60 km
     page.select_option("#mode", "60")

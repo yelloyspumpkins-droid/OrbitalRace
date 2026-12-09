@@ -1,6 +1,6 @@
 import { TAU, clamp, smooth } from '../core/math.js';
 import { state } from '../core/state.js';
-import { LANE, LEVEL, FORK_AT } from '../data/constants.js';
+import { LANE, LEVEL, FORK_AT, GUARD_RADIUS, GUARD_AXIS_Y } from '../data/constants.js';
 import { hullOutlets } from '../data/hullMesh.js';
 import { forkOffset } from '../game/physics.js';
 import { $ } from '../ui/dom.js';
@@ -35,28 +35,29 @@ const screenSlots = [
   [115, 14], [109, 51], [-99, 52], [-44, 60], [42, 60],
 ];
 
-// One repeat of the five-sided mesh, including the edges cut by the tile seam.
+// One repeat of the five-sided mesh wrapped 360 degrees into a full protective tube.
 const guardPattern = [
   [[34, 0], [23, 23], [45, 34], [67, 23], [56, 0]], [[34, 0], [56, 0]],
   [[0, 11], [23, 23], [11, 45], [0, 45]], [[67, 23], [79, 45], [90, 45]], [[67, 23], [90, 11]],
   [[45, 34], [45, 56]], [[11, 45], [23, 67], [0, 79]], [[79, 45], [67, 67], [90, 79]],
   [[23, 67], [45, 56], [67, 67], [56, 90]], [[23, 67], [34, 90]], [[0, 0], [0, 11]], [[0, 79], [0, 90]],
 ];
-const guardRadius = 23;
-const guardAxisY = 7.5;
+const guardRadius = GUARD_RADIUS;
+const guardAxisY = GUARD_AXIS_Y;
 const guardStep = 5;
 const guardNodes = [];
 const guardEdges = [];
 {
   const indices = new Map();
-  const bands = 15;
+  const bands = 30;
+  const totalU = bands * 90;
   function node(band, [z, u]) {
-    const key = (band * 90 + u) * 100 + z;
+    const wrappedU = (band * 90 + u) % totalU;
+    const key = wrappedU * 100 + z;
     if (!indices.has(key)) {
-      const rimExtension = 0.1;
-      const angle = ((Math.PI + 2 * rimExtension) * (band + u / 90)) / bands - rimExtension;
+      const angle = (TAU * wrappedU) / totalU;
       indices.set(key, guardNodes.length);
-      guardNodes.push({ x: -Math.cos(angle), y: -Math.sin(angle), arc: angle * guardRadius, z: (z / 90) * guardStep });
+      guardNodes.push({ x: -Math.cos(angle), y: -Math.sin(angle), angle, z: (z / 90) * guardStep });
     }
     return indices.get(key);
   }
@@ -68,8 +69,8 @@ const guardEdges = [];
   }
 }
 
-const wallProfile = Array.from({ length: 31 }, (_, i) => {
-  const a = ((Math.PI + 0.2) * i) / 30 - 0.1;
+const wallProfile = Array.from({ length: 61 }, (_, i) => {
+  const a = (TAU * i) / 60;
   return [-guardRadius * Math.cos(a), guardAxisY - guardRadius * Math.sin(a)];
 });
 
@@ -535,7 +536,7 @@ function drawOrbitGuard() {
   const { player, race, phase, elapsed, camera, ctx, focal } = state;
   const blend = guardBlend() * (phase === 'wreck' ? Math.max(0, 1 - elapsed * 5) : 1);
   const wave = phase === 'wreck' && elapsed < 2.4;
-  const sourceArc = guardRadius * Math.atan2(guardAxisY - player.y * LEVEL, -player.x * LANE);
+  const sourceAngle = (Math.atan2(guardAxisY - player.y * LEVEL, -player.x * LANE) + TAU) % TAU;
   const first = Math.floor((player.z - 185) / guardStep);
   const last = Math.ceil((player.z + 185) / guardStep);
   const radius = race.length / TAU;
@@ -568,7 +569,9 @@ function drawOrbitGuard() {
       const dz = d + n.z;
       let amplitude = 0;
       if (wave && Math.abs(dz) < elapsed * 38 + 12) {
-        const lag = elapsed - Math.hypot(dz, n.arc - sourceArc) / 38;
+        let dAng = n.angle - sourceAngle;
+        dAng = (((dAng + Math.PI) % TAU) + TAU) % TAU - Math.PI;
+        const lag = elapsed - Math.hypot(dz, dAng * guardRadius) / 38;
         if (lag >= 0) amplitude = Math.sin(lag * 20) * Math.exp(-lag * 3 - elapsed * 0.55);
       }
       const radial = guardRadius + 1.25 * amplitude;
