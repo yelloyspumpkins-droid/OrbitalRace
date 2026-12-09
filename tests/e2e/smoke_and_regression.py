@@ -289,9 +289,36 @@ def run_target_suite(browser, label: str, url: str):
     assert barrier_res["slowed"]["noticeHidden"] is False and "Столкновение!" in barrier_res["slowed"]["noticeText"], barrier_res
     ratio = barrier_res["slowed"]["after"] / barrier_res["slowed"]["before"]
     assert 0.72 <= ratio <= 0.85, f"Expected ~20% slowdown on barrier hit, got ratio={ratio}: {barrier_res}"
-    page.click("#pause")
+
+    # All rivals finish ahead -> player slows down in place + Вы проиграли modal
+    lost_res = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        api.state.player.x = 0;
+        api.state.player.y = 0;
+        api.state.player.z = 1200;
+        api.state.player.v = 120;
+        api.state.player.driveSpeed = 120;
+        api.state.bots.forEach((b) => { b.destroyedAt = null; b.z = api.state.race.length; b.finishedAt = 60; });
+        api.tick(1 / 60);
+        const phaseAfter = api.state.phase;
+        for (let i = 0; i < 60; i++) api.tick(1 / 60);
+        return {
+            phaseAfter,
+            phaseFinal: api.state.phase,
+            v: api.state.player.v,
+            z: api.state.player.z,
+            open: document.getElementById('panel').open,
+            title: document.querySelector('#content h2')?.textContent || '',
+            againText: document.getElementById('again')?.textContent || '',
+            backText: document.getElementById('back')?.textContent || '',
+        };
+    }""")
+    assert lost_res["phaseAfter"] == "lost" and lost_res["phaseFinal"] == "lost", lost_res
+    assert lost_res["v"] < 80 and lost_res["z"] < 15000, lost_res
+    assert lost_res["open"] and "Вы проиграли" in lost_res["title"], lost_res
+    assert "Начать заново" in lost_res["againText"] and "В гараж" in lost_res["backText"], lost_res
     page.click("#back")
-    print(f"  [PASS] {label}: Orbit 15km full gameplay, free steering, barrier 20% slowdown, checkpoint/resume & spamFinish")
+    print(f"  [PASS] {label}: Orbit 15km full gameplay, free steering, barrier 20% slowdown, defeat modal, checkpoint/resume & spamFinish")
 
     # 6. Orbit 60 km
     page.select_option("#mode", "60")

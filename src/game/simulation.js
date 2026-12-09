@@ -225,6 +225,16 @@ export function finish(crash) {
   state.hooks.onResult?.(place);
 }
 
+export function loseRace() {
+  releaseGas();
+  resetSteer();
+  state.phase = 'lost';
+  state.elapsed = 0;
+  save('checkpoint', null);
+  $('race').hidden = true;
+  playFinishSfx(false);
+}
+
 export function explode(bulk) {
   playExplosionSfx();
   state.particles = Array.from({ length: 70 }, (_, n) => ({
@@ -381,7 +391,24 @@ export function tick(dt) {
     if (state.elapsed <= 0) {
       state.phase = 'race';
       playCountdownBeep(true);
+      hud();
     }
+    return;
+  }
+  if (state.phase === 'lost') {
+    const { race, player, bots } = state;
+    state.elapsed += dt;
+    race.time += dt;
+    advance(player, 0, 0, 52, dt);
+    if (player.z >= race.length) player.z = Math.max(0, race.length - 1);
+    const levelBlend = 1 - Math.exp(-8 * dt);
+    state.shipRoll = mix(state.shipRoll, 0, levelBlend);
+    state.shipTilt = mix(state.shipTilt, 0, levelBlend);
+    bots.forEach((b) => {
+      if (b.destroyedAt == null) brakeFinishedBot(b, dt);
+    });
+    recordTrails();
+    if (state.elapsed >= 0.65 && !$('panel').open) state.hooks.onResult?.();
     return;
   }
   if (state.phase === 'wreck') {
@@ -493,6 +520,14 @@ export function tick(dt) {
   if (state.phase === 'race' && player.z >= race.length) {
     player.z = race.length;
     finish(false);
+    return;
+  }
+  if (state.phase === 'race' && race.kind === 'orbit' && bots.length > 0 && player.z < race.length) {
+    const activeBots = bots.filter((b) => b.destroyedAt == null);
+    if (activeBots.length > 0 && activeBots.every((b) => b.z >= race.length)) {
+      loseRace();
+      return;
+    }
   }
   if (state.phase === 'race' && (state.checkpoint += dt) > 5) {
     state.checkpoint = 0;

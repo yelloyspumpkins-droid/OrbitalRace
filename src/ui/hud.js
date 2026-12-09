@@ -115,7 +115,14 @@ export function hud() {
   g.fillStyle = '#fff';
   g.textAlign = 'center';
   g.font = 'bold 32px monospace';
-  g.fillText(1 + bots.filter((b) => b.destroyedAt == null && b.z > player.z).length + ' / 4', 160, 164);
+  const aheadBots = bots.filter(
+    (b) =>
+      b.destroyedAt == null &&
+      (b.z > player.z ||
+        (b.z === player.z && b.v > player.v) ||
+        (state.phase === 'race' && race.time > 0 && player.z === 0 && player.v === 0))
+  ).length;
+  g.fillText(1 + aheadBots + ' / 4', 160, 164);
   g.font = '18px monospace';
   g.fillText(race.length / 1000 + ' км', 160, 191);
   const next = race.fields.find((f) => f.z >= player.z - 10 && f.z - player.z < 1300);
