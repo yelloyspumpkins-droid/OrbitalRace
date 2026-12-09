@@ -342,18 +342,18 @@ export function initCanvas() {
 
 export function drawSky() {
   if (state.phase === 'garage') return;
-  const { ctx, W, H, player, race, yaw, pitch, clock, sky, planetSprite, secondaryPlanetSprite, starSky } = state;
+  const { ctx, W, H, player, race, clock, sky, planetSprite, secondaryPlanetSprite, starSky } = state;
   const angle = (TAU * player.z) / race.length;
 
   if (race.kind === 'orbit') {
-    const turn = yaw - angle;
+    const turn = -angle;
     const offset = ((((turn / TAU) * 4) % 1) + 1) % 1 * W;
     ctx.drawImage(sky, offset - W, 0, W, H);
     ctx.drawImage(sky, offset, 0, W, H);
 
-    // 1. Secondary smaller distant planet (pale and subtle, always persistent in world coordinates).
+    // 1. Secondary smaller distant planet (anchored to background, does not rotate with camera view).
     if (secondaryPlanetSprite) {
-      const p2 = projectSkyBody(turn + 1.9, 0.26, pitch, W, H);
+      const p2 = projectSkyBody(turn + 1.9, 0.26, 0.2, W, H);
       const sz2 = Math.min(W, H) * 0.16;
       if (p2.x + sz2 / 2 > 0 && p2.x - sz2 / 2 < W) {
         ctx.save();
@@ -363,8 +363,8 @@ export function drawSky() {
       }
     }
 
-    // 2. Large burgundy hero planet (Kyugianun) — always persistent around the full 360° orbit.
-    const hero = projectSkyBody(turn - Math.PI / 2, 0.19, pitch, W, H);
+    // 2. Large burgundy hero planet (Kyugianun) — anchored to background, does not rotate with camera view.
+    const hero = projectSkyBody(turn - Math.PI / 2, 0.19, 0.2, W, H);
     const size = Math.min(W * 0.94, H * 1.5);
     if (hero.x + size / 2 > 0 && hero.x - size / 2 < W) {
       ctx.drawImage(planetSprite, hero.x - size / 2, hero.y - size / 2, size, size);
@@ -373,7 +373,7 @@ export function drawSky() {
   }
 
   // Star Highway & Fork 32: pure anchored starry cosmos with no planets.
-  const px = 0.022 * Math.sin(angle + yaw) + 0.004 * Math.sin(clock * 0.1);
-  const py = 0.012 * Math.cos(angle + pitch) + 0.003 * Math.sin(clock * 0.08);
+  const px = 0.022 * Math.sin(angle) + 0.004 * Math.sin(clock * 0.1);
+  const py = 0.012 * Math.cos(angle) + 0.003 * Math.sin(clock * 0.08);
   ctx.drawImage(starSky, W * (px - 0.035), H * (py - 0.027), W * 1.07, H * 1.054);
 }

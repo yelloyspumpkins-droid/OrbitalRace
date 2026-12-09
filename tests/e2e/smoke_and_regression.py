@@ -257,20 +257,33 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator("#finishShipForeground").count() == 1
     assert page.evaluate("window.__ORBITAL_RACE__.laintWallet.balance") == 120
 
-    # Barrier collision -> wreck -> Столкновение modal
+    # Barrier collision -> 20% speed slowdown, stays in race (no explosion)
     page.click("#again")
-    page.evaluate("""() => {
+    barrier_res = page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
         api.tick(3.1);
+        api.state.player.v = 100;
+        api.state.player.driveSpeed = 100;
+        api.state.player.x = 2.15; // just inside orbit tube wall
         api.state.steer.x = 1;
-        for (let i = 0; i < 300 && api.state.phase === 'race'; i++) api.tick(1 / 60);
-        for (let i = 0; i < 26; i++) api.tick(0.1);
+        let slowed = null;
+        for (let i = 0; i < 60 && api.state.phase === 'race'; i++) {
+            const before = api.state.player.v;
+            api.tick(1 / 60);
+            if (slowed === null && api.state.barrierHitCool > 0) {
+                slowed = { before, after: api.state.player.v, cool: api.state.barrierHitCool };
+                break;
+            }
+        }
+        return { phase: api.state.phase, slowed };
     }""")
-    assert page.evaluate("window.__ORBITAL_RACE__.state.phase") == "wreck"
-    assert page.locator("#panel").evaluate("p => p.open && !p.classList.contains('finish')")
-    assert "Столкновение" in page.locator("#content h2").inner_text()
+    assert barrier_res["phase"] == "race", barrier_res
+    assert barrier_res["slowed"] is not None, barrier_res
+    ratio = barrier_res["slowed"]["after"] / barrier_res["slowed"]["before"]
+    assert 0.72 <= ratio <= 0.85, f"Expected ~20% slowdown on barrier hit, got ratio={ratio}: {barrier_res}"
+    page.click("#pause")
     page.click("#back")
-    print(f"  [PASS] {label}: Orbit 15km full gameplay, free steering, barrier explosion, checkpoint/resume & spamFinish")
+    print(f"  [PASS] {label}: Orbit 15km full gameplay, free steering, barrier 20% slowdown, checkpoint/resume & spamFinish")
 
     # 6. Orbit 60 km
     page.select_option("#mode", "60")

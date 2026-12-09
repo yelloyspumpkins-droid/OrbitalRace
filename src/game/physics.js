@@ -120,6 +120,45 @@ export function hitsBarrier(v, race) {
   return Math.abs(px) >= CORRIDOR_HALF_X || Math.abs(py) >= maxY;
 }
 
+export function resolveBarrierHit(v, race) {
+  if (!hitsBarrier(v, race)) return false;
+  const px = v.x * LANE;
+  const py = v.y * LEVEL;
+  if (race?.kind === 'orbit') {
+    const dy = py - GUARD_AXIS_Y;
+    const dist = Math.hypot(px, dy) || 1;
+    const nx = px / dist;
+    const ny = dy / dist;
+    const safeR = GUARD_RADIUS - BARRIER_MARGIN - 0.12;
+    v.x = (nx * safeR) / LANE;
+    v.y = (GUARD_AXIS_Y + ny * safeR) / LEVEL;
+    const vxM = (v.vx ?? 0) * LANE;
+    const vyM = (v.vy ?? 0) * LEVEL;
+    const out = vxM * nx + vyM * ny;
+    if (out > 0) {
+      v.vx = (vxM - out * 1.15 * nx) / LANE;
+      v.vy = (vyM - out * 1.15 * ny) / LEVEL;
+    }
+  } else {
+    const maxX = CORRIDOR_HALF_X - 0.12;
+    const maxY =
+      (race?.kind === 'fork' && race.branch === 'small' && v.z >= FORK_AT + 180
+        ? SMALL_CORRIDOR_HALF_Y
+        : CORRIDOR_HALF_Y) - 0.12;
+    if (Math.abs(px) >= CORRIDOR_HALF_X) {
+      v.x = (Math.sign(px) * maxX) / LANE;
+      if (Math.sign(v.vx ?? 0) === Math.sign(px)) v.vx = -(v.vx ?? 0) * 0.15;
+    }
+    if (Math.abs(py) >= maxY + 0.12) {
+      v.y = (Math.sign(py) * maxY) / LEVEL;
+      if (Math.sign(v.vy ?? 0) === Math.sign(py)) v.vy = -(v.vy ?? 0) * 0.15;
+    }
+  }
+  v.col = Math.round(v.x);
+  v.row = Math.round(v.y);
+  return true;
+}
+
 export function advance(v, target, accel, decel, dt) {
   const previous = v.v;
   const drive = v.driveSpeed ?? previous;

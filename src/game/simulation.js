@@ -29,7 +29,7 @@ import {
   shift,
   stepMove,
   stepFreeMove,
-  hitsBarrier,
+  resolveBarrierHit,
   advance,
   makeFields,
   insideField,
@@ -104,6 +104,7 @@ export function activate() {
   state.shipTilt = 0;
   state.lastCountBeep = 4;
   state.lastWarnBeep = 0;
+  state.barrierHitCool = 0;
   state.checkpoint = 0;
   state.particles = [];
   state.trails = [];
@@ -237,11 +238,11 @@ export function hitField() {
 }
 
 export function hitBarrier() {
-  explode([-(state.player.vx ?? 0) * LANE * 0.4, -(state.player.vy ?? 0) * LEVEL * 0.4, state.player.v * 0.65]);
-  for (const p of state.particles) {
-    p.vz = (p.vz + state.player.v * 0.30) * 0.8;
-    p.spark = true;
-  }
+  if (state.barrierHitCool > 0) return;
+  state.player.v *= 0.8;
+  state.player.driveSpeed = (state.player.driveSpeed ?? state.player.v) * 0.8;
+  state.barrierHitCool = 0.45;
+  playBarrierWarningSfx();
 }
 
 export function recordTrails() {
@@ -398,11 +399,12 @@ export function tick(dt) {
     race.length = race.branch === 'small' ? 15000 : 30000;
   }
 
-  if (hitsBarrier(player, race)) {
+  if (state.barrierHitCool > 0) state.barrierHitCool = Math.max(0, state.barrierHitCool - dt);
+  if (resolveBarrierHit(player, race)) {
     hitBarrier();
-    return;
+  } else if (nearBarrier(player, race)) {
+    playBarrierWarningSfx();
   }
-  if (nearBarrier(player, race)) playBarrierWarningSfx();
 
   const impact = race.fields.find((f) => old[0][2] <= f.z + 24 && player.z >= f.z - 24 && insideField(player, f));
   if (impact) {

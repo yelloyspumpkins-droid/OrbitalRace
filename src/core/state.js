@@ -59,6 +59,7 @@ export const state = {
   shipTilt: 0,
   lastCountBeep: 0,
   lastWarnBeep: 0,
+  barrierHitCool: 0,
   sound: false,
   ac: null,
   osc: null,
