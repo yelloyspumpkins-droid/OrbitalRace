@@ -751,6 +751,8 @@ function drawRivalMarkers() {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = 'bold 11px monospace';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+  ctx.shadowBlur = 4;
   for (let i = 0; i < bots.length; i++) {
     const b = bots[i];
     if (b.destroyedAt != null) continue;
@@ -760,29 +762,10 @@ function drawRivalMarkers() {
     if (!q) continue;
     const [sx, sy] = q;
     if (sx < 28 || sx > W - 28 || sy < 48 || sy > H - 28) continue;
-    const alpha = clamp(1 - (dz - 25) / 760, 0.32, 0.92);
+    const alpha = clamp(1 - (dz - 25) / 760, 0.35, 0.95);
     const label = `${b.alias || 'RIVAL'} · ${Math.round(dz)} м`;
-    const padX = 6;
-    const tw = ctx.measureText(label).width + padX * 2;
-    const boxY = sy - 24;
-    ctx.fillStyle = `rgba(5, 22, 34, ${(0.68 * alpha).toFixed(2)})`;
-    ctx.strokeStyle = `rgba(116, 234, 255, ${(0.65 * alpha).toFixed(2)})`;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.rect(sx - tw / 2, boxY, tw, 17);
-    ctx.fill();
-    ctx.stroke();
     ctx.fillStyle = `rgba(196, 248, 255, ${alpha.toFixed(2)})`;
-    ctx.fillText(label, sx, boxY + 12);
-    // Small diamond pointer below tag
-    ctx.fillStyle = `rgba(116, 234, 255, ${(0.88 * alpha).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy - 1);
-    ctx.lineTo(sx + 3.5, sy - 4.5);
-    ctx.lineTo(sx, sy - 8);
-    ctx.lineTo(sx - 3.5, sy - 4.5);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillText(label, sx, sy - 10);
   }
   ctx.restore();
 }
