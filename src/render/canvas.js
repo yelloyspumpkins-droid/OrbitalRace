@@ -351,12 +351,15 @@ export function drawSky() {
     ctx.drawImage(sky, offset - W, 0, W, H);
     ctx.drawImage(sky, offset, 0, W, H);
 
-    // 1. Secondary smaller planet (always persistent in world coordinates, never pops out).
+    // 1. Secondary smaller distant planet (pale and subtle, always persistent in world coordinates).
     if (secondaryPlanetSprite) {
       const p2 = projectSkyBody(turn + 1.9, 0.26, pitch, W, H);
-      const sz2 = Math.min(W, H) * 0.34;
+      const sz2 = Math.min(W, H) * 0.16;
       if (p2.x + sz2 / 2 > 0 && p2.x - sz2 / 2 < W) {
+        ctx.save();
+        ctx.globalAlpha = 0.46;
         ctx.drawImage(secondaryPlanetSprite, p2.x - sz2 / 2, p2.y - sz2 / 2, sz2, sz2);
+        ctx.restore();
       }
     }
 
@@ -369,22 +372,8 @@ export function drawSky() {
     return;
   }
 
-  // Star Highway & Fork 32: anchored starry cosmos with 2 persistent planets in parallax.
+  // Star Highway & Fork 32: pure anchored starry cosmos with no planets.
   const px = 0.022 * Math.sin(angle + yaw) + 0.004 * Math.sin(clock * 0.1);
   const py = 0.012 * Math.cos(angle + pitch) + 0.003 * Math.sin(clock * 0.08);
   ctx.drawImage(starSky, W * (px - 0.035), H * (py - 0.027), W * 1.07, H * 1.054);
-
-  const minDim = Math.min(W, H);
-  if (secondaryPlanetSprite) {
-    const sx = W * (0.78 - px * 2.0);
-    const sy = H * (0.28 - py * 1.8);
-    const sz = minDim * 0.34;
-    ctx.drawImage(secondaryPlanetSprite, sx - sz / 2, sy - sz / 2, sz, sz);
-  }
-  if (planetSprite) {
-    const bx = W * (0.26 - px * 2.5);
-    const by = H * (0.48 - py * 2.0);
-    const sz = minDim * 0.82;
-    ctx.drawImage(planetSprite, bx - sz / 2, by - sz / 2, sz, sz);
-  }
 }
