@@ -6,25 +6,39 @@ import { pilotCoords, pilotFaces } from '../data/pilotMesh.js';
 import { clipFace, poly, lamp, tint } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
 
-export function lowerWires(o, swayAmount = 1, underLight = 0) {
+function rotateLocal(x, y, z, cr, sr, ct, st) {
+  // Pitch (tilt around X), then Roll (bank around Z)
+  const y1 = y * ct - z * st;
+  const z1 = y * st + z * ct;
+  return [x * cr - y1 * sr, x * sr + y1 * cr, z1];
+}
+
+export function lowerWires(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0) {
   const first = state.faces.length;
+  const cr = Math.cos(roll);
+  const sr = Math.sin(roll);
+  const ct = Math.cos(tilt);
+  const st = Math.sin(tilt);
+  const xf = (lx, ly, lz) => {
+    if (!roll && !tilt) return [o[0] + lx, o[1] + ly, o[2] + lz];
+    const [rx, ry, rz] = rotateLocal(lx, ly, lz, cr, sr, ct, st);
+    return [o[0] + rx, o[1] + ry, o[2] + rz];
+  };
   for (let n = 0; n < lowerSockets.length; n++) {
     const [x, y, z] = lowerSockets[n];
     let previous;
-    box(o, x, z, 0.11, 0.13, y - 0.035, y + 0.045, '#343035');
+    if (!roll && !tilt) {
+      box(o, x, z, 0.11, 0.13, y - 0.035, y + 0.045, '#343035');
+    }
     for (let i = 0; i <= 10; i++) {
       const t = i / 10;
       const sway = swayAmount * t * t * 0.047 * Math.sin(state.clock * (5.7 + n) + n * 2 + t * 3);
-      const center = [
-        o[0] + x + (n - 1) * 0.20 * t + sway,
-        o[1] + y - (0.18 + n * 0.035) * Math.sin(t * Math.PI * 0.74),
-        o[2] + z - (0.67 + 0.14 * n) * t,
-      ];
-      const ring = Array.from({ length: 6 }, (_, j) => [
-        center[0] + 0.027 * Math.cos((TAU * j) / 6),
-        center[1] + 0.027 * Math.sin((TAU * j) / 6),
-        center[2],
-      ]);
+      const cx = x + (n - 1) * 0.20 * t + sway;
+      const cy = y - (0.18 + n * 0.035) * Math.sin(t * Math.PI * 0.74);
+      const cz = z - (0.67 + 0.14 * n) * t;
+      const ring = Array.from({ length: 6 }, (_, j) =>
+        xf(cx + 0.027 * Math.cos((TAU * j) / 6), cy + 0.027 * Math.sin((TAU * j) / 6), cz)
+      );
       if (previous) {
         for (let j = 0; j < 6; j++) {
           const k = (j + 1) % 6;
@@ -43,10 +57,23 @@ export function lowerWires(o, swayAmount = 1, underLight = 0) {
   }
 }
 
-export function ship(o, swayAmount = 1, underLight = 0) {
+export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0) {
   const points = [];
+  const hasRot = Boolean(roll || tilt);
+  const cr = hasRot ? Math.cos(roll) : 1;
+  const sr = hasRot ? Math.sin(roll) : 0;
+  const ct = hasRot ? Math.cos(tilt) : 1;
+  const st = hasRot ? Math.sin(tilt) : 0;
   for (let i = 0; i < hullXYZ.length; i += 3) {
-    points.push([o[0] + hullXYZ[i] / 4000, o[1] + hullXYZ[i + 1] / 4000, o[2] + hullXYZ[i + 2] / 4000]);
+    const lx = hullXYZ[i] / 4000;
+    const ly = hullXYZ[i + 1] / 4000;
+    const lz = hullXYZ[i + 2] / 4000;
+    if (hasRot) {
+      const [rx, ry, rz] = rotateLocal(lx, ly, lz, cr, sr, ct, st);
+      points.push([o[0] + rx, o[1] + ry, o[2] + rz]);
+    } else {
+      points.push([o[0] + lx, o[1] + ly, o[2] + lz]);
+    }
   }
   for (let i = 0; i < hullPanels.byteLength; i += 9) {
     const indices = [0, 2, 4, 6].map((offset) => hullPanels.getUint16(i + offset, true));
@@ -77,10 +104,15 @@ export function ship(o, swayAmount = 1, underLight = 0) {
       state.faces.push({ p, color: hullEnamel[hullPanels.getUint8(i + 8)], glow });
     }
   }
-  lowerWires(o, swayAmount, underLight);
+  lowerWires(o, swayAmount, underLight, roll, tilt);
   for (const [x, y, z] of hullOutlets) {
-    box(o, x, z - 0.027, 0.25, 0.06, y - 0.034, y + 0.034, '#a8fff3');
-    lamp([o[0] + x, o[1] + y, o[2] + z - 0.061]);
+    if (!hasRot) {
+      box(o, x, z - 0.027, 0.25, 0.06, y - 0.034, y + 0.034, '#a8fff3');
+      lamp([o[0] + x, o[1] + y, o[2] + z - 0.061]);
+    } else {
+      const [rx, ry, rz] = rotateLocal(x, y, z - 0.061, cr, sr, ct, st);
+      lamp([o[0] + rx, o[1] + ry, o[2] + rz]);
+    }
   }
 }
 

@@ -1,7 +1,25 @@
 import { random, clamp, mix } from '../core/math.js';
 import { save, savedRace } from '../core/storage.js';
 import { state } from '../core/state.js';
-import { LANE, LEVEL, FORK_AT, ALIAS_ROOTS, ALIAS_TAILS } from '../data/constants.js';
+import {
+  LANE,
+  LEVEL,
+  FORK_AT,
+  GUARD_RADIUS,
+  GUARD_AXIS_Y,
+  BARRIER_MARGIN,
+  CORRIDOR_HALF_X,
+  CORRIDOR_HALF_Y,
+  SMALL_CORRIDOR_HALF_Y,
+  ALIAS_ROOTS,
+  ALIAS_TAILS,
+} from '../data/constants.js';
+import {
+  playCountdownBeep,
+  playExplosionSfx,
+  playFinishSfx,
+  playBarrierWarningSfx,
+} from '../audio/sound.js';
 import { reactionTicks, newRaceId } from './economy.js';
 import {
   playerProfile,
@@ -82,6 +100,10 @@ export function activate() {
   state.zoom = 1;
   state.phase = 'countdown';
   state.elapsed = 3;
+  state.shipRoll = 0;
+  state.shipTilt = 0;
+  state.lastCountBeep = 4;
+  state.lastWarnBeep = 0;
   state.checkpoint = 0;
   state.particles = [];
   state.trails = [];
@@ -154,6 +176,8 @@ export function garage() {
   document.body.classList.add('inGarage');
   hideDialog();
   state.phase = 'garage';
+  state.shipRoll = 0;
+  state.shipTilt = 0;
   $('garage').hidden = false;
   $('race').hidden = true;
   state.yaw = -2.28;
@@ -183,6 +207,7 @@ export function finish(crash) {
   if (crash) return;
   $('race').hidden = true;
   const place = 1 + state.bots.filter((b) => b.destroyedAt == null && b.z >= state.race.length).length;
+  playFinishSfx(place === 1);
   if (place === 1 && state.race.kind === 'orbit') {
     state.wins++;
     save('wins', state.wins);
@@ -192,6 +217,7 @@ export function finish(crash) {
 }
 
 export function explode(bulk) {
+  playExplosionSfx();
   state.particles = Array.from({ length: 70 }, (_, n) => ({
     vx: bulk[0] + (random() - 0.5) * 18,
     vy: bulk[1] + (random() - 0.5) * 13,
@@ -320,14 +346,32 @@ function advanceFinishFilm(dt) {
   recordTrails();
 }
 
+function nearBarrier(v, race) {
+  const x = v.x * LANE;
+  const y = v.y * LEVEL;
+  if (race?.kind === 'orbit') {
+    return Math.hypot(x, y - GUARD_AXIS_Y) > GUARD_RADIUS - BARRIER_MARGIN - 2.6;
+  }
+  const halfY = race?.kind === 'fork' && race.branch === 'small' ? SMALL_CORRIDOR_HALF_Y : CORRIDOR_HALF_Y;
+  return Math.abs(x) > CORRIDOR_HALF_X - BARRIER_MARGIN - 2.4 || Math.abs(y) > halfY - BARRIER_MARGIN - 1.8;
+}
+
 export function tick(dt) {
   if (state.phase === 'result') {
     advanceFinishFilm(dt);
     return;
   }
   if (state.phase === 'countdown') {
+    const sec = Math.ceil(state.elapsed);
+    if (sec >= 1 && sec < state.lastCountBeep) {
+      state.lastCountBeep = sec;
+      playCountdownBeep(false);
+    }
     state.elapsed -= dt;
-    if (state.elapsed <= 0) state.phase = 'race';
+    if (state.elapsed <= 0) {
+      state.phase = 'race';
+      playCountdownBeep(true);
+    }
     return;
   }
   if (state.phase === 'wreck') {
@@ -345,6 +389,10 @@ export function tick(dt) {
   advance(player, target, acc, 4.2, dt);
   stepFreeMove(player, state.steer.x, state.steer.y, dt, race, reactionTicks() / 10000);
 
+  const bankBlend = 1 - Math.exp(-10 * dt);
+  state.shipRoll = mix(state.shipRoll, clamp(-(player.vx ?? 0) * 0.24, -0.32, 0.32), bankBlend);
+  state.shipTilt = mix(state.shipTilt, clamp((player.vy ?? 0) * 0.14, -0.18, 0.18), bankBlend);
+
   if (race.kind === 'fork' && !race.branch && player.z >= FORK_AT) {
     race.branch = player.x >= 0.5 ? 'small' : 'large';
     race.length = race.branch === 'small' ? 15000 : 30000;
@@ -354,6 +402,7 @@ export function tick(dt) {
     hitBarrier();
     return;
   }
+  if (nearBarrier(player, race)) playBarrierWarningSfx();
 
   const impact = race.fields.find((f) => old[0][2] <= f.z + 24 && player.z >= f.z - 24 && insideField(player, f));
   if (impact) {

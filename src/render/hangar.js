@@ -168,6 +168,8 @@ export function showroom() {
   const labels = [];
   let crewSplit = 0;
   let crewVisible = false;
+  let shipTag = null;
+  let pilotTag = null;
   {
     // Exchange models beyond the side edge so no neighbouring bay peeks into view.
     const nearest = Math.round(position);
@@ -179,14 +181,38 @@ export function showroom() {
     const back = -radius * (1 - Math.cos(angle));
     state.displayOffset = [lateral * Math.cos(yaw) - back * Math.sin(yaw), 0, lateral * Math.sin(yaw) + back * Math.cos(yaw)];
     if (slot === 0) {
+      // Soft contact shadow and subtle under-glow on the turntable beneath the ship and pilot.
+      const pilotX = W / H < 0.85 ? -3.68 : -4.10;
+      for (const [sx, sz, rx, rz, alpha] of [
+        [0, 0.15, 2.75, 3.65, 0.44],
+        [pilotX, 0.25, 0.82, 0.78, 0.36],
+      ]) {
+        const shadowPts = Array.from({ length: 28 }, (_, i) => [
+          sx + rx * Math.cos((i * TAU) / 28),
+          HANGAR_FLOOR + 0.005,
+          sz + rz * Math.sin((i * TAU) / 28),
+        ]);
+        const proj = clipFace(shadowPts);
+        if (proj.length >= 3) {
+          ctx.save();
+          ctx.beginPath();
+          proj.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(4,5,10,' + alpha + ')';
+          ctx.fill();
+          ctx.restore();
+        }
+      }
       const origin = [0, HANGAR_FLOOR + 0.42 * 1.28, 0];
       state.modelTransform = { origin, scale: 1.28 };
       ship(origin);
       crewSplit = state.faces.length;
       state.modelTransform = null;
-      pilot([W / H < 0.85 ? -3.68 : -4.10, HANGAR_FLOOR, 0.25]);
+      pilot([pilotX, HANGAR_FLOOR, 0.25]);
       crewVisible = true;
       state.pickMeshes = state.faces.map((f, i) => ({ p: f.p, tab: i < crewSplit ? 'ship' : 'pilot' }));
+      shipTag = project([state.displayOffset[0], HANGAR_FLOOR + 2.25, state.displayOffset[2] + 0.3]);
+      pilotTag = project([state.displayOffset[0] + pilotX, HANGAR_FLOOR + 2.95, state.displayOffset[2] + 0.25]);
     } else {
       const height = cover(slot);
       labels.push(project([state.displayOffset[0], HANGAR_FLOOR + height + 0.47, state.displayOffset[2]]));
@@ -208,6 +234,31 @@ export function showroom() {
   }
   state.displayOffset = [0, 0, 0];
   paint();
+  if (crewVisible && state.bay === 0 && !$('panel').open && !$('routes').open && Math.abs(position - Math.round(position)) < 0.04) {
+    const accent = activeLights().core;
+    const drawTag = (pt, text, active) => {
+      if (!pt || pt[0] < 36 || pt[0] > W - 36 || pt[1] < 24 || pt[1] > H - 90) return;
+      ctx.save();
+      ctx.font = '700 11px monospace';
+      const tw = ctx.measureText(text).width + 16;
+      const x = pt[0] - tw / 2;
+      const y = pt[1] - 11;
+      ctx.fillStyle = active ? 'rgba(20,24,36,.88)' : 'rgba(10,14,22,.62)';
+      ctx.strokeStyle = active ? accent : 'rgba(255,255,255,.32)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(x, y, tw, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = active ? '#fff' : '#dce8ec';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, pt[0], y + 10);
+      ctx.restore();
+    };
+    drawTag(shipTag, 'ЛАЙНЛИД', hovering === 'ship');
+    drawTag(pilotTag, 'ПИЛОТ', hovering === 'pilot');
+  }
   ctx.save();
   ctx.font = 'bold 18px monospace';
   ctx.textAlign = 'center';

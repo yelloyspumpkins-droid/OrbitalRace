@@ -438,9 +438,11 @@ export function drawFields() {
         }
       }
     }
+    const urgent = distance < 600;
+    const pulse = 0.62 + 0.38 * Math.sin(state.clock * (urgent ? 11 : 5) + field.seed);
     ctx.save();
-    ctx.shadowBlur = 9;
-    ctx.shadowColor = '#39ff75';
+    ctx.shadowBlur = urgent ? 13 : 9;
+    ctx.shadowColor = '#ff4d1f';
     for (let side = 0; side < 4; side++) {
       for (let j = 0; j < 13; j++) {
         const t = j / 13;
@@ -449,10 +451,29 @@ export function drawFields() {
         const q = project(at(u, v, -21));
         if (!q) continue;
         ctx.beginPath();
-        ctx.arc(q[0], q[1], clamp((0.10 * focal) / q[2], 1.2, 6), 0, TAU);
-        ctx.fillStyle = '#83ff94';
+        ctx.arc(q[0], q[1], clamp((0.105 * focal) / q[2], 1.2, 6.2), 0, TAU);
+        ctx.fillStyle = `rgba(255,${Math.round(112 + 68 * pulse)},64,${(0.55 + 0.45 * pulse).toFixed(2)})`;
         ctx.fill();
       }
+    }
+    const corners = [
+      [-halfX, -halfY],
+      [halfX, -halfY],
+      [halfX, halfY],
+      [-halfX, halfY],
+    ];
+    ctx.strokeStyle = `rgba(255,118,66,${(0.45 + 0.4 * pulse).toFixed(2)})`;
+    ctx.lineWidth = urgent ? 2.2 : 1.5;
+    for (const [cu, cv] of corners) {
+      const p0 = project(at(cu, cv, -21));
+      const px1 = project(at(cu - Math.sign(cu) * 2.4, cv, -21));
+      const py1 = project(at(cu, cv - Math.sign(cv) * 2.4, -21));
+      if (!p0 || !px1 || !py1) continue;
+      ctx.beginPath();
+      ctx.moveTo(px1[0], px1[1]);
+      ctx.lineTo(p0[0], p0[1]);
+      ctx.lineTo(py1[0], py1[1]);
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -537,12 +558,13 @@ function drawOrbitGuard() {
   const blend = guardBlend() * (phase === 'wreck' ? Math.max(0, 1 - elapsed * 5) : 1);
   const wave = phase === 'wreck' && elapsed < 2.4;
   const sourceAngle = (Math.atan2(guardAxisY - player.y * LEVEL, -player.x * LANE) + TAU) % TAU;
-  const first = Math.floor((player.z - 185) / guardStep);
-  const last = Math.ceil((player.z + 185) / guardStep);
+  const guardRange = state.W < 800 || (globalThis.devicePixelRatio || 1) > 2 ? 140 : 185;
+  const first = Math.floor((player.z - guardRange) / guardStep);
+  const last = Math.ceil((player.z + guardRange) / guardStep);
   const radius = race.length / TAU;
   for (let i = first; i < last; i++) {
     const d = i * guardStep - player.z;
-    const fade = Math.max(0, 1 - Math.abs(d) / 185);
+    const fade = Math.max(0, 1 - Math.abs(d) / guardRange);
     const center = ringPoint(0, guardAxisY, d);
     if (camera.front.reduce((v, n, k) => v + n * (center[k] - camera.p[k]), 0) < -guardRadius - guardStep) continue;
     if (blend > 0) {
@@ -692,12 +714,95 @@ function drawFinishForeground(shipFaces) {
   g.restore();
 }
 
+const reducedMotionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+function drawSpeedLines(speedRatio) {
+  if (speedRatio <= 0.08 || reducedMotionQuery?.matches) return;
+  const { ctx, W, H, clock } = state;
+  const cx = W * 0.5;
+  const cy = H * 0.54;
+  const outer = Math.hypot(W, H) * 0.62;
+  const count = W < 700 ? 18 : 28;
+  const alphaBase = clamp((speedRatio - 0.08) / 0.92, 0, 1) * 0.34;
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < count; i++) {
+    const angle = (TAU * i) / count + Math.sin(i * 12.9898) * 0.09;
+    const phase = (clock * (2.6 + (i % 5) * 0.45) + i * 0.37) % 1;
+    const r0 = outer * (0.36 + 0.56 * phase);
+    const len = outer * (0.06 + 0.11 * speedRatio) * (0.6 + 0.7 * phase);
+    const r1 = r0 + len;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const fade = Math.sin(phase * Math.PI);
+    ctx.strokeStyle = i % 3 === 0 ? `rgba(170,248,255,${(alphaBase * fade).toFixed(3)})` : `rgba(255,255,255,${(alphaBase * 0.75 * fade).toFixed(3)})`;
+    ctx.lineWidth = 1 + 1.2 * speedRatio * phase;
+    ctx.beginPath();
+    ctx.moveTo(cx + cos * r0, cy + sin * r0);
+    ctx.lineTo(cx + cos * r1, cy + sin * r1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawRivalMarkers() {
+  if (state.phase !== 'race' || state.cleanRaceUI) return;
+  const { bots, player, ctx, W, H } = state;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 11px monospace';
+  for (let i = 0; i < bots.length; i++) {
+    const b = bots[i];
+    if (b.destroyedAt != null) continue;
+    const dz = b.z - player.z;
+    if (dz < 25 || dz > 750) continue;
+    const q = project(ringPoint(b.x * LANE, b.y * LEVEL + 2.35, dz));
+    if (!q) continue;
+    const [sx, sy] = q;
+    if (sx < 28 || sx > W - 28 || sy < 48 || sy > H - 28) continue;
+    const alpha = clamp(1 - (dz - 25) / 760, 0.32, 0.92);
+    const label = `${b.alias || 'RIVAL'} · ${Math.round(dz)} м`;
+    const padX = 6;
+    const tw = ctx.measureText(label).width + padX * 2;
+    const boxY = sy - 24;
+    ctx.fillStyle = `rgba(5, 22, 34, ${(0.68 * alpha).toFixed(2)})`;
+    ctx.strokeStyle = `rgba(116, 234, 255, ${(0.65 * alpha).toFixed(2)})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.rect(sx - tw / 2, boxY, tw, 17);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = `rgba(196, 248, 255, ${alpha.toFixed(2)})`;
+    ctx.fillText(label, sx, boxY + 12);
+    // Small diamond pointer below tag
+    ctx.fillStyle = `rgba(116, 234, 255, ${(0.88 * alpha).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 1);
+    ctx.lineTo(sx + 3.5, sy - 4.5);
+    ctx.lineTo(sx, sy - 8);
+    ctx.lineTo(sx - 3.5, sy - 4.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function raceScene() {
   const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
   const px = player.x * LANE;
   const py = player.y * LEVEL;
   const followX = clamp(1 - (W / (W + H)) * 0.58, 0.56, 0.86);
-  cameraAt([px * followX, py * 0.73 + 0.9, 2], 11 * zoom, yaw, pitch, W * 0.5, H * 0.57, Math.min(H * 0.91, W * 1.06));
+  const speedRatio = phase === 'race' ? clamp((player.v * 3.6 - 480) / 420, 0, 1) : 0;
+  const baseFocal = Math.min(H * 0.91, W * 1.06);
+  const dynamicFocal = baseFocal * (1 - 0.13 * speedRatio);
+  let shakeX = 0;
+  let shakeY = 0;
+  if (phase === 'race' && speedRatio > 0.35 && race.gas > 0 && !reducedMotionQuery?.matches) {
+    const amp = (speedRatio - 0.35) * 0.15;
+    shakeX = Math.sin(state.clock * 47) * amp;
+    shakeY = Math.cos(state.clock * 59) * amp * 0.7;
+  }
+  cameraAt([px * followX + shakeX, py * 0.73 + 0.9 + shakeY, 2], 11 * zoom, yaw, pitch, W * 0.5, H * 0.57, dynamicFocal);
   if (phase === 'result' && finishFilm) {
     cameraAt([px, py + 0.8, 2], W < H ? 30 : 21, yaw, pitch, W * 0.5, H * 0.69, Math.min(H * 0.8, W * 0.76));
     positionFinishScreens();
@@ -734,7 +839,9 @@ export function raceScene() {
   const swayAmount = finishAge === null ? 1 : clamp(1 - finishAge / 10, 0, 1);
   const underLight = finishAge === null ? 0 : smooth(clamp((finishAge - 9.65) / 0.35, 0, 1));
   if (phase !== 'wreck') {
-    ship([px, py, 0], swayAmount, underLight);
+    const roll = phase === 'race' ? state.shipRoll : 0;
+    const tilt = phase === 'race' ? state.shipTilt : 0;
+    ship([px, py, 0], swayAmount, underLight, roll, tilt);
   } else {
     for (const q of particles) {
       const t = elapsed;
@@ -744,6 +851,10 @@ export function raceScene() {
   }
   const shipFaces = phase === 'result' ? state.faces.slice(firstShipFace) : null;
   paint();
+  if (phase === 'race') {
+    drawRivalMarkers();
+    drawSpeedLines(speedRatio);
+  }
   if (shipFaces) drawFinishForeground(shipFaces);
   if (phase === 'wreck') drawDebrisBlast(px, py);
   if (phase === 'wreck' && elapsed < 0.4) {

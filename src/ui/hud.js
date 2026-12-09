@@ -76,7 +76,7 @@ export function hud() {
   g.fillRect(156, 24, 8, 42);
   for (const f of race.fields) {
     const [x, y] = pos(f.z, 130);
-    g.fillStyle = '#5eff8c';
+    g.fillStyle = '#ff6b3d';
     g.save();
     g.translate(x, y);
     g.rotate(Math.PI / 4);
