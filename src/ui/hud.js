@@ -1,0 +1,129 @@
+import { TAU, clamp } from '../core/math.js';
+import { state } from '../core/state.js';
+import { FORK_AT, RIVAL_COLORS } from '../data/constants.js';
+import { $ } from './dom.js';
+
+export function hud() {
+  const { player, race, bots } = state;
+  const kmh = Math.round(player.v * 3.6);
+  const m = Math.floor(Math.min(player.z, race.length));
+  $('speed').textContent = kmh;
+  $('needle').setAttribute('transform', 'rotate(' + (150 + (240 * kmh) / 900) + ' 80 78)');
+  $('odo').textContent = String(Math.floor(m / 1000)).padStart(3, '0') + '.' + String(m % 1000).padStart(3, '0') + ' км';
+  $('progress').textContent = (race.kind === 'orbit' ? 'Круг 1/1 · ' : 'Путь · ') + ((m / race.length) * 100).toFixed(1) + '%';
+  const g = $('trackmap').getContext('2d');
+  g.clearRect(0, 0, 320, 320);
+  const fork = race.kind === 'fork';
+  $('botLegend').hidden = bots.length === 0;
+  if (race.kind !== 'orbit') {
+    const drawLine = (x, y, u, v, col) => {
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(u, v);
+      g.strokeStyle = col;
+      g.lineWidth = 6;
+      g.stroke();
+    };
+    const point = (z, branch = race.branch || race.choice) => {
+      const f = clamp(z / race.length, 0, 1);
+      if (!fork) return [105, 288 - f * 249];
+      if (z <= FORK_AT) return [160, 288 - (61 * z) / FORK_AT];
+      const t = clamp((z - FORK_AT) / (race.length - FORK_AT), 0, 1);
+      return [160 + (branch === 'small' ? 76 : -76) * t, 227 - 188 * t];
+    };
+    if (fork) {
+      drawLine(160, 288, 160, 227, '#9fd0d8');
+      drawLine(160, 227, 84, 39, '#bc88ee');
+      drawLine(160, 227, 236, 39, '#75dcca');
+    } else {
+      drawLine(105, 288, 105, 39, '#86cad5');
+    }
+    bots.forEach((b, i) => {
+      const [x, y] = point(b.z);
+      g.fillStyle = RIVAL_COLORS[i % 3];
+      g.beginPath();
+      g.arc(x + b.x * 13, y, 4, 0, TAU);
+      g.fill();
+    });
+    const [x, y] = point(player.z);
+    g.fillStyle = '#8afff5';
+    g.beginPath();
+    g.moveTo(x, y - 10);
+    g.lineTo(x - 7, y + 7);
+    g.lineTo(x + 7, y + 7);
+    g.closePath();
+    g.fill();
+    g.textAlign = 'center';
+    g.fillStyle = '#fff';
+    g.font = 'bold 24px monospace';
+    if (!fork) g.fillText('20 км', 215, 155);
+    $('alert').hidden = true;
+    return;
+  }
+  const pos = (z, r) => {
+    const a = (z / race.length) * TAU - Math.PI / 2;
+    return [160 + r * Math.cos(a), 160 + r * Math.sin(a)];
+  };
+  for (const r of [99, 122]) {
+    g.beginPath();
+    g.arc(160, 160, r, 0, TAU);
+    g.strokeStyle = '#88516b';
+    g.lineWidth = 3;
+    g.stroke();
+  }
+  g.fillStyle = '#fff';
+  g.fillRect(156, 24, 8, 42);
+  for (const f of race.fields) {
+    const [x, y] = pos(f.z, 130);
+    g.fillStyle = '#5eff8c';
+    g.save();
+    g.translate(x, y);
+    g.rotate(Math.PI / 4);
+    g.fillRect(-7, -7, 14, 14);
+    g.restore();
+  }
+  bots.forEach((b, i) => {
+    const [x, y] = pos(b.z, 100 + 8 * i);
+    g.beginPath();
+    g.arc(x, y, 7, 0, TAU);
+    g.fillStyle = RIVAL_COLORS[i];
+    g.fill();
+  });
+  const [x, y] = pos(player.z, 114);
+  g.save();
+  g.translate(x, y);
+  g.rotate((player.z / race.length) * TAU);
+  g.beginPath();
+  g.moveTo(12, 0);
+  g.lineTo(-8, -8);
+  g.lineTo(-8, 8);
+  g.closePath();
+  g.fillStyle = '#ff426a';
+  g.fill();
+  g.strokeStyle = 'white';
+  g.lineWidth = 2;
+  g.stroke();
+  g.restore();
+  g.fillStyle = '#fff';
+  g.textAlign = 'center';
+  g.font = 'bold 32px monospace';
+  g.fillText(1 + bots.filter((b) => b.z > player.z).length + ' / 4', 160, 164);
+  g.font = '18px monospace';
+  g.fillText(race.length / 1000 + ' км', 160, 191);
+  const next = race.fields.find((f) => f.z >= player.z - 10 && f.z - player.z < 1300);
+  $('alert').hidden = !next;
+  if (next) {
+    $('alert').textContent =
+      '◆ Завал · ярусы ' +
+      (next.row + 2) +
+      '–' +
+      (next.row + 3) +
+      ' · полосы ' +
+      (next.col + 2) +
+      '–' +
+      (next.col + 3) +
+      ' · ' +
+      Math.max(0, Math.round(next.z - player.z)) +
+      ' м';
+  }
+}

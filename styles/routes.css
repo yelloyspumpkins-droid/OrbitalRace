@@ -1,0 +1,227 @@
+body .brand{display:none}body:not(.inGarage) header{background:transparent;border:0;justify-content:center;height:40px;pointer-events:none}header .tools{pointer-events:auto}
+#routeCard{display:grid;text-align:left;gap:4px;padding:8px 16px;border-left:4px solid var(--flare);background:var(--wine);color:white}
+#routeCard strong{font:bold clamp(16px,2vw,29px)/1.1 Arial}#routeCard small{color:var(--flare)}.starTheme #routeCard{background:#083b40}
+#routes{position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;padding:clamp(20px,5vw,68px);color:white;background:#090f19;overflow:auto}
+#routes[open]{display:flex;flex-direction:column;justify-content:safe center;animation:rise .32s ease-out} @keyframes rise{from{transform:translateY(100%)}}
+.routeHead{display:flex;align-items:center;justify-content:space-between}.routeHead h2{font-size:clamp(26px,5vw,56px);margin:12px 0}.routeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.routeGrid button{min-height:clamp(90px,21vh,190px);display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:8px;padding:clamp(12px,2vw,30px);text-align:left;background:linear-gradient(130deg,color-mix(in srgb,var(--card) 54%,#071019),color-mix(in srgb,var(--card) 14%,#071019));color:white;border:1px solid var(--card);border-top:4px solid var(--card);font:bold clamp(18px,2.4vw,35px)/1.1 Arial}.routeGrid button:disabled{cursor:default;color:#e6e6ec}.routeGrid small{color:#e0e9ed}
+@media(max-width:650px){.routeGrid{grid-template-columns:repeat(2,1fr)}#routeCard{max-width:52%;padding:5px 9px}#alert{max-width:95%;white-space:normal;text-align:center}}
+@media(prefers-reduced-motion:reduce){#routes[open]{animation:none}}
+/* The route title shares the translucent launch strip. */
+.launch{background:rgba(12,14,21,.48);border:0;box-shadow:none}
+#routeCard,.starTheme #routeCard{background:transparent;border:0;box-shadow:none;padding-inline:0;color:white;text-shadow:0 1px 3px #000}
+#routeCard:focus-visible,.routeGrid button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#routes{padding:clamp(8px,1vw,16px);border-radius:0}
+.routeGrid{width:100%;grid-template-columns:minmax(0,1fr);gap:8px}
+.routeGrid button,.routeGrid button:disabled{width:100%;max-width:none;min-height:clamp(66px,11vh,110px);padding:10px clamp(16px,3vw,45px);justify-content:center;gap:2px;background:var(--solid);color:var(--text,#fff);border:0;font-size:clamp(20px,2.7vw,36px)}
+.routeGrid small{color:inherit}.routeGrid button:nth-child(1){--solid:#d50942}.routeGrid button:nth-child(2){--solid:#15e2d3;--text:#062b30}.routeGrid button:nth-child(3){--solid:#ffcf27;--text:#372600}.routeGrid button:nth-child(4){--solid:#843be1}.routeGrid button:nth-child(5){--solid:#145ee5}
+.routeGrid button:enabled:hover{filter:brightness(1.1)}
+#sound,#cleanScreen{display:grid;place-items:center;width:38px;height:38px;padding:0;background:#13172077;border:0;border-radius:50%;color:white}
+#sound svg,#cleanScreen svg{width:18px;height:18px}#sound[aria-pressed=false] .waves,#sound[aria-pressed=true] .mute{display:none}
+.launch{background:rgba(62,8,28,.68)}.starTheme .launch{background:rgba(4,65,69,.68)}
+#routes{padding:0;overflow-y:auto;overscroll-behavior:contain;background:#131522}#routes[open]{display:block}
+.routeHead{height:clamp(56px,9dvh,84px);padding-inline:4vw}.routeHead h2{font-size:clamp(24px,4vw,44px);margin:0}
+.routeGrid{display:flex;flex-direction:column;gap:0}.routeGrid button,.routeGrid button:disabled{flex:none;border:0;border-radius:0;min-height:max(96px,calc((100dvh - clamp(56px,9dvh,84px))/5));padding-inline:5vw;box-shadow:none}.routeGrid button:focus-visible{outline-offset:-4px}
+/* Route cards: genuine still frames from each playable track, with translucent panels. */
+.routeGrid button,.routeGrid button:disabled{
+  min-height:clamp(100px,calc((100dvh - clamp(56px,9dvh,84px))/4.4),265px);
+}
+.routeGrid button:not(:disabled){
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  color:#fff;
+  background:color-mix(in srgb,var(--card) 7%,transparent);
+  border-bottom:1px solid #ffffff27;
+  text-shadow:0 1px 5px #000e,0 2px 10px #000a;
+}
+.routeGrid button:not(:disabled)::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:0;
+  background-image:var(--race-preview);
+  background-size:cover;
+  background-position:center 44%;
+  opacity:1;
+  pointer-events:none;
+  transition:transform .25s ease,opacity .25s ease;
+}
+.routeGrid button:not(:disabled)::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:0;
+  background:linear-gradient(90deg,rgba(17,4,23,.40) 0%,rgba(20,6,28,.19) 38%,transparent 80%);
+  pointer-events:none;
+}
+.routeGrid #pickstar::after{
+  background:linear-gradient(90deg,rgba(2,26,41,.39) 0%,rgba(3,36,56,.17) 38%,transparent 80%);
+}
+.routeGrid .routeName,.routeGrid button:not(:disabled) small{
+  position:relative;
+  z-index:1;
+}
+.routeGrid button:not(:disabled) small{color:#f2f7fa}
+.routeGrid button:not(:disabled):hover::before{transform:scale(1.025);opacity:1}
+@media(max-height:520px){
+ .routeGrid button,.routeGrid button:disabled{min-height:max(76px,calc((100dvh - clamp(56px,9dvh,84px))/4.4))}
+}
+@media(prefers-reduced-motion:reduce){
+ .routeGrid button:not(:disabled)::before{transition:none}
+}
+#gas{right:4%;width:clamp(62px,9vw,90px);height:clamp(92px,19vh,150px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-radius:18px 18px 11px 11px;border:2px solid var(--flare);color:white;background:linear-gradient(130deg,#36414b,#131820);font:bold 14px monospace;user-select:none;touch-action:none}
+#gas i{width:62%;height:43%;background:repeating-linear-gradient(-15deg,transparent 0 7px,#a5b4bd 8px 11px,transparent 12px 16px)}
+#gas[aria-pressed=true]{transform:translateY(3px);background:var(--neon);box-shadow:0 0 18px var(--flare)}
+
+/* Larger race-mode selector: the Start button's language, with a lighter backing. */
+.launch .modeChooser {
+  position:relative;
+  display:grid;
+  gap:6px;
+  flex:0 1 auto;
+  min-width:0;
+  margin-left:auto;
+  color:#f2dbe5;
+  font:700 12px/1.2 monospace;
+  letter-spacing:.7px;
+}
+.launch #mode {
+  display:block;
+  appearance:none;
+  -webkit-appearance:none;
+  width:clamp(238px,24vw,345px);
+  max-width:100%;
+  min-height:58px;
+  padding:14px 43px 14px 19px;
+  border-radius:5px;
+  border:1px solid color-mix(in srgb,var(--flare) 72%,transparent);
+  background:linear-gradient(115deg,color-mix(in srgb,var(--neon) 32%,transparent),color-mix(in srgb,var(--wine) 27%,transparent));
+  box-shadow:0 0 9px color-mix(in srgb,var(--flare) 27%,transparent),inset 0 1px 0 #ffffff1b;
+  color:#fff;
+  font:italic 900 clamp(15px,1.3vw,19px)/1.15 Arial,sans-serif;
+  letter-spacing:.03em;
+  text-transform:uppercase;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  overflow:hidden;
+  cursor:pointer;
+  transition:background .16s,border-color .16s,box-shadow .16s;
+}
+.launch #mode:hover,.launch #mode:focus-visible {
+  color:white;
+  border-color:var(--flare);
+  background:linear-gradient(115deg,color-mix(in srgb,var(--neon) 41%,transparent),color-mix(in srgb,var(--wine) 35%,transparent));
+  box-shadow:0 0 17px color-mix(in srgb,var(--flare) 40%,transparent),inset 0 1px 0 #ffffff2a;
+}
+.launch .modeChooser::after {
+  content:"";
+  position:absolute;
+  right:19px;
+  bottom:24px;
+  width:9px;
+  height:9px;
+  transform:rotate(45deg);
+  border-right:2px solid currentColor;
+  border-bottom:2px solid currentColor;
+  pointer-events:none;
+}
+.launch #mode option {color:#fff;background:#20131e;text-transform:none}
+.starTheme .launch #mode option {background:#0a292b}
+@media(max-width:650px) {
+  .launch {gap:10px}
+  .launch .modeChooser {flex:1 1 100%;width:100%;max-width:none;margin:0}
+  .launch #mode {width:100%;font-size:clamp(14px,3vw,18px);min-height:55px}
+  .launch #routeCard {max-width:none;flex:1 1 100%;width:100%}
+  .launch .primary {flex:1 1 100%;width:100%}
+}
+@media(min-width:490px) and (max-width:650px) {
+  .launch #routeCard {flex:1 1 calc(49% - 6px);width:auto}
+  .launch .modeChooser {flex:1 1 calc(49% - 6px);width:auto}
+}
+@media(max-width:489px) and (min-height:480px){
+  .shipLabel{bottom:calc(24% + clamp(78px, calc(240px - 42vw), 110px))}
+}
+@media(max-height:520px) and (min-width:651px){
+  .launch #mode{min-height:49px;padding-block:9px}
+  .launch .modeChooser::after{bottom:19px}
+}
+/* Post-race banner: always readable within the viewport, with selection disabled. */
+#panel.finish {
+  padding:clamp(12px,3vw,44px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+}
+#panel.finish #content {
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:clamp(8px,1.8dvh,19px);
+  min-width:0;
+  width:100%;
+  max-width:100%;
+  margin:auto;
+}
+#panel.finish h2 {
+  width:100%;
+  max-width:100%;
+  margin:0;
+  padding:0 3px;
+  font-size:clamp(20px,min(7.5vw,12dvh),120px);
+  line-height:1.03;
+  letter-spacing:-.045em;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-wrap:balance;
+  -webkit-user-select:none;
+  user-select:none;
+}
+#panel.finish p {
+  max-width:100%;
+  margin:0;
+  font-size:clamp(14px,2.3vw,24px);
+  line-height:1.25;
+  overflow-wrap:anywhere;
+}
+#panel.finish .destination {
+  display:inline-block;
+  max-width:100%;
+  font-size:clamp(19px,min(4.2vw,5dvh),38px);
+  overflow-wrap:anywhere;
+}
+#panel.finish .row {justify-content:center;align-items:center;max-width:100%}
+#panel.finish .row button {min-height:44px}
+@media(max-height:390px){
+  #panel.finish{padding:8px 12px}
+  #panel.finish #content{gap:6px}
+  #panel.finish .row button{min-height:36px;padding:9px 12px}
+}
+
+/* Clean-screen control shares the sound button's compact translucent styling. */
+#cleanScreen{display:none}
+body.raceDisplay #cleanScreen{display:grid}
+#cleanScreen[aria-pressed="true"]{color:var(--flare,#ff4874);background:#13172088;box-shadow:inset 0 0 0 1px currentColor}
+#cleanScreen[aria-pressed="false"] .restore-ui,
+#cleanScreen[aria-pressed="true"] .hide-ui{display:none}
+#race .hud,#race #pause,#race #radar,#race #alert,#race #count,
+#race #stick,#race #gas{transition:opacity .18s ease}
+/* Hide overlays, but retain transparent touch steering/throttle hit areas. */
+body.cleanRaceUI #race .hud,
+body.cleanRaceUI #race #pause,
+body.cleanRaceUI #race #radar,
+body.cleanRaceUI #race #alert,
+body.cleanRaceUI #race #count{opacity:0;visibility:hidden;pointer-events:none}
+body.cleanRaceUI #race #stick,
+body.cleanRaceUI #race #gas{opacity:0}
+
+#pickorbit {
+  --race-preview: url("../assets/images/preview-orbit.jpg");
+}
+#pickstar {
+  --race-preview: url("../assets/images/preview-star.jpg");
+}

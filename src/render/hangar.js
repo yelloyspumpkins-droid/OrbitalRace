@@ -1,0 +1,203 @@
+import { TAU } from '../core/math.js';
+import { state, bayPosition } from '../core/state.js';
+import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, WALL_PAINT } from '../data/constants.js';
+import { $ } from '../ui/dom.js';
+import { cameraAt, project, clipFace, poly, paint, line } from './engine3d.js';
+import { ship, pilot, cover } from './models.js';
+
+const roomSurfaces = [];
+const freightSurfaces = [];
+const roomCache = document.createElement('canvas');
+let roomKey = '';
+
+export function buildRoom() {
+  if (roomSurfaces.length) return;
+  for (let side = 0; side < 4; side++) {
+    const axes = [[1, 0, 0, 1], [0, -1, 1, 0], [-1, 0, 0, -1], [0, 1, -1, 0]][side];
+    const point = ([u, y, d]) => [axes[0] * u + axes[2] * d, HANGAR_FLOOR + y, axes[1] * u + axes[3] * d];
+    const surface = (list, verts, color) => list.push({ points: verts.map(point), color });
+    const panel = (list, x, y, w, h, d, col) => surface(list, [[x, y, d], [x + w, y, d], [x + w, y + h, d], [x, y + h, d]], col);
+    for (let i = 0; i < 9; i++) {
+      const x = -ROOM_HALF + 6 * i;
+      panel(roomSurfaces, x, 0, 6, 23, ROOM_HALF, '#27282e');
+      panel(roomSurfaces, x + 0.06, 0, 0.14, 23, ROOM_HALF - 0.01, '#18191d');
+      panel(roomSurfaces, x + 0.28, 0, 0.27, 23, ROOM_HALF - 0.02, '#ad8235');
+      panel(roomSurfaces, x + 0.34, 0, 0.14, 23, ROOM_HALF - 0.03, '#ffdc61');
+      if (i === 4 && side % 2 === 0) {
+        panel(roomSurfaces, -8.66, 0, 12, 6.5, ROOM_HALF - 0.08, '#12141b');
+        for (let k = 0; k < 8; k++) {
+          panel(roomSurfaces, -8.46, 0.2 + k * 0.74, 11.6, 0.65, ROOM_HALF - 0.10, '#38373a');
+        }
+      }
+      panel(roomSurfaces, x + 1.65, 8.95, 2.9, 0.075, ROOM_HALF - 0.035, '#bcbcab');
+    }
+    // Two full-length stacks close the corners; the adjoining stacks meet their front faces.
+    const span = side % 2 ? ROOM_HALF - FREIGHT_DEPTH : ROOM_HALF;
+    const count = side % 2 ? 15 : 17;
+    const cell = (2 * span) / count;
+    for (let i = 0; i < count; i++) {
+      const pattern = [0, 1, 4, 2, 0, 5, 3, 1, 0, 2, 4, 5, 0, 1, 3, 2, 0];
+      const x = -span + i * cell + 0.08;
+      const w = cell * (0.63 + 0.11 * ((i + side) % 4));
+      const levels = pattern[(i + side * 3) % pattern.length];
+      if (side % 2 === 0 && x < 3.54 && x + w > -8.86) continue;
+      let bottom = 0;
+      for (let k = 0; k < levels; k++) {
+        const h = 0.67 + 0.36 * ((i + 2 * k + side) % 5);
+        const d = FREIGHT_DEPTH - 0.21 * k - 0.29 * ((i + side) % 4);
+        const front = ROOM_HALF - d;
+        const top = bottom + h;
+        const base = ['#333039', '#39363b', '#302f36', '#3a373c'][(i + k + side) % 4];
+        panel(freightSurfaces, x, bottom, w, h, front, base);
+        surface(freightSurfaces, [[x, top, front], [x + w, top, front], [x + w, top, ROOM_HALF], [x, top, ROOM_HALF]], '#49454a');
+        for (const end of [x, x + w]) {
+          surface(freightSurfaces, [[end, bottom, front], [end, bottom, ROOM_HALF], [end, top, ROOM_HALF], [end, top, front]], '#24242a');
+        }
+        panel(freightSurfaces, x, bottom, 0.055, h, front - 0.012, '#1b1b21');
+        panel(freightSurfaces, x, bottom, w, 0.055, front - 0.014, '#212027');
+        for (const off of [0.16, 0.81]) panel(freightSurfaces, x + off * w, bottom, 0.055, h, front - 0.018, '#4b474b');
+        if ((i + k) % 4 === 0) panel(freightSurfaces, x + 0.35 * w, bottom + h * 0.65, 0.33, 0.14, front - 0.02, '#706756');
+        bottom = top;
+      }
+    }
+  }
+}
+
+export function activeLights() {
+  return HANGAR_LIGHTS[$('route').value] || HANGAR_LIGHTS.orbit;
+}
+
+export function drawHangar() {
+  const lights = activeLights();
+  const { canvas, ctx, W, H, yaw, pitch, zoom } = state;
+  const key = [lights.core, canvas.width, canvas.height, W, H, yaw, pitch, zoom].join(',');
+  if (roomKey === key) {
+    ctx.drawImage(roomCache, 0, 0, W, H);
+    return;
+  }
+  ctx.fillStyle = lights.dark;
+  ctx.fillRect(0, 0, W, H);
+  const paintMap = {
+    ...WALL_PAINT,
+    '#27282e': lights.wall,
+    '#ad8235': lights.edge,
+    '#ffdc61': lights.core,
+    '#bcbcab': lights.strip,
+  };
+  for (const { points, color } of roomSurfaces) poly(points, paintMap[color] || color);
+  paint();
+  const floor = clipFace([
+    [-ROOM_HALF, HANGAR_FLOOR, -ROOM_HALF],
+    [-ROOM_HALF, HANGAR_FLOOR, ROOM_HALF],
+    [ROOM_HALF, HANGAR_FLOOR, ROOM_HALF],
+    [ROOM_HALF, HANGAR_FLOOR, -ROOM_HALF],
+  ]);
+  if (floor.length) {
+    ctx.beginPath();
+    floor.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.fillStyle = lights.floor;
+    ctx.fill();
+  }
+  for (let k = -26; k <= 26; k += 2) {
+    for (let j = -26; j < 26; j += 2) {
+      line([k, HANGAR_FLOOR, j], [k, HANGAR_FLOOR, j + 2], '#23242b');
+      line([j, HANGAR_FLOOR, k], [j + 2, HANGAR_FLOOR, k], '#23242b');
+    }
+  }
+  for (const { points, color } of freightSurfaces) poly(points, color);
+  paint();
+  roomCache.width = canvas.width;
+  roomCache.height = canvas.height;
+  roomCache.getContext('2d').drawImage(canvas, 0, 0);
+  roomKey = key;
+}
+
+export function showroom() {
+  const { W, H, yaw, pitch, zoom, ctx } = state;
+  state.pickMeshes = [];
+  cameraAt([0, 0.5, 0], (W / H < 0.85 ? 12.8 : 10.7) * zoom, yaw, pitch, W * (W / H < 0.85 ? 0.51 : 0.57), H * 0.52, Math.min(H * 1.03, W * 1.27));
+  drawHangar();
+  const disc = Array.from({ length: 96 }, (_, i) => [5.2 * Math.cos((i * TAU) / 96), HANGAR_FLOOR, 5.2 * Math.sin((i * TAU) / 96)]);
+  const deck = clipFace(disc);
+  ctx.beginPath();
+  deck.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.fillStyle = '#24272d';
+  ctx.fill();
+  for (const r of [4.72, 4.90, 5.15]) {
+    for (let i = 0; i < 96; i++) {
+      const a = (i * TAU) / 96;
+      const b = ((i + 0.98) * TAU) / 96;
+      line(
+        [r * Math.cos(a), HANGAR_FLOOR, r * Math.sin(a)],
+        [r * Math.cos(b), HANGAR_FLOOR, r * Math.sin(b)],
+        r === 4.90 && i % 24 < 8 ? activeLights().core : '#484c54',
+        r === 4.90 ? 3 : 1
+      );
+    }
+  }
+
+  const position = bayPosition();
+  const labels = [];
+  {
+    // Exchange models beyond the side edge so no neighbouring bay peeks into view.
+    const nearest = Math.round(position);
+    const slot = ((nearest % 3) + 3) % 3;
+    const angle = (nearest - position) * 1.28;
+    const cameraDistance = Math.hypot(state.camera.p[0], state.camera.p[2]);
+    const radius = Math.max(cameraDistance + 6, ((Math.max(state.fx, W - state.fx) * (cameraDistance + 7)) / state.focal + 6) / Math.sin(0.64));
+    const lateral = radius * Math.sin(angle);
+    const back = -radius * (1 - Math.cos(angle));
+    state.displayOffset = [lateral * Math.cos(yaw) - back * Math.sin(yaw), 0, lateral * Math.sin(yaw) + back * Math.cos(yaw)];
+    if (slot === 0) {
+      const origin = [0, HANGAR_FLOOR + 0.42 * 1.28, 0];
+      state.modelTransform = { origin, scale: 1.28 };
+      ship(origin);
+      const split = state.faces.length;
+      state.modelTransform = null;
+      pilot([W / H < 0.85 ? -3.68 : -4.10, HANGAR_FLOOR, 0.25]);
+      state.pickMeshes = state.faces.map((f, i) => ({ p: f.p, tab: i < split ? 'ship' : 'pilot' }));
+    } else {
+      const height = cover(slot);
+      labels.push(project([state.displayOffset[0], HANGAR_FLOOR + height + 0.47, state.displayOffset[2]]));
+    }
+  }
+  state.displayOffset = [0, 0, 0];
+  paint();
+  ctx.save();
+  ctx.font = 'bold 18px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff0f3';
+  ctx.shadowColor = '#ff174e';
+  ctx.shadowBlur = 10;
+  for (const p of labels) if (p) ctx.fillText('скоро', p[0], p[1]);
+  ctx.restore();
+}
+
+export function pickCrew(x, y) {
+  let best = 0;
+  let tab = null;
+  for (const f of state.pickMeshes) {
+    const a = f.p[0];
+    for (let j = 1; j < f.p.length - 1; j++) {
+      const b = f.p[j];
+      const c = f.p[j + 1];
+      const bx = b[0] - a[0];
+      const by = b[1] - a[1];
+      const cx = c[0] - a[0];
+      const cy = c[1] - a[1];
+      const det = bx * cy - by * cx;
+      if (Math.abs(det) < 1e-8) continue;
+      const u = ((x - a[0]) * cy - (y - a[1]) * cx) / det;
+      const v = (bx * (y - a[1]) - by * (x - a[0])) / det;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      const z = a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2]);
+      if (z > best) {
+        best = z;
+        tab = f.tab;
+      }
+    }
+  }
+  return tab;
+}

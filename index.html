@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080d11">
+  <title>Орбитальные гонки</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23080d11'/%3E%3Cpolygon points='16,4 27,26 16,21 5,26' fill='%23ff174e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles/base.css">
+  <link rel="stylesheet" href="./styles/routes.css">
+  <link rel="stylesheet" href="./styles/theme.css">
+</head>
+<body class="inGarage">
+  <canvas id="world" aria-label="Трёхмерная сцена ангара и гонки"></canvas>
+  <header>
+    <b class="brand"><i>///</i> Орбитальные гонки</b>
+    <div class="tools">
+      <button id="sound" aria-label="Звук" title="Включить звук" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path class="waves" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+          <path class="mute" d="m16 9 6 6m0-6-6 6"/>
+        </svg>
+      </button>
+      <button id="cleanScreen" aria-label="Скрыть интерфейс" title="Скрыть интерфейс" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path class="hide-ui" d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/>
+          <path class="hide-ui" d="M9 12h6m-3-3v6" opacity=".72"/>
+          <path class="restore-ui" d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M8 10h8M8 14h5"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="garage">
+    <section class="intro">
+      <span class="eyebrow"><em></em> АНГАР / 01</span>
+      <h1>ПИТ-ЛЕЙН<span>.</span></h1>
+      <p><span id="bayStatus">Нажми на пилота или лайнлид, чтобы открыть характеристики.</span></p>
+    </section>
+    <nav id="bayNav" aria-label="Выбор корабля">
+      <button id="prevShip" aria-label="Предыдущий корабль">‹</button>
+      <button id="nextShip" aria-label="Следующий корабль">›</button>
+    </nav>
+    <div class="shipLabel">
+      <span class="eyebrow" id="bayId">ЛАЙНЛИД 01 / 03</span>
+      <h2 id="modelName">САМОСБОР <i>MK.I</i></h2>
+    </div>
+    <section class="launch">
+      <button id="routeCard" aria-haspopup="dialog">
+        <small>ТРАССА</small>
+        <strong id="routeTitle">Орбита Кюгианун</strong>
+      </button>
+      <input type="hidden" id="route" value="orbit">
+      <label class="modeChooser">Режим
+        <select id="mode">
+          <option value="10">10 км · Тестовый круг</option>
+          <option value="60">60 км · Полная орбита</option>
+        </select>
+      </label>
+      <button class="primary" id="start">НА СТАРТ</button>
+    </section>
+  </main>
+
+  <div id="race" hidden>
+    <div class="hud">
+      <svg viewBox="0 0 160 126" role="img" aria-label="Спидометр">
+        <line x1="32.37" y1="105.50" x2="22.84" y2="111.00" stroke="#d8c5cd" stroke-width="3"/>
+        <text x="40.16" y="103.00" text-anchor="middle">0</text>
+        <line x1="23.44" y1="100.85" x2="18.81" y2="102.72" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="20.81" y1="92.76" x2="15.96" y2="93.97" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="19.33" y1="84.38" x2="14.36" y2="84.90" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="19.04" y1="75.87" x2="14.04" y2="75.70" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="25.84" y1="68.45" x2="15.00" y2="66.54" stroke="#d8c5cd" stroke-width="3"/>
+        <text x="34.70" y="72.01" text-anchor="middle">150</text>
+        <line x1="21.99" y1="59.15" x2="17.23" y2="57.60" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="25.17" y1="51.26" x2="20.68" y2="49.07" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="29.43" y1="43.89" x2="25.28" y2="41.09" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="34.67" y1="37.18" x2="30.95" y2="33.84" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="44.65" y1="35.87" x2="37.58" y2="27.44" stroke="#d8c5cd" stroke-width="3"/>
+        <text x="50.43" y="44.76" text-anchor="middle">300</text>
+        <line x1="47.67" y1="26.27" x2="45.03" y2="22.03" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="55.19" y1="22.27" x2="53.16" y2="17.71" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="63.19" y1="19.36" x2="61.81" y2="14.56" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="71.51" y1="17.59" x2="70.81" y2="12.64" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="80.00" y1="23.00" x2="80.00" y2="12.00" stroke="#d8c5cd" stroke-width="3"/>
+        <text x="80.00" y="34.00" text-anchor="middle">450</text>
+        <line x1="88.49" y1="17.59" x2="89.19" y2="12.64" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="96.81" y1="19.36" x2="98.19" y2="14.56" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="104.81" y1="22.27" x2="106.84" y2="17.71" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="112.33" y1="26.27" x2="114.97" y2="22.03" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="115.35" y1="35.87" x2="122.42" y2="27.44" stroke="#d8c5cd" stroke-width="3"/>
+        <text x="109.57" y="44.76" text-anchor="middle">600</text>
+        <line x1="125.33" y1="37.18" x2="129.05" y2="33.84" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="130.57" y1="43.89" x2="134.72" y2="41.09" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="134.83" y1="51.26" x2="139.32" y2="49.07" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="138.01" y1="59.15" x2="142.77" y2="57.60" stroke="#d8c5cd" stroke-width="2"/>
+        <line x1="134.16" y1="68.45" x2="145.00" y2="66.54" stroke="#ff4265" stroke-width="3"/>
+        <text x="125.30" y="72.01" text-anchor="middle">750</text>
+        <line x1="140.96" y1="75.87" x2="145.96" y2="75.70" stroke="#ff4265" stroke-width="2"/>
+        <line x1="140.67" y1="84.38" x2="145.64" y2="84.90" stroke="#ff4265" stroke-width="2"/>
+        <line x1="139.19" y1="92.76" x2="144.04" y2="93.97" stroke="#ff4265" stroke-width="2"/>
+        <line x1="136.56" y1="100.85" x2="141.19" y2="102.72" stroke="#ff4265" stroke-width="2"/>
+        <line x1="127.63" y1="105.50" x2="137.16" y2="111.00" stroke="#ff4265" stroke-width="3"/>
+        <text x="119.84" y="103.00" text-anchor="middle">900</text>
+        <line id="needle" x1="80" y1="78" x2="137" y2="78" stroke="#ff315d" stroke-width="3"/>
+        <circle cx="80" cy="78" r="5" fill="#fff0f4"/>
+        <text x="80" y="101" text-anchor="middle" id="speed">0</text>
+        <text x="80" y="115" text-anchor="middle">км/ч</text>
+      </svg>
+      <output id="odo">000.000 км</output>
+      <div id="progress"></div>
+    </div>
+    <button id="pause">Ⅱ Пауза</button>
+    <div id="radar">
+      <canvas id="trackmap" width="320" height="320" aria-label="Карта орбиты с позициями кораблей и завалами"></canvas>
+      <span>▲ Вы<b id="botLegend">　● Соперники</b></span>
+    </div>
+    <div id="alert" hidden></div>
+    <div id="stick" aria-label="Джойстик направлений">
+      <span>⌃</span>
+      <b id="knob"></b>
+      <span>⌄</span>
+    </div>
+    <button id="gas" class="throttle" aria-label="Газ — удерживать" aria-pressed="false" title="Удерживай педаль или пробел">
+      <i aria-hidden="true"></i>ГАЗ
+    </button>
+    <div id="count"></div>
+  </div>
+
+  <dialog id="routes" aria-labelledby="routesTitle">
+    <div class="routeHead">
+      <h2 id="routesTitle">Выбор трассы</h2>
+      <button id="routesClose" aria-label="Закрыть">×</button>
+    </div>
+    <div class="routeGrid">
+      <button id="pickorbit" style="--card:#ff2356">
+        <span class="routeName">Орбита Кюгианун</span>
+        <small>Кольцевые гонки</small>
+      </button>
+      <button id="pickstar" style="--card:#14d5c8">
+        <span class="routeName">Звездная трасса 435-4-3</span>
+        <small>Шоссе и развилка</small>
+      </button>
+      <button style="--card:#e4ad32" disabled>Скоро</button>
+      <button style="--card:#a16ceb" disabled>Скоро</button>
+      <button style="--card:#418bff" disabled>Скоро</button>
+    </div>
+  </dialog>
+
+  <dialog id="panel">
+    <button id="close" aria-label="Закрыть">×</button>
+    <div id="content"></div>
+  </dialog>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

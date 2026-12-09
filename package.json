@@ -1,0 +1,14 @@
+{
+  "name": "orbital-race",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Орбитальные гонки — 3D аркадные космические гонки на HTML5 Canvas / WebGL",
+  "scripts": {
+    "dev": "node scripts/serve.mjs --port 4173",
+    "build": "node scripts/build-standalone.mjs",
+    "test:unit": "node --test tests/unit/physics.test.mjs",
+    "test:e2e": "python3 tests/e2e/smoke_and_regression.py",
+    "verify": "node tests/verify.mjs"
+  }
+}

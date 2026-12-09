@@ -1,0 +1,109 @@
+body.starTheme{--ink-ff626b:#62fff6;--ink-ff9298:#92fff8;--ink-250d12:#0d2524;--ink-291015:#102928;--ink-84606a:#608482;--ink-823d45:#3d827e;--ink-ff174e:#17fff1;--ink-ff4874:#48fff4;--ink-290d1b:#0d2927;--ink-733049:#30736f;--ink-220b17ed:#0b2221ed;--ink-ff164e9c:#16fff19c;--ink-ff004d66:#00fff066;--ink-2f1020:#102f2d;--ink-ffb2c6:#b2fffa;--ink-ff155e66:#15fff166;--ink-350f21f5:#0f3533f5;--ink-200b18f7:#0b201ff7;--ink-743249:#327470;--ink-ff144cbb:#14fff1bb;--ink-ff144c66:#14fff166;--ink-ff3264:#32fff3;--ink-3e2330:#233e3c;--ink-ae8d9b:#8daeac;--ink-ff125ccc:#12fff1cc;--ink-a1224c:#22a199;--ink-ff215b88:#21fff288;--ink-ff7292:#72fff7;--ink-381020:#103836;--ink-e8dae1:#dae8e7;--ink-120710:#071211;--ink-ffe9ef:#e9fffe;--ink-210c19e6:#0c2120e6;--ink-693347:#336966;--ink-eddde5:#ddedec;--ink-55132beb:#135551eb;--ink-ff3367:#33fff3;--ink-ff5281:#52fff5;--neon:#087d84;--flare:#68fff1;--edge:#287a80}
+/* Shared cyber frames for system dialogs only. The launch strip and track chooser
+   retain their pre-frame look, scenic images, sizes and scrolling. */
+:root {
+  
+  
+  
+  --frame-red:url("../assets/images/frame-red.png");
+  --frame-cyan:url("../assets/images/frame-cyan.png");
+  --window-frame:var(--frame-red);
+  --window-glass:rgba(19,8,14,.13);
+}
+body.starTheme {
+  --window-frame:var(--frame-cyan);
+  --window-glass:rgba(4,25,30,.13);
+}
+/* The base game controls the modal layout and show/hide behavior. */
+#panel:not(.finish){
+  width:min(560px,94vw);
+  max-height:90dvh;
+  padding:clamp(27px,5vw,47px);
+  background:var(--window-glass)!important;
+  border:0!important;
+  border-radius:0;
+  box-shadow:none;
+  backdrop-filter:blur(1.8px);
+  -webkit-backdrop-filter:blur(1.8px);
+  isolation:isolate;
+}
+#panel:not(.finish)::before,
+#panel.finish #content::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  border:1px solid transparent;
+  border-image-source:var(--window-frame);
+  border-image-slice:50 58 52 58 fill;
+  border-image-width:clamp(20px,3vw,35px);
+  border-image-repeat:stretch;
+}
+#panel:not(.finish)>*{position:relative;z-index:1}
+#panel:not(.finish) #close{float:right;margin:-16px -14px 6px 12px;z-index:3}
+#panel:not(.finish) #content{min-width:0;position:relative;z-index:1}
+#panel:not(.finish) h2{margin-top:6px;overflow-wrap:anywhere}
+#panel:not(.finish) .row{gap:8px}
+#panel:not(.finish) .specs div{border-bottom-color:#ffffff29}
+/* Finish remains full-screen; the results content receives the matching frame. */
+#panel.finish{backdrop-filter:none}
+#panel.finish #content{
+  position:relative;
+  isolation:isolate;
+  width:min(100%,980px);
+  max-width:980px;
+  min-height:min(48dvh,440px);
+  padding:clamp(38px,6vw,70px) clamp(32px,6vw,70px);
+  background:rgba(8,9,22,.09);
+}
+#panel.finish #content::before{
+  z-index:-1;
+  border-image-width:clamp(26px,4.5vw,49px);
+}
+#panel.finish #content>*{position:relative;z-index:1}
+/* Revert launch and route picker cyber-frame overrides, using their old
+   semitransparent strip and scenic card styles. This is intentionally scoped. */
+.launch{
+  background:rgba(62,8,28,.68)!important;
+  border:0;
+  box-shadow:none;
+  border-radius:6px;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  isolation:auto;
+  padding:19px 22px;
+}
+body.starTheme .launch{background:rgba(12,14,21,.48)!important}
+.routeGrid button:not(:disabled){
+  border:0!important;
+  border-bottom:1px solid #ffffff27!important;
+  border-image:none!important;
+}
+body.starTheme #routes{background:#090f19}
+@media(max-width:620px){
+  .launch{padding:10px 12px}
+  #panel:not(.finish){padding:clamp(30px,6vw,42px) clamp(27px,6vw,35px)}
+  #panel:not(.finish) h2{font-size:clamp(20px,6vw,30px)}
+  #panel:not(.finish) #close{margin:-12px -10px 4px 8px}
+  #panel.finish #content{width:100%;min-height:0;padding:39px 31px}
+  #panel.finish .row{width:100%;gap:5px}
+  #panel.finish .row button{padding:9px 10px}
+}
+@media(max-height:520px){
+  .launch{padding:9px 12px}
+  #panel.finish #content{min-height:0;padding:23px 25px}
+}
+
+
+/* Earlier turquoise interface restored for the interstellar course.
+   All system windows share soft, translucent edges and see-through interiors. */
+#panel:not(.finish)::before,
+#panel.finish #content::before {
+  border-image-width:clamp(16px,2.5vw,28px);
+  opacity:.84;
+}
+#panel:not(.finish) {background:var(--window-glass)!important;}
+#panel.finish #content {background:rgba(8,9,22,.085)}
+body.starTheme #panel.finish #content {background:rgba(4,25,30,.08)}
+body.starTheme #panel:not(.finish) {background:rgba(4,25,30,.13)!important}
