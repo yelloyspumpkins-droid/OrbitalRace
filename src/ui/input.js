@@ -11,11 +11,19 @@ import {
   setCleanScreen,
   refreshGas,
   releaseGas,
+  refreshBrake,
+  releaseBrake,
   syncTheme,
   modeOptions,
   selectBay,
 } from './dom.js';
-import { tuning, pause, showGuideShop } from './dialogs.js';
+import { tuning, pause, help, showGuideShop } from './dialogs.js';
+
+const SENS_LEVELS = [
+  { val: 0.7, label: '70% (плавная)' },
+  { val: 1, label: '100% (обычная)' },
+  { val: 1.35, label: '135% (высокая)' },
+];
 
 export function bindInputs() {
   // Prevent selecting or copying any text anywhere in the game.
@@ -80,13 +88,82 @@ export function bindInputs() {
     if (e.key === 'Escape') closeSettings();
   });
 
+  function syncSettingsUI() {
+    const inv = $('invertYToggle');
+    if (inv) {
+      inv.setAttribute('aria-pressed', String(state.prefs.invertY));
+      inv.textContent = 'Ось Y: ' + (state.prefs.invertY ? 'Инверсия' : 'Обычная');
+    }
+    const sens = $('sensToggle');
+    if (sens) {
+      const cur = SENS_LEVELS.find((s) => Math.abs(s.val - state.prefs.sensitivity) < 0.05) || SENS_LEVELS[1];
+      sens.textContent = 'Чувствительность: ' + cur.label;
+    }
+    const lock = $('lockCamToggle');
+    if (lock) {
+      lock.setAttribute('aria-pressed', String(state.prefs.lockRaceCam));
+      lock.textContent = 'Камера в гонке: ' + (state.prefs.lockRaceCam ? 'Фикс.' : 'Свободная');
+    }
+    const flt = $('floatStickToggle');
+    if (flt) {
+      flt.setAttribute('aria-pressed', String(state.prefs.floatingStick));
+      flt.textContent = 'Джойстик: ' + (state.prefs.floatingStick ? 'Плавающий' : 'Фикс.');
+    }
+  }
+  syncSettingsUI();
+
+  if ($('openHelp')) {
+    $('openHelp').onclick = () => {
+      closeSettings();
+      help();
+    };
+  }
+  if ($('invertYToggle')) {
+    $('invertYToggle').onclick = () => {
+      state.prefs.invertY = !state.prefs.invertY;
+      save('pref_invertY', state.prefs.invertY);
+      syncSettingsUI();
+    };
+  }
+  if ($('sensToggle')) {
+    $('sensToggle').onclick = () => {
+      const idx = SENS_LEVELS.findIndex((s) => Math.abs(s.val - state.prefs.sensitivity) < 0.05);
+      const next = SENS_LEVELS[(idx + 1) % SENS_LEVELS.length];
+      state.prefs.sensitivity = next.val;
+      save('pref_sensitivity', next.val);
+      syncSettingsUI();
+    };
+  }
+  if ($('lockCamToggle')) {
+    $('lockCamToggle').onclick = () => {
+      state.prefs.lockRaceCam = !state.prefs.lockRaceCam;
+      save('pref_lockRaceCam', state.prefs.lockRaceCam);
+      syncSettingsUI();
+    };
+  }
+  if ($('floatStickToggle')) {
+    $('floatStickToggle').onclick = () => {
+      state.prefs.floatingStick = !state.prefs.floatingStick;
+      save('pref_floatingStick', state.prefs.floatingStick);
+      syncSettingsUI();
+    };
+  }
+  if ($('resetCam')) {
+    $('resetCam').onclick = () => {
+      state.yaw = 0;
+      state.pitch = 0.2;
+      state.zoom = 1;
+      $('resetCam').hidden = true;
+    };
+  }
+
   $('start').onclick = () => startGame();
   $('pause').onclick = pause;
   $('close').onclick = hideDialog;
   $('panel').oncancel = (e) => {
     if ($('close').hidden) {
       e.preventDefault();
-      $('cont')?.click();
+      ($('cont') || $('helpBack'))?.click();
     }
   };
 
@@ -102,8 +179,9 @@ export function bindInputs() {
   function updateSteer() {
     const kx = Number(keys.has('arrowright') || keys.has('d')) - Number(keys.has('arrowleft') || keys.has('a'));
     const ky = Number(keys.has('arrowup') || keys.has('w')) - Number(keys.has('arrowdown') || keys.has('s'));
+    const ySign = state.prefs.invertY ? -1 : 1;
     state.steer.x = clamp(kx + state.joySteer.x, -1, 1);
-    state.steer.y = clamp(ky + state.joySteer.y, -1, 1);
+    state.steer.y = clamp((ky + state.joySteer.y) * ySign, -1, 1);
   }
 
   function clearSteer() {
@@ -113,6 +191,7 @@ export function bindInputs() {
     state.steer.x = 0;
     state.steer.y = 0;
     $('knob').style.transform = '';
+    resetStickPosition();
   }
 
   const canDrive = () => ['race', 'countdown'].includes(state.phase) && !$('panel').open;
@@ -132,8 +211,27 @@ export function bindInputs() {
         refreshGas();
       };
 
+  const brakeBtn = $('brake');
+  if (brakeBtn) {
+    brakeBtn.onpointerdown = (e) => {
+      if (!canDrive() || e.button !== 0) return;
+      e.preventDefault();
+      brakeBtn.setPointerCapture(e.pointerId);
+      state.brakeInputs.add(e.pointerId);
+      refreshBrake();
+    };
+    brakeBtn.onpointerup =
+      brakeBtn.onpointercancel =
+      brakeBtn.onlostpointercapture =
+        (e) => {
+          state.brakeInputs.delete(e.pointerId);
+          refreshBrake();
+        };
+  }
+
   window.addEventListener('blur', () => {
     releaseGas();
+    releaseBrake();
     clearSteer();
   });
 
@@ -143,6 +241,12 @@ export function bindInputs() {
       e.preventDefault();
       state.gasInputs.add('space');
       refreshGas();
+      return;
+    }
+    if ((e.key === 'Shift' || e.key === 'Control') && canDrive()) {
+      e.preventDefault();
+      state.brakeInputs.add(e.key);
+      refreshBrake();
       return;
     }
     if (k === 'escape' && !$('panel').open) {
@@ -162,11 +266,25 @@ export function bindInputs() {
       state.gasInputs.delete('space');
       refreshGas();
     }
+    if (e.key === 'Shift' || e.key === 'Control') {
+      state.brakeInputs.delete(e.key);
+      refreshBrake();
+    }
     const k = e.key.toLowerCase();
     if (keys.delete(k)) updateSteer();
   });
 
   let joystick = null;
+  let stickFloating = false;
+  function resetStickPosition() {
+    if (!stickFloating) return;
+    stickFloating = false;
+    const stick = $('stick');
+    stick.style.left = '';
+    stick.style.top = '';
+    stick.style.bottom = '';
+  }
+
   function steer(e) {
     const r = $('stick').getBoundingClientRect();
     const dx = e.clientX - r.left - r.width / 2;
@@ -176,9 +294,17 @@ export function bindInputs() {
     if (d > 0) {
       const clamped = Math.min(d, maxR);
       const v = clamped / d;
+      const norm = clamped / maxR;
       $('knob').style.transform = 'translate(' + dx * v + 'px,' + -dy * v + 'px)';
-      state.joySteer.x = (dx * v) / maxR;
-      state.joySteer.y = (dy * v) / maxR;
+      // 10% radial deadzone for comfortable touch control on tablets/phones.
+      if (norm < 0.1) {
+        state.joySteer.x = 0;
+        state.joySteer.y = 0;
+      } else {
+        const scaled = (norm - 0.1) / 0.9;
+        state.joySteer.x = (dx / d) * scaled;
+        state.joySteer.y = (dy / d) * scaled;
+      }
     } else {
       state.joySteer.x = 0;
       state.joySteer.y = 0;
@@ -200,6 +326,7 @@ export function bindInputs() {
     state.joySteer.x = 0;
     state.joySteer.y = 0;
     $('knob').style.transform = '';
+    resetStickPosition();
     updateSteer();
   }
   $('stick').onpointerup = (e) => {
@@ -218,6 +345,27 @@ export function bindInputs() {
   }
 
   canvas.onpointerdown = (e) => {
+    // Optional floating joystick when touching left 45% of screen during race.
+    if (
+      state.prefs.floatingStick &&
+      e.pointerType !== 'mouse' &&
+      canDrive() &&
+      joystick === null &&
+      e.clientX < state.W * 0.45 &&
+      e.clientY > state.H * 0.25
+    ) {
+      const stick = $('stick');
+      const r = stick.getBoundingClientRect();
+      const half = r.width / 2;
+      stickFloating = true;
+      stick.style.left = clamp(e.clientX - half, 8, state.W * 0.5 - r.width) + 'px';
+      stick.style.top = clamp(e.clientY - half, 60, state.H - r.height - 8) + 'px';
+      stick.style.bottom = 'auto';
+      joystick = e.pointerId;
+      stick.setPointerCapture(joystick);
+      steer(e);
+      return;
+    }
     state.hoverPoint = null;
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -242,7 +390,7 @@ export function bindInputs() {
       const d = spacing();
       if (d > 2 && pinch > 2) state.zoom = clamp((state.zoom * pinch) / d, 0.72, 1.55);
       pinch = d;
-    } else {
+    } else if (!(state.prefs.lockRaceCam && state.phase === 'race')) {
       state.yaw += dx * 0.008;
       state.pitch = clamp(
         state.pitch + dy * 0.006,

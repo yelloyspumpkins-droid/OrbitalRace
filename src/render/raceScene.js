@@ -621,6 +621,24 @@ function drawOrbitGuard() {
     }
     stroke(false);
     if (wave && Math.abs(d) < elapsed * 38 + 12) stroke(true);
+    if (phase === 'race' && state.barrierProximity > 0.05 && Math.abs(d) < 46) {
+      const pulse = 0.72 + 0.28 * Math.sin(state.clock * 14);
+      const proxFade = state.barrierProximity * (1 - Math.abs(d) / 46) * pulse;
+      ctx.beginPath();
+      for (const [a, b] of guardEdges) {
+        const p = coords[a];
+        const q = coords[b];
+        if (!p || !q) continue;
+        let dAng = guardNodes[a].angle - sourceAngle;
+        dAng = (((dAng + Math.PI) % TAU) + TAU) % TAU - Math.PI;
+        if (Math.abs(dAng) > 0.72) continue;
+        ctx.moveTo(p[0], p[1]);
+        ctx.lineTo(q[0], q[1]);
+      }
+      ctx.lineWidth = clamp((focal * 0.044) / Math.max(Math.abs(d), 6), 0.9, 2.8);
+      ctx.strokeStyle = 'rgba(255,92,48,' + clamp(proxFade * 0.85, 0, 0.85).toFixed(3) + ')';
+      ctx.stroke();
+    }
   }
 }
 
@@ -770,6 +788,25 @@ function drawRivalMarkers() {
   ctx.restore();
 }
 
+function drawBarrierVignette() {
+  const prox = state.barrierProximity;
+  if (prox <= 0.05) return;
+  const { ctx, W, H, clock, barrierDir } = state;
+  const pulse = 0.75 + 0.25 * Math.sin(clock * 13);
+  const alpha = clamp(prox * 0.42 * pulse, 0, 0.45);
+  const cx = W * (0.5 - (barrierDir?.x || 0) * 0.14);
+  const cy = H * (0.5 + (barrierDir?.y || 0) * 0.14);
+  const outer = Math.hypot(W, H) * 0.62;
+  ctx.save();
+  const vig = ctx.createRadialGradient(cx, cy, outer * 0.46, W * 0.5, H * 0.5, outer);
+  vig.addColorStop(0, 'rgba(255, 64, 32, 0)');
+  vig.addColorStop(0.76, `rgba(255, 76, 36, ${(alpha * 0.38).toFixed(3)})`);
+  vig.addColorStop(1, `rgba(255, 48, 24, ${alpha.toFixed(3)})`);
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
 export function raceScene() {
   const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
   const px = player.x * LANE;
@@ -837,6 +874,7 @@ export function raceScene() {
   if (phase === 'race') {
     drawRivalMarkers();
     drawSpeedLines(speedRatio);
+    drawBarrierVignette();
   }
   if (shipFaces) drawFinishForeground(shipFaces);
   if (phase === 'wreck') drawDebrisBlast(px, py);

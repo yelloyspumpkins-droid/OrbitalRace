@@ -84,6 +84,11 @@
           </svg>
           <span id="cleanLabel">Очистить экран</span>
         </button>
+        <button type="button" id="openHelp" class="menuOpt">Управление / Справка</button>
+        <button type="button" id="invertYToggle" class="menuOpt" aria-pressed="false">Ось Y: Обычная</button>
+        <button type="button" id="sensToggle" class="menuOpt">Чувствительность: 100%</button>
+        <button type="button" id="lockCamToggle" class="menuOpt" aria-pressed="false">Камера в гонке: Свободная</button>
+        <button type="button" id="floatStickToggle" class="menuOpt" aria-pressed="true">Джойстик: Плавающий</button>
       </div>
     </div>
     <div class="laint-wallet" title="Баланс лайнтов">
@@ -170,8 +175,18 @@
       </svg>
       <output id="odo">000.000 км</output>
       <div id="progress"></div>
+      <div id="posGrid" aria-label="Позиция по полосам и ярусам">
+        <div class="pgCells">
+          <i data-r="1" data-c="-1"></i><i data-r="1" data-c="0"></i><i data-r="1" data-c="1"></i>
+          <i data-r="0" data-c="-1"></i><i data-r="0" data-c="0"></i><i data-r="0" data-c="1"></i>
+          <i data-r="-1" data-c="-1"></i><i data-r="-1" data-c="0"></i><i data-r="-1" data-c="1"></i>
+          <b id="posDot" aria-hidden="true"></b>
+        </div>
+        <span id="posLabel">Я2 · П2</span>
+      </div>
     </div>
     <button id="pause">Ⅱ Пауза</button>
+    <button id="resetCam" hidden aria-label="Сбросить камеру" title="Вернуть исходный вид камеры">↺ Вид</button>
     <div id="radar">
       <canvas id="trackmap" width="320" height="320" aria-label="Карта орбиты с позициями кораблей и завалами"></canvas>
       <span>▲ Вы<b id="botLegend">　● Соперники</b></span>
@@ -179,10 +194,13 @@
     <div id="alert" hidden></div>
     <div id="collisionNotice" hidden>Столкновение!</div>
     <div id="stick" aria-label="Джойстик направлений">
-      <span>⌃</span>
+      <span class="stUp">⌃</span>
+      <span class="stLeft">‹</span>
       <b id="knob"></b>
-      <span>⌄</span>
+      <span class="stRight">›</span>
+      <span class="stDown">⌄</span>
     </div>
+    <button id="brake" class="airbrake" aria-label="Тормоз — удерживать" aria-pressed="false" title="Удерживай тормоз, Shift или Ctrl">ТОРМОЗ</button>
     <button id="gas" class="throttle" aria-label="Газ — удерживать" aria-pressed="false" title="Удерживай педаль или пробел">
       <i aria-hidden="true"></i>ГАЗ
     </button>

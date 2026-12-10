@@ -52,6 +52,8 @@ export const state = {
   pilotView: null,
 
   gasInputs: new Set(),
+  brakeInputs: new Set(),
+  braking: false,
   steer: { x: 0, y: 0 },
   joySteer: { x: 0, y: 0 },
   keys: new Set(),
@@ -61,6 +63,14 @@ export const state = {
   lastWarnBeep: 0,
   barrierHitCool: 0,
   collisionNoticeTimer: 0,
+  barrierProximity: 0,
+  barrierDir: { x: 0, y: 0 },
+  prefs: {
+    invertY: Boolean(read('pref_invertY', false)),
+    sensitivity: Number(read('pref_sensitivity', 1)) || 1,
+    lockRaceCam: Boolean(read('pref_lockRaceCam', false)),
+    floatingStick: read('pref_floatingStick', true) !== false,
+  },
   sound: false,
   ac: null,
   osc: null,

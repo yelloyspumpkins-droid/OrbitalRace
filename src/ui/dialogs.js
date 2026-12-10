@@ -300,7 +300,7 @@ export function pause() {
   modal(
     '<small>' +
       (state.race.kind === 'orbit' ? 'ОРБИТА КЮГИАНУН' : 'ЗВЕЗДНАЯ ТРАССА 435-4-3') +
-      '</small><h2>Пауза</h2><p>Позиции и скорость сохранены на этом устройстве.</p><div class="row"><button class="primary" id="cont">Продолжить</button><button id="restart">Начать заново</button><button id="back">В ангар</button></div>',
+      '</small><h2>Пауза</h2><p>Позиции и скорость сохранены на этом устройстве.</p><div class="row"><button class="primary" id="cont">Продолжить</button><button id="restart">Начать заново</button><button id="pauseHelp">Управление</button><button id="back">В ангар</button></div>',
     false
   );
   $('cont').onclick = () => {
@@ -308,17 +308,27 @@ export function pause() {
     state.phase = prev;
   };
   $('restart').onclick = restartRace;
+  $('pauseHelp').onclick = () => help(prev);
   $('back').onclick = garage;
 }
 
-export function help() {
-  if (state.phase !== 'garage') {
-    pause();
-    return;
+export function help(returnPhase = null) {
+  const fromRace = returnPhase || (['race', 'countdown'].includes(state.phase) ? state.phase : null);
+  if (fromRace && state.phase !== 'paused') {
+    releaseGas();
+    state.phase = 'paused';
   }
   modal(
-    '<small>РУКОВОДСТВО ПИЛОТА</small><h2>Управление</h2><p><b>Манёвр.</b> Удерживайте и ведите джойстик или клавиши WASD / стрелки для свободного перемещения по полосам и ярусам. Удар о бортики защитного барьера снижает скорость на 20%.</p><p><b>Тяга.</b> Удерживай педаль газа справа или пробел для разгона. Отпусти, чтобы плавно замедлиться.</p><p><b>Камера.</b> Ведите пальцем или мышью для поворота. Щипок или колесо меняют дистанцию. Двойное нажатие вернёт исходный вид.</p><p>На орбите три соперника, на прямом шоссе — тридцать. На «Развилке 32» для съезда на малую дорогу займи крайнюю правую полосу к отметке 2 км. Esc — пауза.</p>'
+    '<small>РУКОВОДСТВО ПИЛОТА</small><h2>Управление</h2><p><b>Манёвр.</b> Удерживайте и ведите джойстик (или левую часть экрана) либо клавиши WASD / стрелки для свободного перемещения. Удар о стенку барьера снижает скорость на 20%, за 2–3 м появляется красное предупреждение.</p><p><b>Тяга и тормоз.</b> Удерживайте педаль «ГАЗ» или пробел для разгона. Для быстрого торможения перед завалом удерживайте кнопку «ТОРМОЗ», <b>Shift</b> или <b>Ctrl</b>.</p><p><b>Камера.</b> Ведите пальцем или мышью для поворота, двойное нажатие или кнопка «↺ Вид» вернут исходный ракурс. В настройках можно зафиксировать камеру, инвертировать ось Y и сменить чувствительность.</p><p>На орбите три соперника, на прямом шоссе — тридцать. На «Развилке 32» для съезда на малую дорогу займи крайнюю правую полосу к отметке 2 км. Esc — пауза.</p>' +
+      (fromRace ? '<div class="row"><button class="primary" id="helpBack">Вернуться в заезд</button></div>' : ''),
+    !fromRace
   );
+  if (fromRace) {
+    $('helpBack').onclick = () => {
+      hideDialog();
+      state.phase = fromRace;
+    };
+  }
 }
 
 function finishCameraInput() {

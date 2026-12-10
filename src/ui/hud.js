@@ -11,6 +11,31 @@ export function hud() {
     notice.hidden = !showNotice;
     if (showNotice) notice.style.opacity = clamp(state.collisionNoticeTimer / 0.35, 0, 1).toFixed(2);
   }
+  const resetCamBtn = $('resetCam');
+  if (resetCamBtn) {
+    const moved = Math.abs(state.yaw) > 0.04 || Math.abs(state.pitch - 0.2) > 0.04 || Math.abs(state.zoom - 1) > 0.04;
+    resetCamBtn.hidden = !(['race', 'countdown'].includes(state.phase) && moved);
+  }
+  const posGrid = $('posGrid');
+  if (posGrid) {
+    const curCol = clamp(Math.round(player.x), -1, 1);
+    const curRow = clamp(Math.round(player.y), -1, 1);
+    const nextDebris = race.kind === 'orbit' ? race.fields.find((f) => f.z >= player.z - 10 && f.z - player.z < 1300) : null;
+    for (const cell of posGrid.querySelectorAll('.pgCells i')) {
+      const c = Number(cell.dataset.c);
+      const r = Number(cell.dataset.r);
+      cell.classList.toggle('active', c === curCol && r === curRow);
+      const haz = Boolean(nextDebris && (c === nextDebris.col || c === nextDebris.col + 1) && (r === nextDebris.row || r === nextDebris.row + 1));
+      cell.classList.toggle('hazard', haz);
+    }
+    const dot = $('posDot');
+    if (dot) {
+      dot.style.left = (clamp((player.x + 1.5) / 3, 0.06, 0.94) * 100).toFixed(1) + '%';
+      dot.style.top = (clamp((1.5 - player.y) / 3, 0.06, 0.94) * 100).toFixed(1) + '%';
+    }
+    const lbl = $('posLabel');
+    if (lbl) lbl.textContent = 'Я' + (curRow + 2) + ' · П' + (curCol + 2);
+  }
   const kmh = Math.round(player.v * 3.6);
   const m = Math.floor(Math.min(player.z, race.length));
   $('speed').textContent = kmh;

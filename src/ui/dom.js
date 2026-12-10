@@ -50,9 +50,21 @@ export function refreshGas() {
   $('gas').setAttribute('aria-pressed', String(state.gasInputs.size > 0));
 }
 
+export function refreshBrake() {
+  state.braking = state.brakeInputs.size > 0;
+  const el = $('brake');
+  if (el) el.setAttribute('aria-pressed', String(state.braking));
+}
+
+export function releaseBrake() {
+  state.brakeInputs.clear();
+  refreshBrake();
+}
+
 export function releaseGas() {
   state.gasInputs.clear();
   refreshGas();
+  releaseBrake();
 }
 
 export function syncTheme(route) {

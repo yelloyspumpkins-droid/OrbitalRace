@@ -208,16 +208,18 @@ body.raceDisplay #cleanScreen{display:grid}
 #cleanScreen[aria-pressed="true"]{color:var(--flare,#ff4874);background:#13172088;box-shadow:inset 0 0 0 1px currentColor}
 #cleanScreen[aria-pressed="false"] .restore-ui,
 #cleanScreen[aria-pressed="true"] .hide-ui{display:none}
-#race .hud,#race #pause,#race #radar,#race #alert,#race #count,
-#race #stick,#race #gas{transition:opacity .18s ease}
+#race .hud,#race #pause,#race #resetCam,#race #radar,#race #alert,#race #count,
+#race #stick,#race #gas,#race #brake{transition:opacity .18s ease}
 /* Hide overlays, but retain transparent touch steering/throttle hit areas. */
 body.cleanRaceUI #race .hud,
 body.cleanRaceUI #race #pause,
+body.cleanRaceUI #race #resetCam,
 body.cleanRaceUI #race #radar,
 body.cleanRaceUI #race #alert,
 body.cleanRaceUI #race #count{opacity:0;visibility:hidden;pointer-events:none}
 body.cleanRaceUI #race #stick,
-body.cleanRaceUI #race #gas{opacity:0}
+body.cleanRaceUI #race #gas,
+body.cleanRaceUI #race #brake{opacity:0}
 
 #pickorbit {
   --race-preview: url("../assets/images/preview-orbit.jpg");

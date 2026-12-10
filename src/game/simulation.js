@@ -107,6 +107,7 @@ export function activate() {
   state.lastWarnBeep = 0;
   state.barrierHitCool = 0;
   state.collisionNoticeTimer = 0;
+  state.barrierProximity = 0;
   const notice = $('collisionNotice');
   if (notice) notice.hidden = true;
   state.checkpoint = 0;
@@ -368,14 +369,33 @@ function advanceFinishFilm(dt) {
   recordTrails();
 }
 
-function nearBarrier(v, race) {
+function updateBarrierProximity(v, race) {
   const x = v.x * LANE;
   const y = v.y * LEVEL;
+  const warnZone = 3.2;
   if (race?.kind === 'orbit') {
-    return Math.hypot(x, y - GUARD_AXIS_Y) > GUARD_RADIUS - BARRIER_MARGIN - 2.6;
+    const dy = y - GUARD_AXIS_Y;
+    const dist = Math.hypot(x, dy);
+    const limit = GUARD_RADIUS - BARRIER_MARGIN;
+    const prox = clamp((dist - (limit - warnZone)) / warnZone, 0, 1);
+    state.barrierProximity = prox;
+    if (dist > 1e-4) {
+      state.barrierDir.x = x / dist;
+      state.barrierDir.y = dy / dist;
+    }
+    return prox;
   }
-  const halfY = race?.kind === 'fork' && race.branch === 'small' ? SMALL_CORRIDOR_HALF_Y : CORRIDOR_HALF_Y;
-  return Math.abs(x) > CORRIDOR_HALF_X - BARRIER_MARGIN - 2.4 || Math.abs(y) > halfY - BARRIER_MARGIN - 1.8;
+  const halfY =
+    race?.kind === 'fork' && race.branch === 'small' && v.z >= FORK_AT + 180
+      ? SMALL_CORRIDOR_HALF_Y
+      : CORRIDOR_HALF_Y;
+  const px = clamp((Math.abs(x) - (CORRIDOR_HALF_X - warnZone)) / warnZone, 0, 1);
+  const py = clamp((Math.abs(y) - (halfY - warnZone)) / warnZone, 0, 1);
+  const prox = Math.max(px, py);
+  state.barrierProximity = prox;
+  state.barrierDir.x = px >= py ? Math.sign(x) : 0;
+  state.barrierDir.y = py > px ? Math.sign(y) : 0;
+  return prox;
 }
 
 export function tick(dt) {
@@ -423,11 +443,14 @@ export function tick(dt) {
   const { race, player, bots } = state;
   const stats = playerStats();
   race.time += dt;
-  const target = (stats.maxSpeed * race.gas) / 100;
+  const braking = state.braking;
+  const target = braking ? 0 : (stats.maxSpeed * race.gas) / 100;
   const acc = stats.maxSpeed / stats.accelerationTime;
+  const decel = braking ? 55 : 4.2;
   const old = [player, ...bots].map((v) => [v.x * LANE, v.y * LEVEL, v.z]);
-  advance(player, target, acc, 4.2, dt);
-  stepFreeMove(player, state.steer.x, state.steer.y, dt, race, reactionTicks() / 10000, stats.maneuverBoost);
+  advance(player, target, acc, decel, dt);
+  const sens = clamp(state.prefs?.sensitivity ?? 1, 0.5, 1.8);
+  stepFreeMove(player, state.steer.x * sens, state.steer.y * sens, dt, race, reactionTicks() / 10000, stats.maneuverBoost);
 
   const bankBlend = 1 - Math.exp(-10 * dt);
   state.shipRoll = mix(state.shipRoll, clamp(-(player.vx ?? 0) * 0.24, -0.32, 0.32), bankBlend);
@@ -441,8 +464,9 @@ export function tick(dt) {
   if (state.barrierHitCool > 0) state.barrierHitCool = Math.max(0, state.barrierHitCool - dt);
   if (state.collisionNoticeTimer > 0) state.collisionNoticeTimer = Math.max(0, state.collisionNoticeTimer - dt);
   if (resolveBarrierHit(player, race)) {
+    state.barrierProximity = 1;
     hitBarrier();
-  } else if (nearBarrier(player, race)) {
+  } else if (updateBarrierProximity(player, race) > 0.25) {
     playBarrierWarningSfx();
   }
 
