@@ -347,6 +347,7 @@ body.inGarage #fleetMenu{position:fixed;top:calc(max(10px,env(safe-area-inset-to
 #race #stick{background:radial-gradient(circle,color-mix(in srgb,var(--wine,#2b0d1e) 32%,rgba(12,16,24,.30)),rgba(10,12,20,.40));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
 #race #gas,#race #brake{background:linear-gradient(130deg,rgba(54,65,75,.38),rgba(19,24,32,.36));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
 #race #gas[aria-pressed=true],#race #brake[aria-pressed=true]{background:color-mix(in srgb,var(--neon,#ff174e) 76%,transparent)}
+body.raceDisplay #world{filter:contrast(1.18) saturate(1.14)}
 :root{
   --ui-bg-top:rgba(46,10,25,.58);
   --ui-bg-bot:rgba(16,5,12,.68);

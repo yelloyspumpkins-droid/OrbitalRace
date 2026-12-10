@@ -581,7 +581,7 @@ function drawOrbitGuard() {
         for (let h = 1; h < face.length; h++) ctx.lineTo(face[h][0], face[h][1]);
         ctx.closePath();
       }
-      ctx.fillStyle = 'rgba(90,201,255,' + 0.20 * blend * fade + ')';
+      ctx.fillStyle = 'rgba(96,226,255,' + 0.28 * blend * fade + ')';
       ctx.fill();
     }
     const coords = [];
@@ -607,6 +607,8 @@ function drawOrbitGuard() {
       crest.push(Math.abs(amplitude));
     }
     function stroke(highlight) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.beginPath();
       for (const [a, b] of guardEdges) {
         const p = coords[a];
@@ -615,15 +617,18 @@ function drawOrbitGuard() {
         ctx.moveTo(p[0], p[1]);
         ctx.lineTo(q[0], q[1]);
       }
-      ctx.lineWidth = clamp((focal * 0.029) / Math.max(Math.abs(d), 6), 0.45, 1.8);
-      ctx.strokeStyle = 'rgba(92,213,255,' + fade * (1 - 0.44 * blend) * (highlight ? 0.49 : 0.30) + ')';
+      ctx.lineWidth = clamp((focal * 0.042) / Math.max(Math.abs(d), 6), 0.85, 2.7);
+      ctx.strokeStyle = 'rgba(110,242,255,' + clamp(fade * (1 - 0.28 * blend) * (highlight ? 0.92 : 0.68), 0, 0.95).toFixed(3) + ')';
       ctx.stroke();
+      ctx.restore();
     }
     stroke(false);
     if (wave && Math.abs(d) < elapsed * 38 + 12) stroke(true);
     if (phase === 'race' && state.barrierProximity > 0.05 && Math.abs(d) < 46) {
       const pulse = 0.72 + 0.28 * Math.sin(state.clock * 14);
       const proxFade = state.barrierProximity * (1 - Math.abs(d) / 46) * pulse;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.beginPath();
       for (const [a, b] of guardEdges) {
         const p = coords[a];
@@ -635,9 +640,10 @@ function drawOrbitGuard() {
         ctx.moveTo(p[0], p[1]);
         ctx.lineTo(q[0], q[1]);
       }
-      ctx.lineWidth = clamp((focal * 0.044) / Math.max(Math.abs(d), 6), 0.9, 2.8);
-      ctx.strokeStyle = 'rgba(255,92,48,' + clamp(proxFade * 0.85, 0, 0.85).toFixed(3) + ')';
+      ctx.lineWidth = clamp((focal * 0.054) / Math.max(Math.abs(d), 6), 1.2, 3.6);
+      ctx.strokeStyle = 'rgba(255,84,42,' + clamp(proxFade * 0.95, 0, 0.95).toFixed(3) + ')';
       ctx.stroke();
+      ctx.restore();
     }
   }
 }
@@ -656,7 +662,7 @@ function drawLaneLamps() {
     const end = fork ? (branch === 'small' ? 15000 : 30000) : race.length;
     for (let row = -1; row <= 1; row++) {
       if (branch === 'small' && row !== 0) continue;
-      const brightness = 0.21 + 0.79 * Math.max(0, 1 - Math.abs(player.y - row));
+      const brightness = 0.28 + 0.72 * Math.max(0, 1 - Math.abs(player.y - row));
       const color = tierColors[row + 1];
       for (let index = first; index <= last; index++) {
         const station = index * pitchMetres;
@@ -674,8 +680,8 @@ function drawLaneLamps() {
               line(
                 at(0),
                 at(pitchMetres * blend),
-                'rgba(' + color + ',' + brightness * blend * Math.min(1, 380 / mid[2]) + ')',
-                clamp((focal * 0.19) / mid[2], 0.8, 8)
+                'rgba(' + color + ',' + brightness * blend * Math.min(1, 420 / mid[2]) + ')',
+                clamp((focal * 0.21) / mid[2], 0.9, 8.5)
               );
             }
             if (blend === 1) continue;
@@ -684,16 +690,16 @@ function drawLaneLamps() {
           if (!screen) continue;
           const [sx, sy, d] = screen;
           if (sx < -12 || sx > W + 12 || sy < -12 || sy > H + 12) continue;
-          const size = clamp((focal * (accent ? 0.13 : 0.095)) / d, 0.55, 7);
-          const alpha = (1 - blend) * brightness * Math.min(1, 380 / d);
+          const size = clamp((focal * (accent ? 0.14 : 0.10)) / d, 0.65, 7.5);
+          const alpha = (1 - blend) * brightness * Math.min(1, 420 / d);
           ctx.fillStyle = 'rgba(' + color + ',' + alpha + ')';
           ctx.beginPath();
           ctx.arc(sx, sy, size, 0, TAU);
           ctx.fill();
           if (size > 1.5) {
-            ctx.fillStyle = 'rgba(' + color + ',' + 0.16 * alpha + ')';
+            ctx.fillStyle = 'rgba(' + color + ',' + 0.24 * alpha + ')';
             ctx.beginPath();
-            ctx.arc(sx, sy, size * 2, 0, TAU);
+            ctx.arc(sx, sy, size * 2.2, 0, TAU);
             ctx.fill();
           }
         }
