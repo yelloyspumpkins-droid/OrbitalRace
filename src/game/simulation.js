@@ -22,7 +22,7 @@ import {
   playBarrierWarningSfx,
   playOffTrackBeep,
 } from '../audio/sound.js';
-import { reactionTicks, newRaceId, playerStats } from './economy.js';
+import { reactionTicks, newRaceId, playerStats, rivalDifficultyFactor } from './economy.js';
 import {
   playerProfile,
   profile,
@@ -451,8 +451,18 @@ export function tick(dt) {
   const stats = playerStats();
   race.time += dt;
   const braking = state.braking;
-  const target = braking ? 0 : (stats.maxSpeed * race.gas) / 100;
-  const acc = stats.maxSpeed / stats.accelerationTime;
+  const inDraft =
+    !braking &&
+    race.gas > 0 &&
+    bots.some((b) => {
+      if (b.destroyedAt != null) return false;
+      const dz = b.z - player.z;
+      return dz >= 15 && dz <= 75 && Math.abs(b.x - player.x) <= 0.65 && Math.abs(b.y - player.y) <= 0.65;
+    });
+  state.slipstream = inDraft ? clamp(state.slipstream + dt * 2.6, 0, 1) : Math.max(0, state.slipstream - dt * 2.2);
+  const slipMult = 1 + 0.10 * state.slipstream;
+  const target = braking ? 0 : ((stats.maxSpeed * race.gas) / 100) * slipMult;
+  const acc = (stats.maxSpeed / stats.accelerationTime) * (1 + 0.18 * state.slipstream);
   const decel = braking ? 55 : 4.2;
   const old = [player, ...bots].map((v) => [v.x * LANE, v.y * LEVEL, v.z]);
   advance(player, target, acc, decel, dt);
@@ -518,6 +528,7 @@ export function tick(dt) {
     return;
   }
 
+  const diffScale = rivalDifficultyFactor();
   bots.forEach((b, i) => {
     if (b.destroyedAt != null) return;
     if (b.z >= race.length) {
@@ -559,7 +570,8 @@ export function tick(dt) {
         b.next = 4 + random() * 9;
       }
     }
-    const cruise = rivalCruise(b, race, player, bots);
+    const baseCruise = rivalCruise(b, race, player, bots);
+    const cruise = baseCruise * (race.kind === 'orbit' ? diffScale : 1 + (diffScale - 1) * 0.45);
     const before = b.z;
     advanceRacingBot(b, cruise, dt);
     stepMove(b, dt, 0.25);

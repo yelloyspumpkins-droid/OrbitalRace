@@ -3,6 +3,7 @@ import { state, bayPosition } from '../core/state.js';
 import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, WALL_PAINT } from '../data/constants.js';
 import { $ } from '../ui/dom.js';
 import { cameraAt, project, clipFace, poly, paint, line } from './engine3d.js';
+import { laintWallet, equippedShipSkin } from '../game/economy.js';
 import { ship, pilot, cover } from './models.js';
 
 const roomSurfaces = [];
@@ -230,6 +231,39 @@ export function showroom() {
   }
   state.displayOffset = [0, 0, 0];
   paint();
+  // Ambient floating hangar dust motes / sparks and upgrade-reactive thruster glow.
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const lights = activeLights();
+  const upSum = (laintWallet.upgrades.engine || 0) + (laintWallet.upgrades.booster || 0) + (laintWallet.upgrades.thrusters || 0);
+  if (crewVisible && upSum > 0) {
+    const skin = equippedShipSkin();
+    const glowCenter = project([0, HANGAR_FLOOR + 0.52, -3.1]);
+    if (glowCenter) {
+      const pulse = 0.78 + 0.22 * Math.sin(state.clock * 4.5);
+      const rad = (24 + upSum * 3.5) * pulse;
+      const g = ctx.createRadialGradient(glowCenter[0], glowCenter[1], 0, glowCenter[0], glowCenter[1], rad);
+      g.addColorStop(0, 'rgba(' + (skin.trailCore || '134,255,240') + ',' + (0.16 + upSum * 0.025).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(glowCenter[0], glowCenter[1], rad, 0, TAU);
+      ctx.fill();
+    }
+  }
+  const moteCount = W < 700 ? 14 : 24;
+  for (let i = 0; i < moteCount; i++) {
+    const px = ((Math.sin(i * 43.17 + state.clock * 0.14) * 0.5 + 0.5) * W);
+    const py = ((1 - ((state.clock * (0.022 + (i % 5) * 0.008) + i * 0.19) % 1)) * H);
+    const a = (0.16 + 0.24 * Math.sin(state.clock * 2.1 + i * 1.7)).toFixed(3);
+    const sz = 1.2 + (i % 3) * 0.8;
+    ctx.fillStyle = i % 3 === 0 ? lights.strip : lights.core;
+    ctx.globalAlpha = Number(a);
+    ctx.beginPath();
+    ctx.arc(px, py, sz, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
   ctx.save();
   ctx.font = 'bold 18px monospace';
   ctx.textAlign = 'center';

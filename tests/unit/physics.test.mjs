@@ -10,6 +10,12 @@ import {
   pilotRank,
   grantXp,
   awardRaceXp,
+  rivalDifficultyFactor,
+  difficultyRewardMult,
+  buyOrEquipSkin,
+  activeContract,
+  exportSaveData,
+  importSaveData,
   reactionTicks,
   playerStats,
   upgradeShip,
@@ -362,5 +368,40 @@ test('XP curve, pilot ranks, level-up bonus, race missions, and level-gated shop
     laintWallet.upgrades = orig.upgrades;
   }
 });
+
+test('dynamic difficulty scaling, skins, repeatable contracts, and save export/import', () => {
+  assert.equal(rivalDifficultyFactor(1), 1);
+  assert.ok(rivalDifficultyFactor(5) > 1.05);
+  assert.equal(difficultyRewardMult(1), 1);
+  assert.ok(difficultyRewardMult(5) > 1.2);
+
+  const origJson = exportSaveData({ wins: 0 });
+  try {
+    laintWallet.balance = 1000;
+    laintWallet.level = 2;
+    assert.equal(buyOrEquipSkin('ship', 'neon_cyan'), true);
+    assert.equal(laintWallet.equipped.ship, 'neon_cyan');
+    assert.equal(laintWallet.balance, 650);
+    assert.equal(buyOrEquipSkin('ship', 'default'), true);
+    assert.equal(laintWallet.equipped.ship, 'default');
+    assert.equal(laintWallet.balance, 650);
+
+    const cBefore = activeContract();
+    assert.ok(cBefore.id && cBefore.target >= 1);
+
+    const exported = exportSaveData({ wins: 4 });
+    laintWallet.balance = 0;
+    laintWallet.level = 1;
+    const res = importSaveData(exported);
+    assert.equal(res.ok, true);
+    assert.equal(laintWallet.balance, 650);
+    assert.equal(laintWallet.level, 2);
+    assert.equal(res.wins, 4);
+    assert.equal(importSaveData('{bad json').ok, false);
+  } finally {
+    importSaveData(origJson);
+  }
+});
+
 
 

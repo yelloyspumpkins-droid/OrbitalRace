@@ -17,7 +17,7 @@ import {
   modeOptions,
   selectBay,
 } from './dom.js';
-import { tuning, pause, help, showGuideShop, showAscension, showMissions } from './dialogs.js';
+import { tuning, pause, help, showGuideShop, showAscension, showMissions, showSaveTransfer } from './dialogs.js';
 
 const SENS_LEVELS = [
   { val: 0.7, label: '70% (плавная)' },
@@ -26,10 +26,17 @@ const SENS_LEVELS = [
 ];
 
 export function bindInputs() {
-  // Prevent selecting or copying any text anywhere in the game.
-  document.addEventListener('selectstart', (e) => e.preventDefault());
-  document.addEventListener('copy', (e) => e.preventDefault());
-  document.addEventListener('cut', (e) => e.preventDefault());
+  // Prevent selecting or copying any text anywhere in the game (except save transfer textarea).
+  const allowSaveCopy = (e) => e.target?.closest?.('.saveBox textarea');
+  document.addEventListener('selectstart', (e) => {
+    if (!allowSaveCopy(e)) e.preventDefault();
+  });
+  document.addEventListener('copy', (e) => {
+    if (!allowSaveCopy(e)) e.preventDefault();
+  });
+  document.addEventListener('cut', (e) => {
+    if (!allowSaveCopy(e)) e.preventDefault();
+  });
 
   $('prevShip').onclick = () => selectBay(-1);
   $('nextShip').onclick = () => selectBay(1);
@@ -160,6 +167,12 @@ export function bindInputs() {
       state.prefs.floatingStick = !state.prefs.floatingStick;
       save('pref_floatingStick', state.prefs.floatingStick);
       syncSettingsUI();
+    };
+  }
+  if ($('saveTransferBtn')) {
+    $('saveTransferBtn').onclick = () => {
+      closeSettings();
+      showSaveTransfer();
     };
   }
   if ($('resetCam')) {

@@ -6,6 +6,7 @@ import { forkOffset } from '../game/physics.js';
 import { $ } from '../ui/dom.js';
 import { cameraAt, project, viewPoint, clipFace, poly, paint, line } from './engine3d.js';
 import { hull, box } from './primitives.js';
+import { equippedShipSkin } from '../game/economy.js';
 import { ship, rivalShip } from './models.js';
 
 const wreckageCache = new WeakMap();
@@ -481,6 +482,7 @@ export function drawFields() {
 
 export function drawTrails() {
   const { ctx, player, bots, race, trails, focal } = state;
+  const skin = equippedShipSkin();
   ctx.save();
   ctx.lineCap = 'round';
   ctx.globalCompositeOperation = 'lighter';
@@ -488,6 +490,8 @@ export function drawTrails() {
     if (v.destroyedAt != null || Math.abs(v.z - player.z) > 600 || v.v < 1) return;
     const history = trails[i] || [];
     const samples = history.concat([[v.x * LANE, v.y * LEVEL, v.z, race.time]]);
+    const glowCol = i === 0 ? skin.trailGlow || '34,235,213' : '34,235,213';
+    const coreCol = i === 0 ? skin.trailCore || '134,255,240' : '134,255,240';
     for (const side of [-1, 1]) {
       let prev;
       for (const [x, y, z, time] of samples) {
@@ -500,10 +504,10 @@ export function drawTrails() {
           ctx.moveTo(prev[0], prev[1]);
           ctx.lineTo(p[0], p[1]);
           ctx.lineWidth = width * 3;
-          ctx.strokeStyle = 'rgba(34,235,213,' + opacity * 0.18 + ')';
+          ctx.strokeStyle = 'rgba(' + glowCol + ',' + opacity * 0.22 + ')';
           ctx.stroke();
           ctx.lineWidth = width;
-          ctx.strokeStyle = 'rgba(134,255,240,' + opacity * 0.85 + ')';
+          ctx.strokeStyle = 'rgba(' + coreCol + ',' + opacity * 0.88 + ')';
           ctx.stroke();
         }
         prev = p;
@@ -823,6 +827,34 @@ function drawBarrierVignette() {
   ctx.restore();
 }
 
+function drawSlipstream() {
+  const s = state.slipstream;
+  if (s <= 0.08 || reducedMotionQuery?.matches) return;
+  const { ctx, W, H, clock } = state;
+  const cx = W * 0.5;
+  const cy = H * 0.62;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const phase = (clock * 3.4 + i * 0.21) % 1;
+    const spread = (0.06 + (i % 5) * 0.025) * W * (0.45 + phase * 1.1);
+    const y0 = cy - H * 0.16 * (1 - phase);
+    const y1 = y0 + H * 0.12 * (0.5 + phase * 0.8);
+    const x0 = cx + side * spread * 0.55;
+    const x1 = cx + side * spread * 1.15;
+    const alpha = Math.sin(phase * Math.PI) * s * 0.52;
+    ctx.strokeStyle = i % 3 === 0 ? `rgba(140,250,255,${alpha.toFixed(3)})` : `rgba(255,255,255,${(alpha * 0.78).toFixed(3)})`;
+    ctx.lineWidth = 1.4 + s * 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(cx + side * spread * 0.9, (y0 + y1) * 0.5, x1, y1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function raceScene() {
   const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
   const px = player.x * LANE;
@@ -895,6 +927,7 @@ export function raceScene() {
   paint();
   if (phase === 'race') {
     drawRivalMarkers();
+    drawSlipstream();
     drawSpeedLines(speedRatio);
     drawBarrierVignette();
   }

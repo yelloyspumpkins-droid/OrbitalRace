@@ -100,15 +100,16 @@ def run_target_suite(browser, label: str, url: str):
     page.click('#fleetMenu button[data-page="shop"]')
     assert page.locator("#panel").evaluate("p => p.open && p.classList.contains('shopModal')")
     assert "МАГАЗИН" in page.locator(".shopTop h2").inner_text()
-    assert page.locator('.shopTabs button[data-shop-tab="soon"]').is_disabled()
     assert page.locator('#guideShelf .shopCard').count() == 3
     page.click('.shopTabs button[data-shop-tab="pilot"]')
     assert page.locator('#guideShelf .shopCard').count() == 5
     assert page.locator('#guideShelf button[data-buy="0"]').is_disabled()
     assert "Ур. 2" in page.locator('#guideShelf button[data-buy="2"]').inner_text()
+    page.click('.shopTabs button[data-shop-tab="skins"]')
+    assert page.locator('#guideShelf .shopCard').count() == 9
     page.click("#shopBack")
 
-    # Ascension screen via fleet menu (cyberpunk УРОВЕНЬ emblem, no stars, 5 levels ahead + locked card)
+    # Ascension screen via fleet menu (cyberpunk УРОВЕНЬ emblem, 5 levels ahead, locked card, stats & records)
     page.click("#fleetToggle")
     page.click('#fleetMenu button[data-page="ascend"]')
     assert page.locator("#panel").evaluate("p => p.open && p.classList.contains('ascendModal')")
@@ -119,16 +120,25 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator("#ascendTrack .ascendNode").count() == 6
     assert page.locator("#ascendTrack .ascendNode.isCurrent .ascendDot").count() == 1
     assert "Разблокируйте, чтобы увидеть дальше" in page.locator("#ascendTrack .ascendLocked").inner_text()
+    assert page.locator(".ascendStats .ascendStatCard").count() == 2
     last_ring = page.locator("#ascendTrack .ascendNode").last.locator(".ascendRing").bounding_box()
     locked_box = page.locator("#ascendTrack .ascendLocked").bounding_box()
     assert abs((last_ring["y"] + last_ring["height"] / 2) - (locked_box["y"] + locked_box["height"] / 2)) < 2, (last_ring, locked_box)
     page.click("#ascendBack")
 
-    # Missions screen via fleet menu (and NOT inside Pilot modal)
+    # Missions screen via fleet menu (repeatable contract + 6 milestone missions)
     page.click("#fleetToggle")
     page.click('#fleetMenu button[data-page="missions"]')
     assert page.locator("#panel").get_attribute("data-window") == "missions"
+    assert page.locator("#content .contractBox").count() == 1
     assert page.locator("#content .missionItem").count() == 6
+    page.click("#close")
+
+    # Settings Save Export/Import dialog
+    page.click("#settingsToggle")
+    page.click("#saveTransferBtn")
+    assert page.locator("#saveText").is_visible()
+    assert '"balance":100' in page.locator("#saveText").input_value()
     page.click("#close")
 
     page.click("#fleetToggle")
@@ -138,12 +148,12 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator("#content .missionItem").count() == 0
     page.wait_for_timeout(150)
     assert_canvas_non_blank(page, "pilotPortrait")
-    assert page.locator("#content .pilotSkins").is_disabled()
+    assert page.locator("#content .pilotSkins").is_enabled()
     page.click("#st")
     assert page.locator("#panel").get_attribute("data-window") == "ship"
     assert "Самосбор MK.I" in page.locator("#content h2").inner_text()
     page.click("#close")
-    print(f"  [PASS] {label}: fleet menu, shop, ascension level track, missions, 3D portrait, ship specs")
+    print(f"  [PASS] {label}: fleet menu, shop + skins, ascension + stats, missions + contract, save transfer, 3D portrait")
 
     # 3. Ship bay carousel & locked ship guard
     assert "01 / 03" in page.locator("#bayId").inner_text()

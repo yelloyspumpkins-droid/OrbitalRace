@@ -77,6 +77,117 @@ export const RACE_MISSIONS = [
   { id: 'orbit_60', title: 'Марафон Кюгианун', desc: 'Завершить полную орбиту 60 км', xp: 200, laints: 250 },
 ];
 
+export const REPEATABLE_CONTRACTS = [
+  { id: 'win_orbit', title: 'Контракт: Победа', desc: 'Выиграть 1 заезд на Орбите', target: 1, unit: 'побед', xp: 130, laints: 160 },
+  { id: 'dist_30', title: 'Контракт: Дистанция', desc: 'Проехать 30 км суммарно', target: 30, unit: 'км', xp: 120, laints: 150 },
+  { id: 'overtake_4', title: 'Контракт: Обгоны', desc: 'Обогнать 4 соперника суммарно', target: 4, unit: 'обг.', xp: 110, laints: 140 },
+  { id: 'clean_finish', title: 'Контракт: Чистота', desc: 'Финишировать без ударов о бортик', target: 1, unit: 'заезд', xp: 125, laints: 155 },
+  { id: 'races_2', title: 'Контракт: Серия', desc: 'Завершить 2 любых заезда', target: 2, unit: 'заезда', xp: 115, laints: 145 },
+  { id: 'speed_820', title: 'Контракт: Скорость', desc: 'Разогнаться выше 820 км/ч в заезде', target: 1, unit: 'раз', xp: 105, laints: 130 },
+];
+
+export const SHIP_SKINS = [
+  {
+    id: 'default',
+    title: 'Самосбор (база)',
+    desc: 'Заводская эмаль и бирюзовый шлейф',
+    price: 0,
+    minLevel: 1,
+    hullTint: null,
+    nozzle: '#a8fff3',
+    trailCore: '134,255,240',
+    trailGlow: '34,235,213',
+    swatch: 'linear-gradient(135deg,#6f7480,#22ebd5)',
+  },
+  {
+    id: 'neon_cyan',
+    title: 'Неон-Циан',
+    desc: 'Холодный бирюзовый корпус и плазменный след',
+    price: 350,
+    minLevel: 1,
+    hullTint: '#1ee8ff',
+    nozzle: '#6ef6ff',
+    trailCore: '110,248,255',
+    trailGlow: '0,196,255',
+    swatch: 'linear-gradient(135deg,#093b4f,#00e5ff)',
+  },
+  {
+    id: 'crimson_fury',
+    title: 'Алый импульс',
+    desc: 'Рубиново-малиновая броня и огненный шлейф',
+    price: 600,
+    minLevel: 2,
+    hullTint: '#ff2468',
+    nozzle: '#ff8ab0',
+    trailCore: '255,140,185',
+    trailGlow: '255,24,96',
+    swatch: 'linear-gradient(135deg,#4d0a20,#ff176b)',
+  },
+  {
+    id: 'stealth_gold',
+    title: 'Чёрное золото',
+    desc: 'Тёмный карбон и золотой шлейф чемпиона',
+    price: 1100,
+    minLevel: 3,
+    hullTint: '#f5b82e',
+    nozzle: '#ffe680',
+    trailCore: '255,232,128',
+    trailGlow: '245,158,11',
+    swatch: 'linear-gradient(135deg,#1b1710,#f5b82e)',
+  },
+  {
+    id: 'cyber_holo',
+    title: 'Кибер-голограмма',
+    desc: 'Ультрафиолетовый перелив и неоновый шлейф',
+    price: 1800,
+    minLevel: 5,
+    hullTint: '#b44cff',
+    nozzle: '#e2a8ff',
+    trailCore: '226,168,255',
+    trailGlow: '168,56,255',
+    swatch: 'linear-gradient(135deg,#250f4f,#c04cff 55%,#22e6ff)',
+  },
+];
+
+export const PILOT_SKINS = [
+  {
+    id: 'default',
+    title: 'Стандарт Rill',
+    desc: 'Классический комбез пилота',
+    price: 0,
+    minLevel: 1,
+    tint: null,
+    swatch: 'linear-gradient(135deg,#3a3846,#8d8a9c)',
+  },
+  {
+    id: 'cobalt',
+    title: 'Кобальт-визор',
+    desc: 'Синий кибер-костюм',
+    price: 300,
+    minLevel: 1,
+    tint: '#2b82ff',
+    swatch: 'linear-gradient(135deg,#0f264f,#38bdf8)',
+  },
+  {
+    id: 'crimson',
+    title: 'Алый неон',
+    desc: 'Гоночная экипировка Кюгианун',
+    price: 550,
+    minLevel: 2,
+    tint: '#ff176b',
+    swatch: 'linear-gradient(135deg,#470b22,#ff2a78)',
+  },
+  {
+    id: 'gold',
+    title: 'Золотой ас',
+    desc: 'Элитный костюм лидера орбиты',
+    price: 1200,
+    minLevel: 4,
+    tint: '#f5b82e',
+    swatch: 'linear-gradient(135deg,#3b2808,#fbbf24)',
+  },
+];
+
 export const HANGAR_LIGHTS = {
   orbit: {
     dark: '#100d08',

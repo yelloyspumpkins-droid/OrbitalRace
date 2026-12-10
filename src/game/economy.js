@@ -1,11 +1,19 @@
 import { clamp } from '../core/math.js';
 import { read, save } from '../core/storage.js';
-import { BASE_REACTION, REACTION_GUIDES, SHIP_UPGRADES, PILOT_RANKS, RACE_MISSIONS } from '../data/constants.js';
+import {
+  BASE_REACTION,
+  REACTION_GUIDES,
+  SHIP_UPGRADES,
+  PILOT_RANKS,
+  RACE_MISSIONS,
+  REPEATABLE_CONTRACTS,
+  SHIP_SKINS,
+  PILOT_SKINS,
+} from '../data/constants.js';
 
 const validCount = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
 
-function createWallet() {
-  const stored = read('laintWallet', null);
+function createWallet(stored = read('laintWallet', null)) {
   const wallet =
     stored && Number.isSafeInteger(stored.balance) && stored.balance >= 0
       ? {
@@ -25,10 +33,119 @@ function createWallet() {
   wallet.xp = validCount(stored?.xp);
   wallet.xpPaid = stored?.xpPaid && typeof stored.xpPaid === 'object' ? { ...stored.xpPaid } : {};
   wallet.missions = stored?.missions && typeof stored.missions === 'object' ? { ...stored.missions } : {};
+  wallet.contractIndex = validCount(stored?.contractIndex) % REPEATABLE_CONTRACTS.length;
+  wallet.contractProgress = Math.max(0, Number(stored?.contractProgress) || 0);
+  const ownedShip = Array.isArray(stored?.skins?.ship) ? stored.skins.ship.filter((id) => SHIP_SKINS.some((s) => s.id === id)) : [];
+  const ownedPilot = Array.isArray(stored?.skins?.pilot) ? stored.skins.pilot.filter((id) => PILOT_SKINS.some((s) => s.id === id)) : [];
+  if (!ownedShip.includes('default')) ownedShip.unshift('default');
+  if (!ownedPilot.includes('default')) ownedPilot.unshift('default');
+  wallet.skins = { ship: ownedShip, pilot: ownedPilot };
+  wallet.equipped = {
+    ship: ownedShip.includes(stored?.equipped?.ship) ? stored.equipped.ship : 'default',
+    pilot: ownedPilot.includes(stored?.equipped?.pilot) ? stored.equipped.pilot : 'default',
+  };
+  const st = stored?.stats && typeof stored.stats === 'object' ? stored.stats : {};
+  wallet.stats = {
+    races: validCount(st.races),
+    wins: validCount(st.wins),
+    totalKm: Math.max(0, Number(st.totalKm) || 0),
+    maxKmh: Math.max(0, Number(st.maxKmh) || 0),
+    totalOvertakes: validCount(st.totalOvertakes),
+  };
   return wallet;
 }
 
 export const laintWallet = createWallet();
+
+export function rivalDifficultyFactor(level = laintWallet.level) {
+  return 1 + clamp((Math.max(1, level) - 1) * 0.025, 0, 0.30);
+}
+
+export function difficultyRewardMult(level = laintWallet.level) {
+  return 1 + clamp((Math.max(1, level) - 1) * 0.06, 0, 0.90);
+}
+
+export function equippedShipSkin() {
+  return SHIP_SKINS.find((s) => s.id === laintWallet.equipped?.ship) || SHIP_SKINS[0];
+}
+
+export function equippedPilotSkin() {
+  return PILOT_SKINS.find((s) => s.id === laintWallet.equipped?.pilot) || PILOT_SKINS[0];
+}
+
+export function buyOrEquipSkin(kind, id) {
+  const catalog = kind === 'pilot' ? PILOT_SKINS : SHIP_SKINS;
+  const spec = catalog.find((s) => s.id === id);
+  if (!spec) return false;
+  const owned = laintWallet.skins[kind];
+  if (owned.includes(id)) {
+    laintWallet.equipped[kind] = id;
+    save('laintWallet', laintWallet);
+    return true;
+  }
+  if (laintWallet.level < (spec.minLevel ?? 1) || laintWallet.balance < spec.price) return false;
+  laintWallet.balance -= spec.price;
+  owned.push(id);
+  laintWallet.equipped[kind] = id;
+  save('laintWallet', laintWallet);
+  refreshLaints();
+  return true;
+}
+
+export function activeContract() {
+  const idx = validCount(laintWallet.contractIndex) % REPEATABLE_CONTRACTS.length;
+  const spec = REPEATABLE_CONTRACTS[idx];
+  return { ...spec, progress: Math.min(spec.target, Math.floor(laintWallet.contractProgress || 0)) };
+}
+
+function advanceContract(race, rank) {
+  const spec = REPEATABLE_CONTRACTS[validCount(laintWallet.contractIndex) % REPEATABLE_CONTRACTS.length];
+  let delta = 0;
+  if (spec.id === 'win_orbit' && race.kind === 'orbit' && rank === 1) delta = 1;
+  else if (spec.id === 'dist_30') delta = Math.round((race.length || 0) / 1000);
+  else if (spec.id === 'overtake_4') delta = race.overtakes ?? 0;
+  else if (spec.id === 'clean_finish' && (race.barrierHits ?? 0) === 0) delta = 1;
+  else if (spec.id === 'races_2') delta = 1;
+  else if (spec.id === 'speed_820' && (race.maxKmh ?? 0) >= 820) delta = 1;
+  if (delta <= 0) return null;
+  laintWallet.contractProgress = (laintWallet.contractProgress || 0) + delta;
+  if (laintWallet.contractProgress >= spec.target) {
+    laintWallet.contractProgress = 0;
+    laintWallet.contractIndex = (laintWallet.contractIndex + 1) % REPEATABLE_CONTRACTS.length;
+    laintWallet.balance += spec.laints;
+    return spec;
+  }
+  return null;
+}
+
+export function exportSaveData(extra = {}) {
+  return JSON.stringify({
+    version: 2,
+    wallet: laintWallet,
+    wins: validCount(extra.wins),
+    prefs: extra.prefs || null,
+  });
+}
+
+export function importSaveData(raw) {
+  let parsed;
+  try {
+    parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch {
+    return { ok: false, error: 'Некорректный формат JSON' };
+  }
+  const src = parsed?.wallet && typeof parsed.wallet === 'object' ? parsed.wallet : parsed;
+  if (!src || typeof src !== 'object' || !Number.isSafeInteger(src.balance) || src.balance < 0) {
+    return { ok: false, error: 'Файл не содержит данных сохранения' };
+  }
+  const next = createWallet(src);
+  Object.assign(laintWallet, next);
+  save('laintWallet', laintWallet);
+  refreshLaints();
+  const wins = Number.isSafeInteger(parsed?.wins) && parsed.wins >= 0 ? parsed.wins : null;
+  if (wins !== null) save('wins', wins);
+  return { ok: true, wins, prefs: parsed?.prefs && typeof parsed.prefs === 'object' ? parsed.prefs : null };
+}
 
 export function xpForLevel(level) {
   const n = Math.max(0, level - 1);
@@ -122,6 +239,14 @@ export function awardRaceXp(race, rank, isNewRecord = false) {
   const id = race.rewardId;
   if (Object.prototype.hasOwnProperty.call(laintWallet.xpPaid, id)) return laintWallet.xpPaid[id];
 
+  // Record career statistics
+  laintWallet.stats.races++;
+  if (rank === 1 && race.kind !== 'fork') laintWallet.stats.wins++;
+  laintWallet.stats.totalKm = Number((laintWallet.stats.totalKm + (race.length || 0) / 1000).toFixed(1));
+  laintWallet.stats.maxKmh = Math.max(laintWallet.stats.maxKmh, Math.round(race.maxKmh || 0));
+  laintWallet.stats.totalOvertakes += race.overtakes ?? 0;
+
+  const mult = difficultyRewardMult(laintWallet.level);
   const breakdown = [];
   let totalXp = 0;
   const add = (label, xp) => {
@@ -146,15 +271,23 @@ export function awardRaceXp(race, rank, isNewRecord = false) {
   const overtakes = Math.min(10, race.overtakes ?? 0);
   if (overtakes > 0) add('Обгоны ×' + overtakes, overtakes * 15);
   if (isNewRecord) add('Новый рекорд', 40);
+  if (mult > 1) {
+    const diffBonus = Math.round(totalXp * (mult - 1));
+    add('Сложность ур. ' + laintWallet.level, diffBonus);
+  }
 
   const completedMissions = checkMissions(race, rank);
   for (const m of completedMissions) add('Задание: ' + m.title, m.xp);
+
+  const completedContract = advanceContract(race, rank);
+  if (completedContract) add(completedContract.title, completedContract.xp);
 
   const levelResult = grantXp(totalXp);
   const summary = {
     totalXp,
     breakdown,
     completedMissions,
+    completedContract,
     leveledUp: levelResult.leveledUp,
     level: laintWallet.level,
     levelBonusLaints: levelResult.levelBonusLaints,
@@ -281,7 +414,7 @@ export function awardLaints(race, rank, entrants) {
   const id = race.rewardId;
   if (Object.prototype.hasOwnProperty.call(laintWallet.paid, id)) return laintWallet.paid[id];
   const cleanRun = (race.barrierHits ?? 0) === 0;
-  const amount = laintReward(race.kind, race.length, rank, entrants, cleanRun);
+  const amount = Math.round(laintReward(race.kind, race.length, rank, entrants, cleanRun) * difficultyRewardMult(laintWallet.level));
   laintWallet.balance += amount;
   laintWallet.paid[id] = amount;
   save('laintWallet', laintWallet);

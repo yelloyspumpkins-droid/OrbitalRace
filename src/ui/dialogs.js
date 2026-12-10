@@ -1,12 +1,17 @@
 import { clamp } from '../core/math.js';
 import { save } from '../core/storage.js';
 import { state } from '../core/state.js';
-import { REACTION_GUIDES, SHIP_UPGRADES, RACE_MISSIONS } from '../data/constants.js';
+import { REACTION_GUIDES, SHIP_UPGRADES, RACE_MISSIONS, SHIP_SKINS, PILOT_SKINS } from '../data/constants.js';
 import {
   laintWallet,
   xpForLevel,
   pilotRank,
   milestoneBonusLabel,
+  difficultyRewardMult,
+  buyOrEquipSkin,
+  activeContract,
+  exportSaveData,
+  importSaveData,
   awardRaceXp,
   reactionTicks,
   playerStats,
@@ -51,6 +56,53 @@ function windowCard(type, title, html) {
 
 export function showGuideShop(tab = 'ship') {
   const isShip = tab === 'ship';
+  const isPilot = tab === 'pilot';
+  const isSkins = tab === 'skins';
+  const renderSkinCards = (kind, list, tag) =>
+    list
+      .map((s) => {
+        const owned = laintWallet.skins[kind].includes(s.id);
+        const equipped = laintWallet.equipped[kind] === s.id;
+        const minLvl = s.minLevel ?? 1;
+        const locked = !owned && laintWallet.level < minLvl;
+        const cantAfford = !owned && laintWallet.balance < s.price;
+        const btnCls = equipped ? ' isEquipped' : locked ? ' isLocked' : '';
+        const btnLabel = equipped
+          ? 'НАДЕТО'
+          : owned
+            ? 'НАДЕТЬ'
+            : locked
+              ? 'Ур. ' + minLvl
+              : '<span class="laint-chip" aria-hidden="true"></span>' + moneyText(s.price);
+        return (
+          '<article class="shopCard">' +
+          '<div class="shopCardHead"><h3>' +
+          s.title +
+          '</h3><p>' +
+          s.desc +
+          '</p></div>' +
+          '<div class="skinSwatch" style="background:' +
+          s.swatch +
+          '"><span>' +
+          tag +
+          '</span></div>' +
+          '<div class="shopCardFoot"><span class="shopCardMeta">' +
+          (owned ? (equipped ? 'Активный скин' : 'В коллекции') : tag) +
+          '</span><button type="button" class="shopBuyBtn' +
+          btnCls +
+          '" data-skin-kind="' +
+          kind +
+          '" data-skin-id="' +
+          s.id +
+          '" ' +
+          (equipped || locked || cantAfford ? 'disabled' : '') +
+          '>' +
+          btnLabel +
+          '</button></div></article>'
+        );
+      })
+      .join('');
+
   const cards = isShip
     ? SHIP_UPGRADES.map((spec) => {
         const lvl = laintWallet.upgrades[spec.key] ?? 0;
@@ -89,36 +141,38 @@ export function showGuideShop(tab = 'ship') {
           '</button></div></article>'
         );
       }).join('')
-    : REACTION_GUIDES.map((g, i) => {
-        const minLvl = g.minLevel ?? 1;
-        const locked = laintWallet.level < minLvl;
-        return (
-          '<article class="shopCard">' +
-          '<div class="shopCardHead"><h3>' +
-          g.title +
-          '</h3><p>Реакция −' +
-          secondsText(g.ticks) +
-          '</p></div>' +
-          '<div class="shopCardArt art-guide" role="img" aria-label="' +
-          g.title +
-          '"></div>' +
-          '<div class="shopCardFoot"><span class="shopCardMeta">В наличии: ' +
-          laintWallet.guides[i] +
-          '</span><button type="button" class="shopBuyBtn' +
-          (locked ? ' isLocked' : '') +
-          '" data-buy="' +
-          i +
-          '" ' +
-          (locked || laintWallet.balance < g.price ? 'disabled' : '') +
-          ' aria-label="Купить: ' +
-          g.title +
-          ', ' +
-          moneyText(g.price) +
-          ' лайнтов">' +
-          (locked ? 'Ур. ' + minLvl : '<span class="laint-chip" aria-hidden="true"></span>' + moneyText(g.price)) +
-          '</button></div></article>'
-        );
-      }).join('');
+    : isPilot
+      ? REACTION_GUIDES.map((g, i) => {
+          const minLvl = g.minLevel ?? 1;
+          const locked = laintWallet.level < minLvl;
+          return (
+            '<article class="shopCard">' +
+            '<div class="shopCardHead"><h3>' +
+            g.title +
+            '</h3><p>Реакция −' +
+            secondsText(g.ticks) +
+            '</p></div>' +
+            '<div class="shopCardArt art-guide" role="img" aria-label="' +
+            g.title +
+            '"></div>' +
+            '<div class="shopCardFoot"><span class="shopCardMeta">В наличии: ' +
+            laintWallet.guides[i] +
+            '</span><button type="button" class="shopBuyBtn' +
+            (locked ? ' isLocked' : '') +
+            '" data-buy="' +
+            i +
+            '" ' +
+            (locked || laintWallet.balance < g.price ? 'disabled' : '') +
+            ' aria-label="Купить: ' +
+            g.title +
+            ', ' +
+            moneyText(g.price) +
+            ' лайнтов">' +
+            (locked ? 'Ур. ' + minLvl : '<span class="laint-chip" aria-hidden="true"></span>' + moneyText(g.price)) +
+            '</button></div></article>'
+          );
+        }).join('')
+      : renderSkinCards('ship', SHIP_SKINS, 'ЛАЙНЛИД') + renderSkinCards('pilot', PILOT_SKINS, 'ПИЛОТ');
 
   $('panel').classList.add('shopModal');
   modal(
@@ -136,9 +190,11 @@ export function showGuideShop(tab = 'ship') {
       isShip +
       '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2 20 19 14.5 16.5 12 21 9.5 16.5 4 19Z"/></svg><span>Лайнлид</span></button>' +
       '<button type="button" data-shop-tab="pilot" aria-pressed="' +
-      !isShip +
+      isPilot +
       '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span>Пилот</span></button>' +
-      '<button type="button" data-shop-tab="soon" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Скоро</span></button>' +
+      '<button type="button" data-shop-tab="skins" aria-pressed="' +
+      isSkins +
+      '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 9l8-4.5M12 12v9M12 12L4 7.5"/></svg><span>Скины</span></button>' +
       '</nav>' +
       '<div id="guideShelf" class="shopRail" role="region" aria-label="Витрина товаров">' +
       cards +
@@ -168,6 +224,12 @@ export function showGuideShop(tab = 'ship') {
     if (upBtn && upgradeShip(upBtn.dataset.upgrade)) {
       playPurchaseSfx();
       showGuideShop('ship');
+      return;
+    }
+    const skinBtn = e.target.closest('[data-skin-id]');
+    if (skinBtn && buyOrEquipSkin(skinBtn.dataset.skinKind, skinBtn.dataset.skinId)) {
+      playPurchaseSfx();
+      showGuideShop('skins');
     }
   };
   shelf.addEventListener(
@@ -227,7 +289,10 @@ function openPilotPreview() {
   skins.type = 'button';
   skins.className = 'pilotSkins';
   skins.textContent = 'Скины';
-  skins.disabled = true;
+  skins.onclick = () => {
+    playUiClickSfx();
+    showGuideShop('skins');
+  };
   content.append(info, surface, skins);
   const view = (state.pilotView = { surface, angle: Math.PI - 0.22, tilt: 0.08, dirty: true });
   function rotate(dx, dy) {
@@ -343,6 +408,30 @@ function levelMilestone(lvl) {
 
 export function showMissions() {
   const doneCount = RACE_MISSIONS.filter((m) => laintWallet.missions[m.id]).length;
+  const contract = activeContract();
+  const cPct = clamp((contract.progress / contract.target) * 100, 0, 100).toFixed(1);
+  const contractHtml =
+    '<div class="contractBox">' +
+    '<div class="contractHead"><b>' +
+    contract.title +
+    '</b><span>+' +
+    contract.xp +
+    ' XP · +' +
+    contract.laints +
+    '</span></div>' +
+    '<small>' +
+    contract.desc +
+    ' (' +
+    contract.progress +
+    ' / ' +
+    contract.target +
+    ' ' +
+    contract.unit +
+    ')</small>' +
+    '<div class="xpBar"><span class="xpFill" style="width:' +
+    cPct +
+    '%"></span></div>' +
+    '</div>';
   const rows = RACE_MISSIONS.map((m) => {
     const done = !!laintWallet.missions[m.id];
     return (
@@ -358,15 +447,70 @@ export function showMissions() {
     );
   }).join('');
   modal(
-    '<small>ЗАДАНИЯ ПИЛОТА</small><h2>Задания</h2><p>Выполнено ' +
+    '<small>ЗАДАНИЯ ПИЛОТА</small><h2>Задания</h2><p>Постоянные достижения: ' +
       doneCount +
       ' из ' +
       RACE_MISSIONS.length +
-      '. Награды начисляются автоматически на финише.</p><section class="missionList">' +
+      '. Контракт обновляется автоматически после выполнения.</p>' +
+      contractHtml +
+      '<section class="missionList">' +
       rows +
       '</section>',
     true
   );
+}
+
+export function showSaveTransfer() {
+  const payload = exportSaveData({ wins: state.wins, prefs: state.prefs });
+  modal(
+    '<small>РЕЗЕРВНАЯ КОПИЯ</small><h2>Сохранение</h2><p>Экспортируйте прогресс (уровень, лайнты, апгрейды, скины, рекорды) в файл или вставьте сохранённый код для переноса.</p>' +
+      '<div class="saveBox">' +
+      '<div class="row"><button type="button" class="primary" id="saveDownload">Скачать JSON</button><button type="button" id="saveUploadBtn">Загрузить файл</button><input type="file" id="saveFileInput" accept=".json,application/json" hidden></div>' +
+      '<textarea id="saveText" aria-label="Код сохранения">' +
+      payload +
+      '</textarea>' +
+      '<div class="row"><button type="button" id="saveApply">Применить код</button></div>' +
+      '<div id="saveMsg" class="saveMsg" role="status"></div>' +
+      '</div>',
+    true
+  );
+  const msg = $('saveMsg');
+  const applyRaw = (raw) => {
+    const res = importSaveData(raw);
+    if (!res.ok) {
+      msg.textContent = 'Ошибка: ' + res.error;
+      return;
+    }
+    if (res.wins !== null) state.wins = res.wins;
+    if (res.prefs) {
+      Object.assign(state.prefs, res.prefs);
+      for (const [k, v] of Object.entries(state.prefs)) save('pref_' + k, v);
+    }
+    msg.textContent = 'Сохранение загружено! Ур. ' + laintWallet.level + ' · ' + moneyText(laintWallet.balance) + ' лайнтов.';
+  };
+  $('saveDownload').onclick = () => {
+    const blob = new Blob([exportSaveData({ wins: state.wins, prefs: state.prefs })], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'orbital-race-save.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    msg.textContent = 'Файл orbital-race-save.json сохранён.';
+  };
+  $('saveUploadBtn').onclick = () => $('saveFileInput').click();
+  $('saveFileInput').onchange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const txt = String(reader.result || '');
+      $('saveText').value = txt;
+      applyRaw(txt);
+    };
+    reader.readAsText(file);
+  };
+  $('saveApply').onclick = () => applyRaw($('saveText').value.trim());
 }
 
 export function showAscension() {
@@ -410,6 +554,50 @@ export function showAscension() {
     '<span>Разблокируйте, чтобы увидеть дальше</span>' +
     '</div>';
 
+  const st = laintWallet.stats;
+  const multPct = Math.round((difficultyRewardMult(cur) - 1) * 100);
+  const recEntries = [
+    ['orbit-15000', 'Орбита · 15 км'],
+    ['orbit-60000', 'Орбита · 60 км'],
+    ['highway-20000', 'Шоссе · 20 км'],
+    ['fork-small', 'Развилка · малая'],
+    ['fork-large', 'Развилка · большая'],
+  ];
+  const recRows = recEntries
+    .map(
+      ([k, label]) =>
+        '<div class="ascendStatRow"><span>' +
+        label +
+        '</span><b>' +
+        (typeof laintWallet.bestTimes[k] === 'number' ? formatRaceTime(laintWallet.bestTimes[k]) : '—') +
+        '</b></div>'
+    )
+    .join('');
+  const statsSection =
+    '<div class="ascendStats">' +
+    '<div class="ascendStatCard"><h3>Статистика пилота</h3>' +
+    '<div class="ascendStatRow"><span>Заездов / Побед</span><b>' +
+    st.races +
+    ' / ' +
+    st.wins +
+    '</b></div>' +
+    '<div class="ascendStatRow"><span>Пробег</span><b>' +
+    st.totalKm +
+    ' км</b></div>' +
+    '<div class="ascendStatRow"><span>Макс. скорость</span><b>' +
+    st.maxKmh +
+    ' км/ч</b></div>' +
+    '<div class="ascendStatRow"><span>Обгонов</span><b>' +
+    st.totalOvertakes +
+    '</b></div>' +
+    '<div class="ascendStatRow"><span>Бонус сложности</span><b>+' +
+    multPct +
+    '% лайнтов/XP</b></div>' +
+    '</div>' +
+    '<div class="ascendStatCard"><h3>Рекорды трасс</h3>' +
+    recRows +
+    '</div></div>';
+
   $('panel').classList.add('ascendModal');
   modal(
     '<div class="ascendShell">' +
@@ -452,7 +640,9 @@ export function showAscension() {
       '<div id="ascendTrack" class="ascendTrack" role="region" aria-label="Шкала уровней">' +
       nodes +
       lockedTail +
-      '</div></div></div></div>',
+      '</div></div>' +
+      statsSection +
+      '</div></div>',
     false
   );
   $('ascendBack').onclick = () => {

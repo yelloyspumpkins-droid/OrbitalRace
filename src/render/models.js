@@ -3,8 +3,19 @@ import { state } from '../core/state.js';
 import { HANGAR_FLOOR, RIVAL_COLORS } from '../data/constants.js';
 import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../data/hullMesh.js';
 import { pilotCoords, pilotFaces } from '../data/pilotMesh.js';
+import { equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
 import { clipFace, poly, lamp, tint } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
+
+function blendHex(baseHex, tintHex, amt) {
+  if (!tintHex || !baseHex || baseHex[0] !== '#' || baseHex.length !== 7) return baseHex;
+  const b = parseInt(baseHex.slice(1), 16);
+  const t = parseInt(tintHex.slice(1), 16);
+  const r = Math.round(((b >> 16) & 255) * (1 - amt) + ((t >> 16) & 255) * amt);
+  const g = Math.round(((b >> 8) & 255) * (1 - amt) + ((t >> 8) & 255) * amt);
+  const bl = Math.round((b & 255) * (1 - amt) + (t & 255) * amt);
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
+}
 
 function rotateLocal(x, y, z, cr, sr, ct, st) {
   // Pitch (tilt around X), then Roll (bank around Z)
@@ -58,6 +69,7 @@ export function lowerWires(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0
 }
 
 export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0) {
+  const skin = equippedShipSkin();
   const points = [];
   const hasRot = Boolean(roll || tilt);
   const cr = hasRot ? Math.cos(roll) : 1;
@@ -75,6 +87,7 @@ export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0) {
       points.push([o[0] + lx, o[1] + ly, o[2] + lz]);
     }
   }
+  const useAtlas = Boolean(state.atlasPixels && !skin.hullTint);
   for (let i = 0; i < hullPanels.byteLength; i += 9) {
     const indices = [0, 2, 4, 6].map((offset) => hullPanels.getUint16(i + offset, true));
     const tile = i / 9;
@@ -88,7 +101,7 @@ export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0) {
     ].map(([u, v]) => [u / 2048, v / 2048, -1]);
     const p = clipFace(
       indices.map((k) => points[k]),
-      state.atlasPixels ? uv : null
+      useAtlas ? uv : null
     );
     if (p.length >= 3) {
       let glow = 0;
@@ -101,13 +114,15 @@ export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0) {
         );
         glow = underLight * clamp((0.09 - localY) / 0.30, 0, 1) * (0.035 + 0.12 * proximity);
       }
-      state.faces.push({ p, color: hullEnamel[hullPanels.getUint8(i + 8)], glow });
+      const baseColor = hullEnamel[hullPanels.getUint8(i + 8)];
+      const color = skin.hullTint ? blendHex(baseColor, skin.hullTint, 0.42) : baseColor;
+      state.faces.push({ p, color, glow });
     }
   }
   lowerWires(o, swayAmount, underLight, roll, tilt);
   for (const [x, y, z] of hullOutlets) {
     if (!hasRot) {
-      box(o, x, z - 0.027, 0.25, 0.06, y - 0.034, y + 0.034, '#a8fff3');
+      box(o, x, z - 0.027, 0.25, 0.06, y - 0.034, y + 0.034, skin.nozzle || '#a8fff3');
       lamp([o[0] + x, o[1] + y, o[2] + z - 0.061]);
     } else {
       const [rx, ry, rz] = rotateLocal(x, y, z - 0.061, cr, sr, ct, st);
@@ -117,6 +132,7 @@ export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0) {
 }
 
 export function pilot(o) {
+  const pSkin = equippedPilotSkin();
   const points = [];
   for (let i = 0; i < pilotCoords.length; i += 3) {
     points.push([
@@ -126,7 +142,7 @@ export function pilot(o) {
     ]);
   }
   for (const [a, b, c, color] of pilotFaces) {
-    poly([points[a], points[b], points[c]], color);
+    poly([points[a], points[b], points[c]], pSkin.tint ? blendHex(color, pSkin.tint, 0.38) : color);
   }
 }
 

@@ -69,6 +69,7 @@ export const state = {
   offTrackTimer: 0,
   lastOffBeep: 0,
   returnPoint: null,
+  slipstream: 0,
   prefs: {
     invertY: Boolean(read('pref_invertY', false)),
     sensitivity: Number(read('pref_sensitivity', 1)) || 1,

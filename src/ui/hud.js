@@ -45,10 +45,12 @@ export function hud() {
     const lbl = $('posLabel');
     if (lbl) lbl.textContent = 'Я' + (curRow + 2) + ' · П' + (curCol + 2);
   }
+  const slipEl = $('slipstreamBadge');
+  if (slipEl) slipEl.hidden = !(state.phase === 'race' && state.slipstream > 0.2);
   const kmh = Math.round(player.v * 3.6);
   const m = Math.floor(Math.min(player.z, race.length));
   $('speed').textContent = kmh;
-  $('needle').setAttribute('transform', 'rotate(' + (150 + (240 * kmh) / 900) + ' 80 78)');
+  $('needle').setAttribute('transform', 'rotate(' + (150 + (240 * clamp(kmh, 0, 1000)) / 1000) + ' 80 78)');
   $('odo').textContent = String(Math.floor(m / 1000)).padStart(3, '0') + '.' + String(m % 1000).padStart(3, '0') + ' км';
   $('progress').textContent = (race.kind === 'orbit' ? 'Круг 1/1 · ' : 'Путь · ') + ((m / race.length) * 100).toFixed(1) + '%';
   const g = $('trackmap').getContext('2d');
