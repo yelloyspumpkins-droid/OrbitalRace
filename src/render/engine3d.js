@@ -73,7 +73,7 @@ export function rgba(color) {
   return palette.get(color);
 }
 
-export function raster(a, b, c, color, w, h, buffer, glow = 0) {
+export function raster(a, b, c, color, w, h, buffer, glow = 0, atlasPixelsOverride = null) {
   const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
   const x1 = Math.min(w - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
   const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
@@ -86,7 +86,7 @@ export function raster(a, b, c, color, w, h, buffer, glow = 0) {
   if (Math.abs(det) < 1e-8) return;
   const du = cy / det;
   const dv = -by / det;
-  const atlasPixels = state.atlasPixels;
+  const atlasPixels = atlasPixelsOverride || state.atlasPixels;
   for (let y = y0; y <= y1; y++) {
     const dx = x0 + 0.5 - a[0];
     const dy = y + 0.5 - a[1];
@@ -197,22 +197,31 @@ export function initMeshRenderer() {
   gl.bindTexture(gl.TEXTURE_2D, placeholder);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128]));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  let coating;
+  const coatings = [null, null, null, null];
+  const ext = gl.getExtension('EXT_texture_filter_anisotropic');
+  const maxAniso = ext ? Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 0;
   let data = new Float32Array(65536);
+
+  function ensureCoating(slot, img, pixelsReady) {
+    if (coatings[slot] || !pixelsReady || !img) return coatings[slot];
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    for (const param of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, param, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    if (ext && maxAniso) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+    coatings[slot] = tex;
+    return tex;
+  }
 
   drawHardware = function draw() {
     if (gl.isContextLost()) return false;
-    const { canvas, ctx, W, H, faces, atlasPixels, atlasImage } = state;
-    if (!coating && atlasPixels && atlasImage) {
-      coating = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, coating);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasImage);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      for (const param of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, param, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      const ext = gl.getExtension('EXT_texture_filter_anisotropic');
-      if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    const { canvas, ctx, W, H, faces, atlasPixels, atlasImage, rivalAtlasImages, rivalAtlasPixels } = state;
+    ensureCoating(0, atlasImage, atlasPixels);
+    for (let s = 0; s < 3; s++) {
+      ensureCoating(s + 1, rivalAtlasImages[s], rivalAtlasPixels[s]);
     }
     if (layer.width !== canvas.width || layer.height !== canvas.height) {
       layer.width = canvas.width;
@@ -222,7 +231,22 @@ export function initMeshRenderer() {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let used = 0;
-    for (const { p, color, glow = 0 } of faces) {
+    let boundSlot = -1;
+
+    const flush = () => {
+      if (!used) return;
+      gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, used), gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.TRIANGLES, 0, used / 7);
+      used = 0;
+    };
+
+    for (const { p, color, glow = 0, atlas = 0 } of faces) {
+      const textured = p[0] && p[0][5] < 0;
+      if (textured && atlas !== boundSlot) {
+        flush();
+        gl.bindTexture(gl.TEXTURE_2D, coatings[atlas] || coatings[0] || placeholder);
+        boundSlot = atlas;
+      }
       const col = rgba(color);
       const r = (col & 255) / 255;
       const g = ((col >>> 8) & 255) / 255;
@@ -250,8 +274,7 @@ export function initMeshRenderer() {
         }
       }
     }
-    gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, used), gl.DYNAMIC_DRAW);
-    gl.drawArrays(gl.TRIANGLES, 0, used / 7);
+    flush();
     ctx.drawImage(layer, 0, 0, W, H);
     return true;
   };
@@ -280,6 +303,13 @@ export function lampVisible(x, y, z) {
   return true;
 }
 
+const LAMP_PALETTES = [
+  ['rgba(216,255,251,.83)', 'rgba(65,255,234,.44)', 'rgba(45,255,227,0)'],
+  ['rgba(255,244,205,.86)', 'rgba(255,196,68,.48)', 'rgba(255,168,38,0)'],
+  ['rgba(218,244,255,.86)', 'rgba(78,196,255,.48)', 'rgba(46,142,255,0)'],
+  ['rgba(214,255,234,.86)', 'rgba(62,255,176,.48)', 'rgba(34,232,148,0)'],
+];
+
 export function paint() {
   if (!state.faces.length) return;
   const { canvas, ctx, W, H, phase, focal } = state;
@@ -305,8 +335,9 @@ export function paint() {
     for (const face of state.faces) {
       const p = face.p.map(([x, y, z, ...rgb]) => [x * scale, y * scale, z, ...rgb]);
       const col = rgba(face.color);
+      const atlasData = face.atlas > 0 ? state.rivalAtlasPixels[face.atlas - 1] || state.atlasPixels : state.atlasPixels;
       for (let i = 1; i < p.length - 1; i++) {
-        raster(p[0], p[i], p[i + 1], col, w, h, buffer, face.glow || 0);
+        raster(p[0], p[i], p[i + 1], col, w, h, buffer, face.glow || 0, atlasData);
       }
     }
     meshCtx.putImageData(pixels, 0, 0);
@@ -314,17 +345,18 @@ export function paint() {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(meshCanvas, 0, 0, w / scale, h / scale);
   }
-  for (const [x, y, z] of state.glints) {
+  for (const [x, y, z, paletteIndex = 0] of state.glints) {
     const ix = Math.floor(x * scale);
     const iy = Math.floor(y * scale);
     if (ix < 0 || iy < 0 || ix >= w || iy >= h || (hardware ? !lampVisible(x, y, z) : depth[iy * w + ix] > 1 / (z - 0.08))) {
       continue;
     }
+    const stops = LAMP_PALETTES[paletteIndex] || LAMP_PALETTES[0];
     const radius = clamp((focal * 0.22) / z, 2, 24);
     const light = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    light.addColorStop(0, 'rgba(216,255,251,.83)');
-    light.addColorStop(0.25, 'rgba(65,255,234,.44)');
-    light.addColorStop(1, 'rgba(45,255,227,0)');
+    light.addColorStop(0, stops[0]);
+    light.addColorStop(0.25, stops[1]);
+    light.addColorStop(1, stops[2]);
     ctx.fillStyle = light;
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   }
@@ -332,9 +364,9 @@ export function paint() {
   state.faces = [];
 }
 
-export function lamp(p) {
+export function lamp(p, paletteIndex = 0) {
   const [x, y, z] = viewPoint(p);
-  if (z > 0.22) state.glints.push([state.fx + (x * state.focal) / z, state.fy - (y * state.focal) / z, z]);
+  if (z > 0.22) state.glints.push([state.fx + (x * state.focal) / z, state.fy - (y * state.focal) / z, z, paletteIndex]);
 }
 
 export function tint(hex, n) {

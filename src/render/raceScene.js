@@ -907,7 +907,16 @@ export function raceScene() {
       }
       continue;
     }
-    if (Math.abs(z) < 800) rivalShip(track(b.x * LANE, b.y * LEVEL, z), i % 3);
+    if (Math.abs(z) < 800) {
+      let bRoll = 0;
+      let bTilt = 0;
+      if (b.move) {
+        const bell = Math.sin(Math.PI * clamp(b.move.t / b.move.d, 0, 1));
+        bRoll = -(b.move.x - b.move.x0) * 0.24 * bell;
+        bTilt = -(b.move.y - b.move.y0) * 0.12 * bell;
+      }
+      rivalShip(track(b.x * LANE, b.y * LEVEL, z), i % 3, bRoll, bTilt);
+    }
   }
   const finishAge = phase === 'result' && finishFilm ? finishFilm.age : null;
   const swayAmount = finishAge === null ? 1 : clamp(1 - finishAge / 10, 0, 1);
