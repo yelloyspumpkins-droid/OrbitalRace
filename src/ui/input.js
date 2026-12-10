@@ -17,7 +17,7 @@ import {
   modeOptions,
   selectBay,
 } from './dom.js';
-import { tuning, pause, help, showGuideShop } from './dialogs.js';
+import { tuning, pause, help, showGuideShop, showAscension, showMissions } from './dialogs.js';
 
 const SENS_LEVELS = [
   { val: 0.7, label: '70% (плавная)' },
@@ -36,8 +36,7 @@ export function bindInputs() {
   if ($('pilotBadge')) {
     $('pilotBadge').onclick = () => {
       if (state.phase !== 'garage') return;
-      if (state.bay !== 0) selectBay(state.bay === 1 ? -1 : 1);
-      tuning('pilot');
+      showAscension();
     };
   }
 
@@ -66,6 +65,8 @@ export function bindInputs() {
     closeFleet();
     $('fleetToggle').focus();
     if (page === 'shop') showGuideShop();
+    if (page === 'ascend') showAscension();
+    if (page === 'missions') showMissions();
     if (page === 'routes') $('routes').showModal();
     if (page === 'pilots' || page === 'ships') {
       if (state.bay !== 0) selectBay(state.bay === 1 ? -1 : 1);

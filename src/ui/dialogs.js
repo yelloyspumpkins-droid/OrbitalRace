@@ -334,9 +334,21 @@ function attachShipStoreLink() {
   $('content').append(box);
 }
 
-function attachMissions() {
-  const box = document.createElement('section');
-  box.className = 'missionList';
+function levelMilestone(lvl) {
+  const map = {
+    1: 'Старт карьеры',
+    2: 'Рук. III · +200',
+    3: 'Тюн. 4/5 · Рук. IV',
+    5: 'Пилот орбиты · 5/5',
+    10: 'Ас Кюгианун',
+    15: 'Повелитель трассы',
+    20: 'Легенда орбиты',
+  };
+  return map[lvl] || '+' + moneyText(lvl * 100) + ' лайнтов';
+}
+
+export function showMissions() {
+  const doneCount = RACE_MISSIONS.filter((m) => laintWallet.missions[m.id]).length;
   const rows = RACE_MISSIONS.map((m) => {
     const done = !!laintWallet.missions[m.id];
     return (
@@ -351,8 +363,119 @@ function attachMissions() {
       '</span></div>'
     );
   }).join('');
-  box.innerHTML = '<h3>Задания пилота</h3>' + rows;
-  $('content').append(box);
+  modal(
+    '<small>ЗАДАНИЯ ПИЛОТА</small><h2>Задания</h2><p>Выполнено ' +
+      doneCount +
+      ' из ' +
+      RACE_MISSIONS.length +
+      '. Награды начисляются автоматически на финише.</p><section class="missionList">' +
+      rows +
+      '</section>',
+    true
+  );
+}
+
+export function showAscension() {
+  const cur = laintWallet.level;
+  const rankInfo = pilotRank(cur);
+  const needXp = xpForLevel(cur);
+  const xpPct = clamp((laintWallet.xp / needXp) * 100, 0, 100).toFixed(1);
+  const maxLvl = Math.max(20, cur + 5);
+  const nodes = Array.from({ length: maxLvl }, (_, idx) => {
+    const lvl = idx + 1;
+    const isDone = lvl < cur;
+    const isCur = lvl === cur;
+    const cls = isCur ? ' isCurrent' : isDone ? ' isDone' : ' isFuture';
+    return (
+      '<div class="ascendNode' +
+      cls +
+      '" data-lvl="' +
+      lvl +
+      '">' +
+      '<div class="ascendRing">' +
+      '<span class="ascendDia d-t" aria-hidden="true"></span>' +
+      '<span class="ascendDia d-r" aria-hidden="true"></span>' +
+      '<span class="ascendDia d-b" aria-hidden="true"></span>' +
+      '<span class="ascendDia d-l" aria-hidden="true"></span>' +
+      '<span class="ascendCore">' +
+      lvl +
+      '</span>' +
+      (isDone ? '<span class="ascendCheck" aria-label="Пройдено">✓</span>' : '') +
+      (isCur ? '<span class="ascendDot" aria-hidden="true"></span>' : '') +
+      '</div>' +
+      '<span class="ascendNote">' +
+      levelMilestone(lvl) +
+      '</span></div>'
+    );
+  }).join('');
+
+  $('panel').classList.add('ascendModal');
+  modal(
+    '<div class="ascendShell">' +
+      '<div class="ascendTop">' +
+      '<button type="button" id="ascendBack" aria-label="Назад">‹</button>' +
+      '<h2>ВОЗВЫШЕНИЕ</h2>' +
+      '<span class="ascendRankPill">' +
+      rankInfo.title +
+      '</span>' +
+      '<div class="shopWallet"><span class="laint-chip" aria-hidden="true"></span><b>' +
+      moneyText(laintWallet.balance) +
+      '</b></div>' +
+      '</div>' +
+      '<div class="ascendBody">' +
+      '<div class="ascendHero">' +
+      '<div class="ascendEmblem" aria-label="Текущий уровень ' +
+      cur +
+      '">' +
+      '<svg class="emblemStar starPink" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 L24 16 L38 20 L24 24 L20 38 L16 24 L2 20 L16 16 Z"/></svg>' +
+      '<span class="emblemNum">' +
+      cur +
+      '</span>' +
+      '<span class="emblemLbl">LEVEL</span>' +
+      '<svg class="emblemStar starWhite" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 L24 16 L38 20 L24 24 L20 38 L16 24 L2 20 L16 16 Z"/></svg>' +
+      '</div>' +
+      '<div class="ascendXpBox">' +
+      '<div class="ascendXpMeta"><span>Уровень ' +
+      cur +
+      ' → ' +
+      (cur + 1) +
+      '</span><span>' +
+      laintWallet.xp +
+      ' / ' +
+      needXp +
+      ' XP</span></div>' +
+      '<div class="xpBar"><span class="xpFill" style="width:' +
+      xpPct +
+      '%"></span></div>' +
+      '</div>' +
+      '</div>' +
+      '<div class="ascendTrackWrap">' +
+      '<div id="ascendTrack" class="ascendTrack" role="region" aria-label="Шкала уровней">' +
+      nodes +
+      '</div></div></div></div>',
+    false
+  );
+  $('ascendBack').onclick = () => {
+    playUiClickSfx();
+    hideDialog();
+  };
+  const track = $('ascendTrack');
+  track.addEventListener(
+    'wheel',
+    (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        track.scrollLeft += e.deltaY;
+      }
+    },
+    { passive: false }
+  );
+  const activeNode = track.querySelector('.ascendNode.isCurrent');
+  if (activeNode) {
+    requestAnimationFrame(() => {
+      track.scrollLeft = Math.max(0, activeNode.offsetLeft - track.clientWidth / 2 + activeNode.clientWidth / 2);
+    });
+  }
 }
 
 export function tuning(tab = 'ship') {
@@ -365,9 +488,6 @@ export function tuning(tab = 'ship') {
   }
   const shipTab = tab === 'ship';
   const stats = playerStats();
-  const rankInfo = pilotRank();
-  const needXp = xpForLevel(laintWallet.level);
-  const xpPct = clamp((laintWallet.xp / needXp) * 100, 0, 100).toFixed(1);
   const story = shipTab
     ? 'Свой первый лайнлид Rill собрал вместе с другом. За основу взяли старый транспорт, который Дорожное министерство списало в плачевном состоянии. Он готов развалиться в любой момент, но Rill им дорожит. Именно на нём он выиграл свою первую гонку.'
     : 'Загадочный гонщик, чья личность остаётся тайной для всех. Rill ворвался в мир гонок на самосборном лайнлиде и поразил всех своим мастерством.';
@@ -378,21 +498,7 @@ export function tuning(tab = 'ship') {
         ['Разгон до максимума', stats.accelerationTime + ' с'],
         ['Маневренность', '+' + Math.round((stats.maneuverBoost - 1) * 100) + '%'],
       ]
-    : [
-        ['Уровень', 'LVL ' + laintWallet.level + ' · ' + rankInfo.title],
-        ['Пауза реакции', secondsText(reactionTicks())],
-      ];
-  const xpMarkup = shipTab
-    ? ''
-    : '<div class="pilotXpWrap"><small><span>Опыт до ур. ' +
-      (laintWallet.level + 1) +
-      '</span><span>' +
-      laintWallet.xp +
-      ' / ' +
-      needXp +
-      ' XP</span></small><div class="xpBar"><span class="xpFill" style="width:' +
-      xpPct +
-      '%"></span></div></div>';
+    : [['Пауза реакции', secondsText(reactionTicks())]];
   modal(
     '<small>ХАРАКТЕРИСТИКИ ЭКИПАЖА</small><h2>' +
       (shipTab ? 'Самосбор MK.I' : 'Rill') +
@@ -405,12 +511,10 @@ export function tuning(tab = 'ship') {
       '</p>' +
       (values.length
         ? '<dl class="specs">' + values.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>'
-        : '') +
-      xpMarkup
+        : '')
   );
   if (!shipTab) {
     attachGuideInventory();
-    attachMissions();
     openPilotPreview();
   } else {
     state.pilotView = null;

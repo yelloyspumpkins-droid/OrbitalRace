@@ -208,14 +208,7 @@ export function refreshLaints() {
   const el = document.getElementById('laintBalance');
   if (el) el.textContent = String(laintWallet.balance);
   const lvlEl = document.getElementById('pilotLevel');
-  const rankEl = document.getElementById('pilotRank');
-  const fillEl = document.getElementById('pilotXpFill');
-  if (lvlEl) lvlEl.textContent = 'LVL ' + laintWallet.level;
-  if (rankEl) rankEl.textContent = pilotRank().title;
-  if (fillEl) {
-    const pct = clamp((laintWallet.xp / xpForLevel(laintWallet.level)) * 100, 0, 100);
-    fillEl.style.width = pct.toFixed(1) + '%';
-  }
+  if (lvlEl) lvlEl.textContent = String(laintWallet.level);
 }
 
 export function purchaseGuide(i) {

@@ -90,9 +90,9 @@ def run_target_suite(browser, label: str, url: str):
     assert no_copy["selPrevented"] and no_copy["copyPrevented"], no_copy
     print(f"  [PASS] {label}: initial garage + textured ship atlas + wallet + global no-copy")
 
-    # 2. Fleet menu & Full-screen Shop (Лайнлид, Пилот, Скоро tabs + horizontal showcase) & Pilot 3D portrait + XP badge
+    # 2. Fleet menu: Shop, Ascension (level emblem + track), Missions, Pilot 3D portrait & ship specs
     assert page.locator("#pilotBadge").is_visible()
-    assert page.locator("#pilotLevel").inner_text().strip() == "LVL 1"
+    assert page.locator("#pilotLevel").inner_text().strip() == "1"
     page.click("#fleetToggle")
     assert not page.locator("#fleetMenu").is_hidden()
     page.click('#fleetMenu button[data-page="shop"]')
@@ -106,10 +106,26 @@ def run_target_suite(browser, label: str, url: str):
     assert "Ур. 2" in page.locator('#guideShelf button[data-buy="2"]').inner_text()
     page.click("#shopBack")
 
+    # Ascension screen via circular level badge & fleet menu
     page.click("#pilotBadge")
+    assert page.locator("#panel").evaluate("p => p.open && p.classList.contains('ascendModal')")
+    assert "ВОЗВЫШЕНИЕ" in page.locator(".ascendTop h2").inner_text()
+    assert page.locator(".ascendEmblem .emblemNum").inner_text().strip() == "1"
+    assert page.locator("#ascendTrack .ascendNode.isCurrent .ascendDot").count() == 1
+    page.click("#ascendBack")
+
+    # Missions screen via fleet menu (and NOT inside Pilot modal)
+    page.click("#fleetToggle")
+    page.click('#fleetMenu button[data-page="missions"]')
+    assert page.locator("#panel").get_attribute("data-window") == "missions"
+    assert page.locator("#content .missionItem").count() == 6
+    page.click("#close")
+
+    page.click("#fleetToggle")
+    page.click('#fleetMenu button[data-page="pilots"]')
     assert page.locator("#panel").get_attribute("data-window") == "pilot"
     assert "Rill" in page.locator("#content h2").inner_text()
-    assert page.locator("#content .missionItem").count() == 6
+    assert page.locator("#content .missionItem").count() == 0
     page.wait_for_timeout(150)
     assert_canvas_non_blank(page, "pilotPortrait")
     assert page.locator("#content .pilotSkins").is_disabled()
@@ -117,7 +133,7 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator("#panel").get_attribute("data-window") == "ship"
     assert "Самосбор MK.I" in page.locator("#content h2").inner_text()
     page.click("#close")
-    print(f"  [PASS] {label}: fleet menu, guide shop, pilot XP badge, missions, 3D portrait, ship specs")
+    print(f"  [PASS] {label}: fleet menu, shop, ascension level track, missions, 3D portrait, ship specs")
 
     # 3. Ship bay carousel & locked ship guard
     assert "01 / 03" in page.locator("#bayId").inner_text()

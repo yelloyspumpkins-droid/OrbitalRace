@@ -6,7 +6,7 @@ export const $ = (id) => document.getElementById(id);
 export function hideDialog() {
   state.finishFilm = null;
   if ($('panel').open) $('panel').close();
-  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal');
+  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal');
   $('panel').style.removeProperty('--finish-sky');
 }
 
@@ -19,7 +19,11 @@ export function modal(html, closeable = true) {
       ? 'help'
       : html.includes('<h2>Пауза</h2>')
         ? 'pause'
-        : 'system';
+        : html.includes('ascendShell')
+          ? 'ascend'
+          : html.includes('ЗАДАНИЯ ПИЛОТА')
+            ? 'missions'
+            : 'system';
   $('content').innerHTML = html;
   $('close').hidden = !closeable;
   if (!$('panel').open) $('panel').showModal();
