@@ -480,6 +480,12 @@ export function drawFields() {
   }
 }
 
+const RIVAL_TRAIL_COLORS = [
+  { glow: '245,168,36', core: '255,228,136' },
+  { glow: '52,156,255', core: '165,226,255' },
+  { glow: '44,220,142', core: '165,255,214' },
+];
+
 export function drawTrails() {
   const { ctx, player, bots, race, trails, focal } = state;
   const skin = equippedShipSkin();
@@ -490,8 +496,9 @@ export function drawTrails() {
     if (v.destroyedAt != null || Math.abs(v.z - player.z) > 600 || v.v < 1) return;
     const history = trails[i] || [];
     const samples = history.concat([[v.x * LANE, v.y * LEVEL, v.z, race.time]]);
-    const glowCol = i === 0 ? skin.trailGlow || '34,235,213' : '34,235,213';
-    const coreCol = i === 0 ? skin.trailCore || '134,255,240' : '134,255,240';
+    const rivalTrail = i === 0 ? null : RIVAL_TRAIL_COLORS[((v.profileIndex ?? (i - 1)) % 3 + 3) % 3];
+    const glowCol = i === 0 ? skin.trailGlow || '34,235,213' : rivalTrail.glow;
+    const coreCol = i === 0 ? skin.trailCore || '134,255,240' : rivalTrail.core;
     for (const side of [-1, 1]) {
       let prev;
       for (const [x, y, z, time] of samples) {

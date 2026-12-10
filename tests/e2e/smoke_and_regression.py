@@ -106,7 +106,7 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator('#guideShelf button[data-buy="0"]').is_disabled()
     assert "Ур. 2" in page.locator('#guideShelf button[data-buy="2"]').inner_text()
     page.click('.shopTabs button[data-shop-tab="skins"]')
-    assert page.locator('#guideShelf .shopCard').count() == 12
+    assert page.locator('#guideShelf .shopCard').count() == 8
     page.click("#shopBack")
 
     # Ascension screen via fleet menu (cyberpunk УРОВЕНЬ emblem, 5 levels ahead, locked card, stats & records)

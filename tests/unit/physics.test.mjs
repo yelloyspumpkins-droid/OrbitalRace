@@ -379,12 +379,12 @@ test('dynamic difficulty scaling, skins, repeatable contracts, and save export/i
   try {
     laintWallet.balance = 1000;
     laintWallet.level = 2;
-    assert.equal(buyOrEquipSkin('ship', 'neon_cyan'), true);
-    assert.equal(laintWallet.equipped.ship, 'neon_cyan');
-    assert.equal(laintWallet.balance, 650);
+    assert.equal(buyOrEquipSkin('ship', 'kit_vega'), true);
+    assert.equal(laintWallet.equipped.ship, 'kit_vega');
+    assert.equal(laintWallet.balance, 150);
     assert.equal(buyOrEquipSkin('ship', 'default'), true);
     assert.equal(laintWallet.equipped.ship, 'default');
-    assert.equal(laintWallet.balance, 650);
+    assert.equal(laintWallet.balance, 150);
 
     const cBefore = activeContract();
     assert.ok(cBefore.id && cBefore.target >= 1);
@@ -394,7 +394,7 @@ test('dynamic difficulty scaling, skins, repeatable contracts, and save export/i
     laintWallet.level = 1;
     const res = importSaveData(exported);
     assert.equal(res.ok, true);
-    assert.equal(laintWallet.balance, 650);
+    assert.equal(laintWallet.balance, 150);
     assert.equal(laintWallet.level, 2);
     assert.equal(res.wins, 4);
     assert.equal(importSaveData('{bad json').ok, false);
