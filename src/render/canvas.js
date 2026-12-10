@@ -1,4 +1,4 @@
-import { TAU, random } from '../core/math.js';
+import { TAU, clamp, random } from '../core/math.js';
 import { state } from '../core/state.js';
 import { $ } from '../ui/dom.js';
 
@@ -241,17 +241,17 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
     }
   }
 
-  // Painterly luminous nebula filaments & glowing cosmic ribbons.
+  // Painterly luminous nebula filaments distributed across zenith, horizon, and nadir.
   const nebRand = makeRand(warmStars ? 7309 : 9157);
   const wispColors = warmStars
-    ? ['rgba(255, 36, 88, 0.30)', 'rgba(255, 118, 28, 0.24)', 'rgba(255, 30, 172, 0.26)', 'rgba(32, 132, 255, 0.24)']
-    : ['rgba(0, 224, 255, 0.30)', 'rgba(42, 112, 255, 0.30)', 'rgba(255, 24, 152, 0.26)', 'rgba(164, 58, 255, 0.26)'];
-  for (let i = 0; i < 24; i++) {
+    ? ['rgba(255, 36, 88, 0.30)', 'rgba(255, 118, 28, 0.24)', 'rgba(255, 30, 172, 0.26)', 'rgba(32, 132, 255, 0.26)']
+    : ['rgba(0, 224, 255, 0.30)', 'rgba(42, 112, 255, 0.30)', 'rgba(255, 24, 152, 0.28)', 'rgba(164, 58, 255, 0.28)'];
+  for (let i = 0; i < 42; i++) {
     const ux = nebRand() * W;
-    const uy = (0.12 + nebRand() * 0.76) * H;
-    const rx = (0.09 + nebRand() * 0.18) * W;
-    const ry = (0.04 + nebRand() * 0.09) * H;
-    const rot = (nebRand() - 0.5) * 1.3;
+    const uy = (0.04 + nebRand() * 0.92) * H;
+    const rx = (0.08 + nebRand() * 0.17) * W;
+    const ry = (0.03 + nebRand() * 0.065) * H;
+    const rot = (nebRand() - 0.5) * 1.4;
     const col = wispColors[i % wispColors.length];
     for (const dx of [-W, 0, W]) {
       ctx.save();
@@ -270,26 +270,27 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
     }
   }
 
-  // Sweeping luminous stardust clusters & neon cosmic splatters wrapped seamlessly across tile edges.
+  // Sweeping luminous stardust clusters & neon cosmic splatters across upper, middle, and lower sky bands.
   const dustRand = makeRand(warmStars ? 5201 : 8403);
   const dustBands = warmStars
     ? [
-        { y0: 0.32, amp: 0.16, phase: 0.4, spread: 0.12, count: 920 },
-        { y0: 0.68, amp: 0.11, phase: 2.6, spread: 0.09, count: 560 },
+        { y0: 0.18, amp: 0.06, phase: 1.4, spread: 0.05, count: 650 },
+        { y0: 0.46, amp: 0.07, phase: 0.4, spread: 0.055, count: 950 },
+        { y0: 0.78, amp: 0.06, phase: 2.9, spread: 0.05, count: 680 },
       ]
     : [
-        { y0: 0.34, amp: 0.16, phase: 0.9, spread: 0.13, count: 960 },
-        { y0: 0.68, amp: 0.10, phase: 3.1, spread: 0.09, count: 580 },
+        { y0: 0.17, amp: 0.065, phase: 2.1, spread: 0.05, count: 680 },
+        { y0: 0.48, amp: 0.07, phase: 0.9, spread: 0.06, count: 980 },
+        { y0: 0.80, amp: 0.055, phase: 3.4, spread: 0.05, count: 680 },
       ];
   for (const band of dustBands) {
-    // Luminous dust ribbon glow along the band
     for (let k = 0; k < 22; k++) {
       const u = k / 22;
       const bx = u * W;
       const by = (band.y0 + Math.sin(u * TAU + band.phase) * band.amp) * H;
-      const br = (0.07 + dustRand() * 0.07) * Math.min(W, H);
+      const br = (0.04 + dustRand() * 0.04) * Math.min(W, H);
       const ribbonCol = warmStars
-        ? k % 3 === 0 ? 'rgba(255, 92, 138, 0.14)' : k % 3 === 1 ? 'rgba(255, 152, 74, 0.11)' : 'rgba(92, 178, 255, 0.10)'
+        ? k % 3 === 0 ? 'rgba(255, 92, 138, 0.14)' : k % 3 === 1 ? 'rgba(255, 152, 74, 0.11)' : 'rgba(92, 178, 255, 0.11)'
         : k % 3 === 0 ? 'rgba(56, 232, 255, 0.14)' : k % 3 === 1 ? 'rgba(255, 72, 178, 0.12)' : 'rgba(138, 92, 255, 0.12)';
       for (const dx of [-W, 0, W]) {
         const g = ctx.createRadialGradient(bx + dx, by, 0, bx + dx, by, br);
@@ -301,7 +302,6 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
         ctx.fill();
       }
     }
-    // Fine glittering neon stardust specks concentrated along the band
     for (let i = 0; i < band.count; i++) {
       const u = dustRand();
       const gauss = (dustRand() + dustRand() + dustRand() - 1.5) * 0.85;
@@ -320,7 +320,7 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
   }
   ctx.restore();
 
-  // Stars anchored directly to the sky background with vivid cross-flares.
+  // Stars anchored directly to the full vertical sky dome.
   for (const [x, y, v, tint] of stars) {
     const sx = x * W;
     const sy = y * H;
@@ -355,52 +355,108 @@ function projectSkyBody(bearing, height, pitch, W, H) {
   };
 }
 
+function syncRoutePreviews() {
+  if (typeof document === 'undefined') return;
+  const pickOrbit = $('pickorbit');
+  const pickStar = $('pickstar');
+  if (!pickOrbit && !pickStar) return;
+  const pw = 640;
+  const ph = 240;
+  const c = document.createElement('canvas');
+  c.width = pw;
+  c.height = ph;
+  const g = c.getContext('2d');
+  if (pickOrbit && state.sky) {
+    const sh = state.sky.height;
+    const sliceH = Math.round(sh / 2.6);
+    const sy = Math.round((sh - sliceH) * 0.5);
+    g.drawImage(state.sky, 0, sy, state.sky.width, sliceH, 0, 0, pw, ph);
+    if (state.secondaryPlanetSprite) {
+      g.save();
+      g.globalAlpha = 0.5;
+      g.drawImage(state.secondaryPlanetSprite, pw * 0.74, ph * 0.14, 58, 58);
+      g.restore();
+    }
+    if (state.planetSprite) {
+      g.drawImage(state.planetSprite, pw * 0.36, -ph * 0.22, 260, 260);
+    }
+    pickOrbit.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.86)}")`);
+  }
+  if (pickStar && state.starSky) {
+    const sh = state.starSky.height;
+    const sliceH = Math.round(sh / 2.6);
+    const sy = Math.round((sh - sliceH) * 0.5);
+    g.clearRect(0, 0, pw, ph);
+    g.drawImage(state.starSky, 0, sy, state.starSky.width, sliceH, 0, 0, pw, ph);
+    pickStar.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.86)}")`);
+  }
+}
+
 export function background() {
   const { W, H } = state;
+  const skyH = Math.round(H * 2.6);
 
-  // Star Highway / Fork 32 sky: hyper-vivid electric cyan, cobalt, magenta & violet cosmos (no planets).
+  // Star Highway / Fork 32 sky: full vertical dome with distinct zenith, horizon, and nadir nebulae (no planets).
   const starSky = document.createElement('canvas');
   starSky.width = W;
-  starSky.height = H;
+  starSky.height = skyH;
   paintCosmosSky(
     starSky.getContext('2d'),
     W,
-    H,
+    skyH,
     [
-      [0, '#050b26'],
-      [0.48, '#0c1848'],
-      [1, '#070a24'],
+      [0, '#070524'],
+      [0.25, '#130b3b'],
+      [0.5, '#0b1848'],
+      [0.75, '#061f3a'],
+      [1, '#040a1c'],
     ],
     [
-      [0.20, 0.30, 0.44, 0.26, -0.32, 'rgba(0, 214, 255, 0.48)'],
-      [0.74, 0.34, 0.42, 0.24, 0.26, 'rgba(255, 24, 152, 0.40)'],
-      [0.48, 0.64, 0.46, 0.22, -0.14, 'rgba(42, 108, 255, 0.48)'],
-      [0.86, 0.70, 0.36, 0.20, 0.38, 'rgba(154, 46, 255, 0.42)'],
-      [0.14, 0.72, 0.32, 0.18, -0.22, 'rgba(255, 118, 34, 0.24)'],
+      // Upper zenith zone (violet, hot magenta & amber burst)
+      [0.24, 0.14, 0.42, 0.12, -0.28, 'rgba(182, 46, 255, 0.50)'],
+      [0.72, 0.18, 0.40, 0.11, 0.22, 'rgba(255, 36, 162, 0.46)'],
+      [0.48, 0.24, 0.34, 0.09, -0.15, 'rgba(255, 138, 36, 0.30)'],
+      // Middle equatorial horizon zone (electric cyan, cobalt & magenta)
+      [0.20, 0.44, 0.44, 0.12, -0.32, 'rgba(0, 224, 255, 0.50)'],
+      [0.74, 0.48, 0.42, 0.12, 0.26, 'rgba(255, 24, 152, 0.42)'],
+      [0.48, 0.56, 0.46, 0.11, -0.14, 'rgba(42, 108, 255, 0.50)'],
+      // Lower nadir zone (deep emerald-teal, sapphire & indigo)
+      [0.28, 0.78, 0.44, 0.12, 0.24, 'rgba(0, 232, 198, 0.44)'],
+      [0.78, 0.82, 0.42, 0.11, -0.22, 'rgba(56, 128, 255, 0.48)'],
+      [0.52, 0.90, 0.36, 0.10, 0.12, 'rgba(148, 52, 255, 0.40)'],
     ],
     false
   );
   state.starSky = starSky;
 
-  // Kyugianun Orbit sky: hyper-vivid crimson, scarlet, orange-gold & electric cobalt contrast cosmos.
+  // Kyugianun Orbit sky: full vertical dome with distinct zenith, horizon, and nadir nebulae.
   const sky = document.createElement('canvas');
   sky.width = W;
-  sky.height = H;
+  sky.height = skyH;
   paintCosmosSky(
     sky.getContext('2d'),
     W,
-    H,
+    skyH,
     [
-      [0, '#1e0412'],
-      [0.48, '#36081e'],
-      [1, '#160412'],
+      [0, '#160318'],
+      [0.25, '#2b061d'],
+      [0.5, '#38081e'],
+      [0.75, '#220624'],
+      [1, '#0b0822'],
     ],
     [
-      [0.22, 0.32, 0.46, 0.28, -0.26, 'rgba(255, 28, 72, 0.52)'],
-      [0.74, 0.38, 0.42, 0.26, 0.30, 'rgba(255, 22, 146, 0.42)'],
-      [0.46, 0.26, 0.34, 0.20, 0.15, 'rgba(255, 112, 24, 0.36)'],
-      [0.82, 0.72, 0.38, 0.22, -0.28, 'rgba(28, 124, 255, 0.36)'],
-      [0.16, 0.74, 0.36, 0.20, 0.22, 'rgba(196, 24, 92, 0.38)'],
+      // Upper zenith zone (blazing solar orange, crimson & rose)
+      [0.26, 0.14, 0.42, 0.12, -0.22, 'rgba(255, 118, 24, 0.44)'],
+      [0.70, 0.18, 0.44, 0.11, 0.26, 'rgba(255, 32, 92, 0.50)'],
+      [0.48, 0.26, 0.36, 0.10, 0.10, 'rgba(255, 58, 168, 0.38)'],
+      // Middle equatorial horizon zone (scarlet, magenta & cobalt accent)
+      [0.22, 0.44, 0.46, 0.12, -0.26, 'rgba(255, 28, 72, 0.52)'],
+      [0.74, 0.48, 0.42, 0.12, 0.30, 'rgba(255, 22, 146, 0.44)'],
+      [0.46, 0.56, 0.38, 0.10, -0.18, 'rgba(255, 102, 28, 0.36)'],
+      // Lower nadir zone (electric cobalt blue, violet & deep crimson contrast)
+      [0.24, 0.78, 0.44, 0.12, 0.20, 'rgba(32, 124, 255, 0.48)'],
+      [0.76, 0.82, 0.42, 0.11, -0.26, 'rgba(182, 34, 255, 0.42)'],
+      [0.50, 0.90, 0.38, 0.10, 0.14, 'rgba(220, 26, 86, 0.42)'],
     ],
     true
   );
@@ -409,6 +465,7 @@ export function background() {
   // Only 2 planets: large burgundy hero planet + smaller secondary planet.
   state.planetSprite = buildBurgundyPlanet();
   state.secondaryPlanetSprite = buildSecondaryPlanet();
+  syncRoutePreviews();
 }
 
 export function resize() {
@@ -430,14 +487,17 @@ export function initCanvas() {
 
 export function drawSky() {
   if (state.phase === 'garage') return;
-  const { ctx, W, H, player, race, yaw, pitch, clock, sky, planetSprite, secondaryPlanetSprite, starSky } = state;
+  const { ctx, W, H, player, race, yaw, pitch, sky, planetSprite, secondaryPlanetSprite, starSky } = state;
   const angle = (TAU * player.z) / race.length;
 
   if (race.kind === 'orbit') {
     const turn = yaw - angle;
     const offset = ((((turn / TAU) * 4) % 1) + 1) % 1 * W;
-    ctx.drawImage(sky, offset - W, 0, W, H);
-    ctx.drawImage(sky, offset, 0, W, H);
+    const skyH = sky.height;
+    const maxShift = (skyH - H) * 0.5;
+    const yOff = -maxShift - clamp(pitch / 1.23, -1, 1) * maxShift;
+    ctx.drawImage(sky, offset - W, yOff, W, skyH);
+    ctx.drawImage(sky, offset, yOff, W, skyH);
 
     // 1. Secondary smaller distant planet (stationary in world sky dome so camera rotation looks around it).
     if (secondaryPlanetSprite) {
@@ -460,8 +520,12 @@ export function drawSky() {
     return;
   }
 
-  // Star Highway & Fork 32: pure anchored starry cosmos with subtle view parallax.
-  const px = 0.022 * Math.sin(angle + yaw) + 0.004 * Math.sin(clock * 0.1);
-  const py = 0.012 * Math.cos(angle + pitch) + 0.003 * Math.sin(clock * 0.08);
-  ctx.drawImage(starSky, W * (px - 0.035), H * (py - 0.027), W * 1.07, H * 1.054);
+  // Star Highway & Fork 32: full 360° horizontal & vertical pitch-reactive starry cosmos.
+  const turn = yaw - angle * 0.35;
+  const offset = ((((turn / TAU) * 3) % 1) + 1) % 1 * W;
+  const skyH = starSky.height;
+  const maxShift = (skyH - H) * 0.5;
+  const yOff = -maxShift - clamp(pitch / 1.23, -1, 1) * maxShift;
+  ctx.drawImage(starSky, offset - W, yOff, W, skyH);
+  ctx.drawImage(starSky, offset, yOff, W, skyH);
 }
