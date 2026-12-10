@@ -6,6 +6,7 @@ import {
   laintWallet,
   xpForLevel,
   pilotRank,
+  milestoneBonusLabel,
   awardRaceXp,
   reactionTicks,
   playerStats,
@@ -335,16 +336,9 @@ function attachShipStoreLink() {
 }
 
 function levelMilestone(lvl) {
-  const map = {
-    1: 'Старт карьеры',
-    2: 'Рук. III · +200',
-    3: 'Тюн. 4/5 · Рук. IV',
-    5: 'Пилот орбиты · 5/5',
-    10: 'Ас Кюгианун',
-    15: 'Повелитель трассы',
-    20: 'Легенда орбиты',
-  };
-  return map[lvl] || '+' + moneyText(lvl * 100) + ' лайнтов';
+  if (lvl <= 1) return 'Старт карьеры';
+  const bonus = milestoneBonusLabel(lvl);
+  return '+' + moneyText(lvl * 100) + ' лайнтов' + (bonus ? ' · ' + bonus : '');
 }
 
 export function showMissions() {
@@ -379,13 +373,15 @@ export function showAscension() {
   const cur = laintWallet.level;
   const rankInfo = pilotRank(cur);
   const needXp = xpForLevel(cur);
+  const remainXp = Math.max(0, needXp - laintWallet.xp);
   const xpPct = clamp((laintWallet.xp / needXp) * 100, 0, 100).toFixed(1);
-  const maxLvl = Math.max(20, cur + 5);
+  const maxLvl = cur + 5;
   const nodes = Array.from({ length: maxLvl }, (_, idx) => {
     const lvl = idx + 1;
     const isDone = lvl < cur;
     const isCur = lvl === cur;
-    const cls = isCur ? ' isCurrent' : isDone ? ' isDone' : ' isFuture';
+    const isMile = lvl % 10 === 0;
+    const cls = (isCur ? ' isCurrent' : isDone ? ' isDone' : ' isFuture') + (isMile ? ' isMilestone' : '');
     return (
       '<div class="ascendNode' +
       cls +
@@ -408,6 +404,11 @@ export function showAscension() {
       '</span></div>'
     );
   }).join('');
+  const lockedTail =
+    '<div class="ascendLocked" role="note">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' +
+    '<span>Разблокируйте, чтобы увидеть дальше</span>' +
+    '</div>';
 
   $('panel').classList.add('ascendModal');
   modal(
@@ -433,14 +434,14 @@ export function showAscension() {
       '<span class="emblemLbl">УРОВЕНЬ</span>' +
       '</div>' +
       '<div class="ascendXpBox">' +
-      '<div class="ascendXpMeta"><span>Уровень ' +
-      cur +
-      ' → ' +
+      '<div class="ascendXpMeta"><span>До уровня ' +
       (cur + 1) +
-      '</span><span>' +
-      laintWallet.xp +
+      ' (ещё ' +
+      moneyText(remainXp) +
+      ' XP)</span><span>' +
+      moneyText(laintWallet.xp) +
       ' / ' +
-      needXp +
+      moneyText(needXp) +
       ' XP</span></div>' +
       '<div class="xpBar"><span class="xpFill" style="width:' +
       xpPct +
@@ -450,6 +451,7 @@ export function showAscension() {
       '<div class="ascendTrackWrap">' +
       '<div id="ascendTrack" class="ascendTrack" role="region" aria-label="Шкала уровней">' +
       nodes +
+      lockedTail +
       '</div></div></div></div>',
     false
   );
@@ -621,25 +623,28 @@ export function result() {
     const needXp = xpForLevel(laintWallet.level);
     const pct = clamp((laintWallet.xp / needXp) * 100, 0, 100).toFixed(1);
     const tags = xpInfo.breakdown.map((b) => '<span>' + b.label + ' +' + b.xp + '</span>').join('');
+    const bonusTxt = xpInfo.bonusItems?.length ? ' · ' + xpInfo.bonusItems.join(', ') : '';
     const lvlUp = xpInfo.leveledUp
-      ? '<div class="levelUpTag">НОВЫЙ УРОВЕНЬ! LVL ' +
+      ? '<div class="levelUpTag">НОВЫЙ УРОВЕНЬ! Ур. ' +
         xpInfo.level +
         ' · ' +
         pilotRank(xpInfo.level).title +
         ' (+' +
-        xpInfo.levelBonusLaints +
-        ' лайнтов)</div>'
+        moneyText(xpInfo.levelBonusLaints) +
+        ' лайнтов' +
+        bonusTxt +
+        ')</div>'
       : '';
     return (
       '<div class="finish-xp">' +
       '<div class="finish-xp-head"><span>+' +
       xpInfo.totalXp +
-      ' XP</span><span>LVL ' +
+      ' XP</span><span>Ур. ' +
       laintWallet.level +
       ' · ' +
-      laintWallet.xp +
+      moneyText(laintWallet.xp) +
       '/' +
-      needXp +
+      moneyText(needXp) +
       '</span></div>' +
       '<div class="xpBar"><span class="xpFill" style="width:' +
       pct +

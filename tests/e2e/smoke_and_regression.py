@@ -108,7 +108,7 @@ def run_target_suite(browser, label: str, url: str):
     assert "Ур. 2" in page.locator('#guideShelf button[data-buy="2"]').inner_text()
     page.click("#shopBack")
 
-    # Ascension screen via fleet menu (cyberpunk УРОВЕНЬ emblem, no stars)
+    # Ascension screen via fleet menu (cyberpunk УРОВЕНЬ emblem, no stars, 5 levels ahead + locked card)
     page.click("#fleetToggle")
     page.click('#fleetMenu button[data-page="ascend"]')
     assert page.locator("#panel").evaluate("p => p.open && p.classList.contains('ascendModal')")
@@ -116,7 +116,9 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator(".ascendEmblem .emblemNum").inner_text().strip() == "1"
     assert page.locator(".ascendEmblem .emblemLbl").inner_text().strip() == "УРОВЕНЬ"
     assert page.locator(".ascendEmblem .emblemStar").count() == 0
+    assert page.locator("#ascendTrack .ascendNode").count() == 6
     assert page.locator("#ascendTrack .ascendNode.isCurrent .ascendDot").count() == 1
+    assert "Разблокируйте, чтобы увидеть дальше" in page.locator("#ascendTrack .ascendLocked").inner_text()
     page.click("#ascendBack")
 
     # Missions screen via fleet menu (and NOT inside Pilot modal)

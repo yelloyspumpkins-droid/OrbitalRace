@@ -31,7 +31,8 @@ function createWallet() {
 export const laintWallet = createWallet();
 
 export function xpForLevel(level) {
-  return 120 + Math.max(0, level - 1) * 90;
+  const n = Math.max(0, level - 1);
+  return Math.round(250 + n * 180 + n * n * 35);
 }
 
 export function pilotRank(level = laintWallet.level) {
@@ -42,18 +43,43 @@ export function pilotRank(level = laintWallet.level) {
   return current;
 }
 
+export function milestoneBonusLabel(level) {
+  if (level <= 0 || level % 10 !== 0) return null;
+  return level % 20 === 10 ? 'Улучшение лайнлида' : 'Руководство пилота';
+}
+
+function applyMilestoneBonus(level) {
+  if (level <= 0 || level % 10 !== 0) return null;
+  if (level % 20 === 10) {
+    const candidates = SHIP_UPGRADES.filter((s) => (laintWallet.upgrades[s.key] ?? 0) < s.prices.length).sort(
+      (a, b) => (laintWallet.upgrades[a.key] ?? 0) - (laintWallet.upgrades[b.key] ?? 0)
+    );
+    if (candidates.length) {
+      const pick = candidates[0];
+      laintWallet.upgrades[pick.key] = (laintWallet.upgrades[pick.key] ?? 0) + 1;
+      return 'Улучшение: ' + pick.title;
+    }
+  }
+  const guideIdx = Math.min(REACTION_GUIDES.length - 1, level >= 20 ? 3 : 2);
+  laintWallet.guides[guideIdx] = (laintWallet.guides[guideIdx] ?? 0) + 1;
+  return 'Руководство: ' + REACTION_GUIDES[guideIdx].title;
+}
+
 export function grantXp(amount) {
   const gained = Math.max(0, Math.round(amount || 0));
-  if (!gained) return { gained: 0, leveledUp: false, levelsGained: 0, levelBonusLaints: 0 };
+  if (!gained) return { gained: 0, leveledUp: false, levelsGained: 0, levelBonusLaints: 0, bonusItems: [] };
   const startLevel = laintWallet.level;
   laintWallet.xp += gained;
   let levelBonusLaints = 0;
+  const bonusItems = [];
   while (laintWallet.xp >= xpForLevel(laintWallet.level)) {
     laintWallet.xp -= xpForLevel(laintWallet.level);
     laintWallet.level++;
     const bonus = laintWallet.level * 100;
     laintWallet.balance += bonus;
     levelBonusLaints += bonus;
+    const item = applyMilestoneBonus(laintWallet.level);
+    if (item) bonusItems.push(item);
   }
   save('laintWallet', laintWallet);
   refreshLaints();
@@ -62,6 +88,7 @@ export function grantXp(amount) {
     leveledUp: laintWallet.level > startLevel,
     levelsGained: laintWallet.level - startLevel,
     levelBonusLaints,
+    bonusItems,
   };
 }
 
@@ -131,6 +158,7 @@ export function awardRaceXp(race, rank, isNewRecord = false) {
     leveledUp: levelResult.leveledUp,
     level: laintWallet.level,
     levelBonusLaints: levelResult.levelBonusLaints,
+    bonusItems: levelResult.bonusItems,
   };
   laintWallet.xpPaid[id] = summary;
   save('laintWallet', laintWallet);

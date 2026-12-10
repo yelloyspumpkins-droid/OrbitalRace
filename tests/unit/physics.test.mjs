@@ -278,9 +278,9 @@ test('stepFreeMove allows continuous non-grid movement and hitsBarrier detects t
 });
 
 test('XP curve, pilot ranks, level-up bonus, race missions, and level-gated shop items', () => {
-  assert.equal(xpForLevel(1), 120);
-  assert.equal(xpForLevel(2), 210);
-  assert.equal(xpForLevel(5), 480);
+  assert.equal(xpForLevel(1), 250);
+  assert.equal(xpForLevel(2), 465);
+  assert.equal(xpForLevel(5), 1530);
   assert.equal(pilotRank(1).title, 'Новичок');
   assert.equal(pilotRank(5).title, 'Пилот орбиты');
   assert.equal(pilotRank(10).title, 'Ас Кюгианун');
@@ -309,7 +309,7 @@ test('XP curve, pilot ranks, level-up bonus, race missions, and level-gated shop
     assert.equal(upgradeShip('engine'), false); // tier 4 requires level 3
 
     // Level up 1 -> 2 awards +200 laints
-    const res = grantXp(120);
+    const res = grantXp(250);
     assert.equal(res.leveledUp, true);
     assert.equal(laintWallet.level, 2);
     assert.equal(laintWallet.xp, 0);
@@ -319,7 +319,7 @@ test('XP curve, pilot ranks, level-up bonus, race missions, and level-gated shop
     // Race XP + missions + idempotency
     const race = { kind: 'orbit', length: 15000, barrierHits: 0, overtakes: 2, maxKmh: 860, rewardId: 'xp-test-1' };
     const summary = awardRaceXp(race, 1, true);
-    assert.ok(summary.totalXp >= 300);
+    assert.ok(summary.totalXp >= 465);
     assert.equal(laintWallet.missions.first_win, true);
     assert.equal(laintWallet.missions.clean_orbit, true);
     assert.equal(laintWallet.missions.speed_850, true);
@@ -333,6 +333,25 @@ test('XP curve, pilot ranks, level-up bonus, race missions, and level-gated shop
     assert.equal(dup.totalXp, summary.totalXp);
     assert.equal(laintWallet.level, levelBefore);
     assert.equal(laintWallet.xp, xpBefore);
+
+    // 10th level milestone grants ship upgrade + 1000 laints; 20th level grants reaction guide + 2000 laints
+    laintWallet.level = 9;
+    laintWallet.xp = 0;
+    laintWallet.upgrades = { engine: 0, booster: 0, thrusters: 0 };
+    const lvl10 = grantXp(xpForLevel(9));
+    assert.equal(laintWallet.level, 10);
+    assert.equal(lvl10.levelBonusLaints, 1000);
+    assert.equal(lvl10.bonusItems.length, 1);
+    assert.equal(laintWallet.upgrades.engine + laintWallet.upgrades.booster + laintWallet.upgrades.thrusters, 1);
+
+    laintWallet.level = 19;
+    laintWallet.xp = 0;
+    const guidesBefore = laintWallet.guides[3];
+    const lvl20 = grantXp(xpForLevel(19));
+    assert.equal(laintWallet.level, 20);
+    assert.equal(lvl20.levelBonusLaints, 2000);
+    assert.equal(lvl20.bonusItems.length, 1);
+    assert.equal(laintWallet.guides[3], guidesBefore + 1);
   } finally {
     laintWallet.balance = orig.balance;
     laintWallet.level = orig.level;
