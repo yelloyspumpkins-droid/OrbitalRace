@@ -211,7 +211,19 @@ export function bindInputs() {
     state.steer.y = clamp((ky + state.joySteer.y) * ySign, -1, 1);
   }
 
+  let joystick = null;
+  let stickFloating = false;
+  function resetStickPosition() {
+    if (!stickFloating) return;
+    stickFloating = false;
+    const stick = $('stick');
+    stick.style.left = '';
+    stick.style.top = '';
+    stick.style.bottom = '';
+  }
+
   function clearSteer() {
+    joystick = null;
     keys.clear();
     state.joySteer.x = 0;
     state.joySteer.y = 0;
@@ -226,7 +238,9 @@ export function bindInputs() {
   $('gas').onpointerdown = (e) => {
     if (!canDrive() || e.button !== 0) return;
     e.preventDefault();
-    $('gas').setPointerCapture(e.pointerId);
+    try {
+      $('gas').setPointerCapture(e.pointerId);
+    } catch {}
     state.gasInputs.add(e.pointerId);
     refreshGas();
   };
@@ -243,7 +257,9 @@ export function bindInputs() {
     brakeBtn.onpointerdown = (e) => {
       if (!canDrive() || e.button !== 0) return;
       e.preventDefault();
-      brakeBtn.setPointerCapture(e.pointerId);
+      try {
+        brakeBtn.setPointerCapture(e.pointerId);
+      } catch {}
       state.brakeInputs.add(e.pointerId);
       refreshBrake();
     };
@@ -301,19 +317,13 @@ export function bindInputs() {
     if (keys.delete(k)) updateSteer();
   });
 
-  let joystick = null;
-  let stickFloating = false;
-  function resetStickPosition() {
-    if (!stickFloating) return;
-    stickFloating = false;
-    const stick = $('stick');
-    stick.style.left = '';
-    stick.style.top = '';
-    stick.style.bottom = '';
-  }
-
   function steer(e) {
+    if (!canDrive()) {
+      release();
+      return;
+    }
     const r = $('stick').getBoundingClientRect();
+    if (!r.width || !r.height) return;
     const dx = e.clientX - r.left - r.width / 2;
     const dy = r.top + r.height / 2 - e.clientY;
     const maxR = r.width * 0.29;
@@ -339,15 +349,6 @@ export function bindInputs() {
     updateSteer();
   }
 
-  $('stick').onpointerdown = (e) => {
-    if (joystick !== null) return;
-    joystick = e.pointerId;
-    $('stick').setPointerCapture(joystick);
-    steer(e);
-  };
-  $('stick').onpointermove = (e) => {
-    if (e.pointerId === joystick) steer(e);
-  };
   function release() {
     joystick = null;
     state.joySteer.x = 0;
@@ -356,10 +357,31 @@ export function bindInputs() {
     resetStickPosition();
     updateSteer();
   }
-  $('stick').onpointerup = (e) => {
-    if (e.pointerId === joystick) release();
+
+  $('stick').onpointerdown = (e) => {
+    if (!canDrive()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    joystick = e.pointerId;
+    try {
+      $('stick').setPointerCapture(joystick);
+    } catch {}
+    steer(e);
   };
-  $('stick').onpointercancel = release;
+  $('stick').onlostpointercapture = (e) => {
+    if (e.pointerId === joystick && !stickFloating) release();
+  };
+  window.addEventListener('pointermove', (e) => {
+    if (joystick !== null && e.pointerId === joystick) {
+      steer(e);
+    }
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (joystick !== null && e.pointerId === joystick) release();
+  });
+  window.addEventListener('pointercancel', (e) => {
+    if (joystick !== null && e.pointerId === joystick) release();
+  });
 
   const canvas = state.canvas;
   const fingers = state.fingers;
@@ -377,24 +399,32 @@ export function bindInputs() {
       state.prefs.floatingStick &&
       e.pointerType !== 'mouse' &&
       canDrive() &&
-      joystick === null &&
       e.clientX < state.W * 0.45 &&
       e.clientY > state.H * 0.25
     ) {
+      e.preventDefault();
       const stick = $('stick');
+      const raceRect = $('race').getBoundingClientRect();
       const r = stick.getBoundingClientRect();
-      const half = r.width / 2;
+      const w = r.width || 112;
+      const h = r.height || 112;
+      const halfW = w / 2;
+      const halfH = h / 2;
       stickFloating = true;
-      stick.style.left = clamp(e.clientX - half, 8, state.W * 0.5 - r.width) + 'px';
-      stick.style.top = clamp(e.clientY - half, 60, state.H - r.height - 8) + 'px';
+      stick.style.left = clamp(e.clientX - raceRect.left - halfW, 8, Math.max(8, raceRect.width * 0.5 - w)) + 'px';
+      stick.style.top = clamp(e.clientY - raceRect.top - halfH, 8, Math.max(8, raceRect.height - h - 8)) + 'px';
       stick.style.bottom = 'auto';
       joystick = e.pointerId;
-      stick.setPointerCapture(joystick);
+      try {
+        canvas.setPointerCapture(joystick);
+      } catch {}
       steer(e);
       return;
     }
     state.hoverPoint = null;
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {}
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 1) drag = 0;
     else if (fingers.size === 2) {
