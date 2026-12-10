@@ -581,7 +581,7 @@ function drawOrbitGuard() {
         for (let h = 1; h < face.length; h++) ctx.lineTo(face[h][0], face[h][1]);
         ctx.closePath();
       }
-      ctx.fillStyle = 'rgba(96,226,255,' + 0.28 * blend * fade + ')';
+      ctx.fillStyle = 'rgba(96,226,255,' + 0.18 * blend * fade + ')';
       ctx.fill();
     }
     const coords = [];
@@ -617,8 +617,8 @@ function drawOrbitGuard() {
         ctx.moveTo(p[0], p[1]);
         ctx.lineTo(q[0], q[1]);
       }
-      ctx.lineWidth = clamp((focal * 0.042) / Math.max(Math.abs(d), 6), 0.85, 2.7);
-      ctx.strokeStyle = 'rgba(110,242,255,' + clamp(fade * (1 - 0.28 * blend) * (highlight ? 0.92 : 0.68), 0, 0.95).toFixed(3) + ')';
+      ctx.lineWidth = clamp((focal * 0.033) / Math.max(Math.abs(d), 6), 0.65, 2.0);
+      ctx.strokeStyle = 'rgba(110,236,255,' + clamp(fade * (1 - 0.34 * blend) * (highlight ? 0.66 : 0.38), 0, 0.72).toFixed(3) + ')';
       ctx.stroke();
       ctx.restore();
     }
@@ -640,8 +640,8 @@ function drawOrbitGuard() {
         ctx.moveTo(p[0], p[1]);
         ctx.lineTo(q[0], q[1]);
       }
-      ctx.lineWidth = clamp((focal * 0.054) / Math.max(Math.abs(d), 6), 1.2, 3.6);
-      ctx.strokeStyle = 'rgba(255,84,42,' + clamp(proxFade * 0.95, 0, 0.95).toFixed(3) + ')';
+      ctx.lineWidth = clamp((focal * 0.048) / Math.max(Math.abs(d), 6), 1.0, 3.0);
+      ctx.strokeStyle = 'rgba(255,84,42,' + clamp(proxFade * 0.88, 0, 0.88).toFixed(3) + ')';
       ctx.stroke();
       ctx.restore();
     }
