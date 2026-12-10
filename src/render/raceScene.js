@@ -736,25 +736,35 @@ const reducedMotionQuery = typeof matchMedia === 'function' ? matchMedia('(prefe
 
 function drawSpeedLines(speedRatio) {
   if (speedRatio <= 0.08 || reducedMotionQuery?.matches) return;
-  const { ctx, W, H, clock } = state;
+  const { ctx, W, H, clock, race } = state;
   const cx = W * 0.5;
   const cy = H * 0.54;
   const outer = Math.hypot(W, H) * 0.62;
-  const count = W < 700 ? 18 : 28;
-  const alphaBase = clamp((speedRatio - 0.08) / 0.92, 0, 1) * 0.34;
+  const count = W < 700 ? 22 : 34;
+  const alphaBase = clamp((speedRatio - 0.08) / 0.92, 0, 1) * 0.48;
+  const isOrbit = race?.kind === 'orbit';
   ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
   for (let i = 0; i < count; i++) {
     const angle = (TAU * i) / count + Math.sin(i * 12.9898) * 0.09;
     const phase = (clock * (2.6 + (i % 5) * 0.45) + i * 0.37) % 1;
     const r0 = outer * (0.36 + 0.56 * phase);
-    const len = outer * (0.06 + 0.11 * speedRatio) * (0.6 + 0.7 * phase);
+    const len = outer * (0.07 + 0.13 * speedRatio) * (0.6 + 0.7 * phase);
     const r1 = r0 + len;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const fade = Math.sin(phase * Math.PI);
-    ctx.strokeStyle = i % 3 === 0 ? `rgba(170,248,255,${(alphaBase * fade).toFixed(3)})` : `rgba(255,255,255,${(alphaBase * 0.75 * fade).toFixed(3)})`;
-    ctx.lineWidth = 1 + 1.2 * speedRatio * phase;
+    const a = (alphaBase * fade).toFixed(3);
+    ctx.strokeStyle =
+      i % 3 === 0
+        ? `rgba(38,242,255,${a})`
+        : i % 3 === 1
+          ? isOrbit
+            ? `rgba(255,44,126,${a})`
+            : `rgba(255,58,186,${a})`
+          : `rgba(255,255,255,${(alphaBase * 0.72 * fade).toFixed(3)})`;
+    ctx.lineWidth = 1.2 + 1.5 * speedRatio * phase;
     ctx.beginPath();
     ctx.moveTo(cx + cos * r0, cy + sin * r0);
     ctx.lineTo(cx + cos * r1, cy + sin * r1);
