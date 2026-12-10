@@ -164,8 +164,11 @@ def run_target_suite(browser, label: str, url: str):
     })""")
     assert "url(" in bg_check["orbitBg"] and bg_check["orbitBg"] != "none", bg_check
     assert "url(" in bg_check["starBg"] and bg_check["starBg"] != "none", bg_check
+    orbit_ui_bg = page.evaluate("getComputedStyle(document.body).getPropertyValue('--ui-bg-top').trim()")
     page.click("#pickstar")
     assert page.locator("body").evaluate("b => b.classList.contains('starTheme')")
+    star_ui_bg = page.evaluate("getComputedStyle(document.body).getPropertyValue('--ui-bg-top').trim()")
+    assert orbit_ui_bg != star_ui_bg and "rgba(" in orbit_ui_bg and "rgba(" in star_ui_bg, (orbit_ui_bg, star_ui_bg)
     assert page.locator("#mode option").all_text_contents() == ["Шоссе · 20 км", "Развилка 32"]
 
     page.click("#routeCard")
