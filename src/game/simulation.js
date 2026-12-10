@@ -20,6 +20,7 @@ import {
   playExplosionSfx,
   playFinishSfx,
   playBarrierWarningSfx,
+  playOffTrackBeep,
 } from '../audio/sound.js';
 import { reactionTicks, newRaceId, playerStats } from './economy.js';
 import {
@@ -480,8 +481,14 @@ export function tick(dt) {
     if (isOffStarTrack(player, race)) {
       if (state.offTrackTimer <= 0) {
         state.offTrackTimer = 3;
+        state.lastOffBeep = 4;
         state.returnPoint ??= { x: 0, y: 0, z: player.z };
       } else {
+        const sec = Math.ceil(state.offTrackTimer);
+        if (sec >= 1 && sec < state.lastOffBeep) {
+          state.lastOffBeep = sec;
+          playOffTrackBeep(sec);
+        }
         state.offTrackTimer = Math.max(0, state.offTrackTimer - dt);
         if (state.offTrackTimer <= 0 && state.returnPoint) {
           player.x = 0;
@@ -491,11 +498,13 @@ export function tick(dt) {
           player.vy = 0;
           player.col = 0;
           player.row = 0;
+          state.lastOffBeep = 0;
           state.trails[0] = [];
         }
       }
     } else {
       state.offTrackTimer = 0;
+      state.lastOffBeep = 0;
       state.returnPoint = { x: player.x, y: player.y, z: player.z };
     }
   }

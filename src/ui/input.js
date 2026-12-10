@@ -89,6 +89,11 @@ export function bindInputs() {
   });
 
   function syncSettingsUI() {
+    const mus = $('musicToggle');
+    if (mus) {
+      mus.setAttribute('aria-pressed', String(state.prefs.music));
+      mus.textContent = 'Музыка: ' + (state.prefs.music ? 'Вкл' : 'Выкл');
+    }
     const inv = $('invertYToggle');
     if (inv) {
       inv.setAttribute('aria-pressed', String(state.prefs.invertY));
@@ -116,6 +121,13 @@ export function bindInputs() {
     $('openHelp').onclick = () => {
       closeSettings();
       help();
+    };
+  }
+  if ($('musicToggle')) {
+    $('musicToggle').onclick = () => {
+      state.prefs.music = !state.prefs.music;
+      save('pref_music', state.prefs.music);
+      syncSettingsUI();
     };
   }
   if ($('invertYToggle')) {

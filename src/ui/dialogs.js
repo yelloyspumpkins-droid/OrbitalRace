@@ -20,6 +20,7 @@ import { snap, restartRace, garage, assignRivalNames } from '../game/simulation.
 import { cameraAt, paint } from '../render/engine3d.js';
 import { pilot } from '../render/models.js';
 import { photographWinnerLinelead } from '../render/raceScene.js';
+import { playPurchaseSfx, playUiClickSfx } from '../audio/sound.js';
 
 const prizeTrophySvg = `<svg viewBox="0 0 210 205" role="img" aria-label="Неоновый кубок из линий" fill="none" stroke-linecap="round" stroke-linejoin="round">
  <g stroke="currentColor" stroke-width="2.8"><path d="M66 31 H144 L139 91 Q132 121 105 129 Q78 121 71 91 Z"/>
@@ -44,13 +45,6 @@ function windowCard(type, title, html) {
   );
 }
 
-const SHOP_ART = {
-  engine: `<svg viewBox="0 0 180 120" fill="none" aria-hidden="true"><defs><linearGradient id="sg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs><rect x="24" y="34" width="96" height="52" rx="10" fill="url(#sg1)" fill-opacity=".28" stroke="#60a5fa" stroke-width="2.5"/><path d="M120 42 L156 32 L156 88 L120 78 Z" fill="#f97316" fill-opacity=".35" stroke="#fb923c" stroke-width="2.5"/><path d="M156 44 L174 60 L156 76" stroke="#fde047" stroke-width="3" stroke-linecap="round"/><circle cx="62" cy="60" r="14" stroke="#93c5fd" stroke-width="2.5"/><path d="M40 48 H84 M40 72 H84" stroke="#38bdf8" stroke-width="2" opacity=".7"/></svg>`,
-  booster: `<svg viewBox="0 0 180 120" fill="none" aria-hidden="true"><path d="M36 74 L92 26 L84 56 L144 46 L88 94 L96 64 Z" fill="#f59e0b" fill-opacity=".32" stroke="#fbbf24" stroke-width="2.6" stroke-linejoin="round"/><circle cx="90" cy="60" r="42" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="6 6" opacity=".65"/></svg>`,
-  thrusters: `<svg viewBox="0 0 180 120" fill="none" aria-hidden="true"><path d="M90 18 L112 42 H68 Z M90 102 L112 78 H68 Z M26 60 L50 38 V82 Z M154 60 L130 38 V82 Z" fill="#22d3ee" fill-opacity=".26" stroke="#67e8f9" stroke-width="2.2" stroke-linejoin="round"/><circle cx="90" cy="60" r="16" fill="#0ea5e9" fill-opacity=".35" stroke="#bae6fd" stroke-width="2.5"/></svg>`,
-  guide: `<svg viewBox="0 0 180 120" fill="none" aria-hidden="true"><rect x="44" y="20" width="92" height="80" rx="8" fill="#6366f1" fill-opacity=".26" stroke="#a5b4fc" stroke-width="2.5"/><path d="M62 20 V100" stroke="#818cf8" stroke-width="2.5"/><path d="M74 42 H122 M74 56 H114 M74 70 H106" stroke="#e0e7ff" stroke-width="2.5" stroke-linecap="round"/><circle cx="118" cy="82" r="9" fill="#38bdf8" fill-opacity=".5" stroke="#bae6fd" stroke-width="2"/></svg>`,
-};
-
 export function showGuideShop(tab = 'ship') {
   const isShip = tab === 'ship';
   const cards = isShip
@@ -65,9 +59,11 @@ export function showGuideShop(tab = 'ship') {
           '</h3><p>' +
           spec.desc +
           '</p></div>' +
-          '<div class="shopCardArt">' +
-          (SHOP_ART[spec.key] || SHOP_ART.engine) +
-          '</div>' +
+          '<div class="shopCardArt art-' +
+          spec.key +
+          '" role="img" aria-label="' +
+          spec.title +
+          '"></div>' +
           '<div class="shopCardFoot"><span class="shopCardMeta">Уровень ' +
           lvl +
           ' / ' +
@@ -89,9 +85,9 @@ export function showGuideShop(tab = 'ship') {
           '</h3><p>Реакция −' +
           secondsText(g.ticks) +
           '</p></div>' +
-          '<div class="shopCardArt">' +
-          SHOP_ART.guide +
-          '</div>' +
+          '<div class="shopCardArt art-guide" role="img" aria-label="' +
+          g.title +
+          '"></div>' +
           '<div class="shopCardFoot"><span class="shopCardMeta">В наличии: ' +
           laintWallet.guides[i] +
           '</span><button type="button" class="shopBuyBtn" data-buy="' +
@@ -132,20 +128,28 @@ export function showGuideShop(tab = 'ship') {
       '</div></div></div>',
     false
   );
-  $('shopBack').onclick = hideDialog;
+  $('shopBack').onclick = () => {
+    playUiClickSfx();
+    hideDialog();
+  };
   $('content').querySelector('.shopTabs').onclick = (e) => {
     const btn = e.target.closest('[data-shop-tab]:enabled');
-    if (btn) showGuideShop(btn.dataset.shopTab);
+    if (btn) {
+      playUiClickSfx();
+      showGuideShop(btn.dataset.shopTab);
+    }
   };
   const shelf = $('guideShelf');
   shelf.onclick = (e) => {
     const buyBtn = e.target.closest('[data-buy]');
     if (buyBtn && purchaseGuide(Number(buyBtn.dataset.buy))) {
+      playPurchaseSfx();
       showGuideShop('pilot');
       return;
     }
     const upBtn = e.target.closest('[data-upgrade]');
     if (upBtn && upgradeShip(upBtn.dataset.upgrade)) {
+      playPurchaseSfx();
       showGuideShop('ship');
     }
   };
