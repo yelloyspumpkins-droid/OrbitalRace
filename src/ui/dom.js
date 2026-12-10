@@ -96,6 +96,19 @@ export function updateResume() {
   }
 }
 
+export function syncBayStatus() {
+  const el = $('bayStatus');
+  if (!el) return;
+  const locked = state.bay !== 0;
+  if (locked) {
+    el.hidden = false;
+    el.textContent = 'Модель готовится к выпуску.';
+  } else {
+    el.textContent = 'Нажми на пилота или лайнлид, чтобы открыть характеристики.';
+    el.hidden = Boolean(state.crewHintDismissed);
+  }
+}
+
 export function selectBay(step) {
   state.bayStart = bayPosition();
   state.bayTarget += step;
@@ -104,8 +117,6 @@ export function selectBay(step) {
   const locked = state.bay !== 0;
   $('bayId').textContent = 'ЛАЙНЛИД 0' + (state.bay + 1) + ' / 03';
   $('modelName').innerHTML = locked ? 'Закрытый корабль' : 'САМОСБОР <i>MK.I</i>';
-  $('bayStatus').textContent = locked
-    ? 'Модель готовится к выпуску.'
-    : 'Нажми на пилота или лайнлид, чтобы открыть характеристики.';
+  syncBayStatus();
   if ($('resume')) $('resume').hidden = locked;
 }

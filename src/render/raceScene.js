@@ -822,7 +822,13 @@ export function raceScene() {
     shakeX = Math.sin(state.clock * 47) * amp;
     shakeY = Math.cos(state.clock * 59) * amp * 0.7;
   }
-  cameraAt([px * followX + shakeX, py * 0.73 + 0.9 + shakeY, 2], 11 * zoom, yaw, pitch, W * 0.5, H * 0.57, dynamicFocal);
+  let camX = px * followX;
+  let camY = py * 0.73 + 0.9;
+  if (race.kind !== 'orbit') {
+    camX = px - clamp(px - camX, -4.8, 4.8);
+    camY = py + 0.9 - clamp(py + 0.9 - camY, -3.2, 3.2);
+  }
+  cameraAt([camX + shakeX, camY + shakeY, 2], 11 * zoom, yaw, pitch, W * 0.5, H * 0.57, dynamicFocal);
   if (phase === 'result' && finishFilm) {
     cameraAt([px, py + 0.8, 2], W < H ? 30 : 21, yaw, pitch, W * 0.5, H * 0.69, Math.min(H * 0.8, W * 0.76));
     positionFinishScreens();

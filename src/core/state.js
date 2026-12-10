@@ -33,6 +33,7 @@ export const state = {
   bayTarget: 0,
   bayStart: 0,
   bayClock: -2,
+  crewHintDismissed: Boolean(read('crewHintDismissed', false)),
   pickMeshes: [],
   hoverPoint: null,
   hoverGlow: { ship: 0, pilot: 0 },

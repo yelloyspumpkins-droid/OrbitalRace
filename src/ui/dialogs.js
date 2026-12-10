@@ -253,6 +253,12 @@ function attachShipUpgrades() {
 
 export function tuning(tab = 'ship') {
   if (state.phase !== 'garage' || state.bay !== 0) return;
+  if (!state.crewHintDismissed) {
+    state.crewHintDismissed = true;
+    save('crewHintDismissed', true);
+    const hint = $('bayStatus');
+    if (hint) hint.hidden = true;
+  }
   const shipTab = tab === 'ship';
   const stats = playerStats();
   const story = shipTab

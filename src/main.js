@@ -5,7 +5,7 @@ import { initMeshRenderer } from './render/engine3d.js';
 import { buildRoom, showroom, pickCrew } from './render/hangar.js';
 import { onStartingGrid, updateGridFeed, raceScene } from './render/raceScene.js';
 import { bindSound, updateSound } from './audio/sound.js';
-import { $, updateResume } from './ui/dom.js';
+import { $, updateResume, syncBayStatus } from './ui/dom.js';
 import { hud } from './ui/hud.js';
 import { laintWallet, refreshLaints, purchaseGuide, studyGuide, reactionTicks } from './game/economy.js';
 import { startGame, tick, finish, hitField } from './game/simulation.js';
@@ -23,6 +23,7 @@ refreshLaints();
 bindSound();
 bindInputs();
 updateResume();
+syncBayStatus();
 
 let lastTime = 0;
 let bank = 0;
