@@ -65,6 +65,8 @@ export const state = {
   collisionNoticeTimer: 0,
   barrierProximity: 0,
   barrierDir: { x: 0, y: 0 },
+  offTrackTimer: 0,
+  returnPoint: null,
   prefs: {
     invertY: Boolean(read('pref_invertY', false)),
     sensitivity: Number(read('pref_sensitivity', 1)) || 1,

@@ -11,6 +11,15 @@ export function hud() {
     notice.hidden = !showNotice;
     if (showNotice) notice.style.opacity = clamp(state.collisionNoticeTimer / 0.35, 0, 1).toFixed(2);
   }
+  const offNotice = $('offTrackNotice');
+  if (offNotice) {
+    const showOff = state.phase === 'race' && state.offTrackTimer > 0;
+    offNotice.hidden = !showOff;
+    if (showOff) {
+      const sub = $('offTrackSub');
+      if (sub) sub.textContent = 'Принудительное возвращение через ' + Math.max(1, Math.ceil(state.offTrackTimer)) + '...';
+    }
+  }
   const resetCamBtn = $('resetCam');
   if (resetCamBtn) {
     const moved = Math.abs(state.yaw) > 0.04 || Math.abs(state.pitch - 0.2) > 0.04 || Math.abs(state.zoom - 1) > 0.04;

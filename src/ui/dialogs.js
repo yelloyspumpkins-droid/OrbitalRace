@@ -300,7 +300,7 @@ export function pause() {
   modal(
     '<small>' +
       (state.race.kind === 'orbit' ? 'ОРБИТА КЮГИАНУН' : 'ЗВЕЗДНАЯ ТРАССА 435-4-3') +
-      '</small><h2>Пауза</h2><p>Позиции и скорость сохранены на этом устройстве.</p><div class="row"><button class="primary" id="cont">Продолжить</button><button id="restart">Начать заново</button><button id="pauseHelp">Управление</button><button id="back">В ангар</button></div>',
+      '</small><h2>Пауза</h2><p>Позиции и скорость сохранены на этом устройстве.</p><div class="row"><button class="primary" id="cont">Продолжить</button><button id="restart">Начать заново</button><button id="back">В ангар</button></div>',
     false
   );
   $('cont').onclick = () => {
@@ -308,7 +308,6 @@ export function pause() {
     state.phase = prev;
   };
   $('restart').onclick = restartRace;
-  $('pauseHelp').onclick = () => help(prev);
   $('back').onclick = garage;
 }
 

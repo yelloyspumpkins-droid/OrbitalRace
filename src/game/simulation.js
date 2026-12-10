@@ -108,8 +108,12 @@ export function activate() {
   state.barrierHitCool = 0;
   state.collisionNoticeTimer = 0;
   state.barrierProximity = 0;
+  state.offTrackTimer = 0;
+  state.returnPoint = null;
   const notice = $('collisionNotice');
   if (notice) notice.hidden = true;
+  const offNotice = $('offTrackNotice');
+  if (offNotice) offNotice.hidden = true;
   state.checkpoint = 0;
   state.particles = [];
   state.trails = [];
@@ -370,32 +374,32 @@ function advanceFinishFilm(dt) {
 }
 
 function updateBarrierProximity(v, race) {
+  if (race?.kind !== 'orbit') {
+    state.barrierProximity = 0;
+    return 0;
+  }
   const x = v.x * LANE;
   const y = v.y * LEVEL;
   const warnZone = 3.2;
-  if (race?.kind === 'orbit') {
-    const dy = y - GUARD_AXIS_Y;
-    const dist = Math.hypot(x, dy);
-    const limit = GUARD_RADIUS - BARRIER_MARGIN;
-    const prox = clamp((dist - (limit - warnZone)) / warnZone, 0, 1);
-    state.barrierProximity = prox;
-    if (dist > 1e-4) {
-      state.barrierDir.x = x / dist;
-      state.barrierDir.y = dy / dist;
-    }
-    return prox;
+  const dy = y - GUARD_AXIS_Y;
+  const dist = Math.hypot(x, dy);
+  const limit = GUARD_RADIUS - BARRIER_MARGIN;
+  const prox = clamp((dist - (limit - warnZone)) / warnZone, 0, 1);
+  state.barrierProximity = prox;
+  if (dist > 1e-4) {
+    state.barrierDir.x = x / dist;
+    state.barrierDir.y = dy / dist;
   }
+  return prox;
+}
+
+function isOffStarTrack(v, race) {
+  if (race?.kind === 'orbit') return false;
   const halfY =
     race?.kind === 'fork' && race.branch === 'small' && v.z >= FORK_AT + 180
       ? SMALL_CORRIDOR_HALF_Y
       : CORRIDOR_HALF_Y;
-  const px = clamp((Math.abs(x) - (CORRIDOR_HALF_X - warnZone)) / warnZone, 0, 1);
-  const py = clamp((Math.abs(y) - (halfY - warnZone)) / warnZone, 0, 1);
-  const prox = Math.max(px, py);
-  state.barrierProximity = prox;
-  state.barrierDir.x = px >= py ? Math.sign(x) : 0;
-  state.barrierDir.y = py > px ? Math.sign(y) : 0;
-  return prox;
+  return Math.abs(v.x * LANE) > CORRIDOR_HALF_X || Math.abs(v.y * LEVEL) > halfY;
 }
 
 export function tick(dt) {
@@ -463,11 +467,37 @@ export function tick(dt) {
 
   if (state.barrierHitCool > 0) state.barrierHitCool = Math.max(0, state.barrierHitCool - dt);
   if (state.collisionNoticeTimer > 0) state.collisionNoticeTimer = Math.max(0, state.collisionNoticeTimer - dt);
-  if (resolveBarrierHit(player, race)) {
-    state.barrierProximity = 1;
-    hitBarrier();
-  } else if (updateBarrierProximity(player, race) > 0.25) {
-    playBarrierWarningSfx();
+  if (race.kind === 'orbit') {
+    state.offTrackTimer = 0;
+    if (resolveBarrierHit(player, race)) {
+      state.barrierProximity = 1;
+      hitBarrier();
+    } else if (updateBarrierProximity(player, race) > 0.25) {
+      playBarrierWarningSfx();
+    }
+  } else {
+    state.barrierProximity = 0;
+    if (isOffStarTrack(player, race)) {
+      if (state.offTrackTimer <= 0) {
+        state.offTrackTimer = 3;
+        state.returnPoint ??= { x: 0, y: 0, z: player.z };
+      } else {
+        state.offTrackTimer = Math.max(0, state.offTrackTimer - dt);
+        if (state.offTrackTimer <= 0 && state.returnPoint) {
+          player.x = state.returnPoint.x;
+          player.y = state.returnPoint.y;
+          player.z = state.returnPoint.z;
+          player.vx = 0;
+          player.vy = 0;
+          player.col = Math.round(player.x);
+          player.row = Math.round(player.y);
+          state.trails[0] = [];
+        }
+      }
+    } else {
+      state.offTrackTimer = 0;
+      state.returnPoint = { x: player.x, y: player.y, z: player.z };
+    }
   }
 
   const impact = race.fields.find((f) => old[0][2] <= f.z + 24 && player.z >= f.z - 24 && insideField(player, f));
