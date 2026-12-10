@@ -33,12 +33,6 @@ export function bindInputs() {
 
   $('prevShip').onclick = () => selectBay(-1);
   $('nextShip').onclick = () => selectBay(1);
-  if ($('pilotBadge')) {
-    $('pilotBadge').onclick = () => {
-      if (state.phase !== 'garage') return;
-      showAscension();
-    };
-  }
 
   $('routeCard').onclick = () => $('routes').showModal();
   $('routesClose').onclick = () => $('routes').close();

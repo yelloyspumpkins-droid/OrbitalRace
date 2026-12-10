@@ -97,12 +97,6 @@
         <button type="button" id="floatStickToggle" class="menuOpt" aria-pressed="true">Джойстик: Плавающий</button>
       </div>
     </div>
-    <button type="button" id="pilotBadge" class="pilot-badge" title="Возвышение и уровень">
-      <span class="pb-star pb-star-pink" aria-hidden="true"></span>
-      <strong id="pilotLevel">1</strong>
-      <small>LEVEL</small>
-      <span class="pb-star pb-star-white" aria-hidden="true"></span>
-    </button>
     <div class="laint-wallet" title="Баланс лайнтов">
       <span class="laint-chip" aria-hidden="true"></span>
       <span id="laintBalance" aria-label="Баланс лайнтов">100</span>
@@ -129,8 +123,8 @@
         <strong id="routeTitle">Орбита Кюгианун</strong>
       </button>
       <input type="hidden" id="route" value="orbit">
-      <label class="modeChooser"><small class="launchCaption">РЕЖИМ</small>
-        <select id="mode">
+      <label class="modeChooser">
+        <select id="mode" aria-label="Режим">
           <option value="15">15 км · Тестовый круг</option>
           <option value="60">60 км · Полная орбита</option>
         </select>

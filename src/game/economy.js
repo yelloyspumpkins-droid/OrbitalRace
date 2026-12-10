@@ -207,8 +207,6 @@ export function refreshLaints() {
   if (typeof document === 'undefined') return;
   const el = document.getElementById('laintBalance');
   if (el) el.textContent = String(laintWallet.balance);
-  const lvlEl = document.getElementById('pilotLevel');
-  if (lvlEl) lvlEl.textContent = String(laintWallet.level);
 }
 
 export function purchaseGuide(i) {

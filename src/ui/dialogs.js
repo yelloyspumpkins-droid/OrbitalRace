@@ -427,12 +427,10 @@ export function showAscension() {
       '<div class="ascendEmblem" aria-label="Текущий уровень ' +
       cur +
       '">' +
-      '<svg class="emblemStar starPink" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 L24 16 L38 20 L24 24 L20 38 L16 24 L2 20 L16 16 Z"/></svg>' +
       '<span class="emblemNum">' +
       cur +
       '</span>' +
-      '<span class="emblemLbl">LEVEL</span>' +
-      '<svg class="emblemStar starWhite" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 L24 16 L38 20 L24 24 L20 38 L16 24 L2 20 L16 16 Z"/></svg>' +
+      '<span class="emblemLbl">УРОВЕНЬ</span>' +
       '</div>' +
       '<div class="ascendXpBox">' +
       '<div class="ascendXpMeta"><span>Уровень ' +

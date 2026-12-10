@@ -90,9 +90,11 @@ def run_target_suite(browser, label: str, url: str):
     assert no_copy["selPrevented"] and no_copy["copyPrevented"], no_copy
     print(f"  [PASS] {label}: initial garage + textured ship atlas + wallet + global no-copy")
 
-    # 2. Fleet menu: Shop, Ascension (level emblem + track), Missions, Pilot 3D portrait & ship specs
-    assert page.locator("#pilotBadge").is_visible()
-    assert page.locator("#pilotLevel").inner_text().strip() == "1"
+    # 2. Fleet menu: Shop, Ascension (cyberpunk УРОВЕНЬ emblem + track), Missions, Pilot 3D portrait & ship specs
+    assert page.locator("#pilotBadge").count() == 0
+    mode_box = page.locator("#mode").bounding_box()
+    start_box = page.locator("#start").bounding_box()
+    assert abs((mode_box["y"] + mode_box["height"] / 2) - (start_box["y"] + start_box["height"] / 2)) < 4, (mode_box, start_box)
     page.click("#fleetToggle")
     assert not page.locator("#fleetMenu").is_hidden()
     page.click('#fleetMenu button[data-page="shop"]')
@@ -106,11 +108,14 @@ def run_target_suite(browser, label: str, url: str):
     assert "Ур. 2" in page.locator('#guideShelf button[data-buy="2"]').inner_text()
     page.click("#shopBack")
 
-    # Ascension screen via circular level badge & fleet menu
-    page.click("#pilotBadge")
+    # Ascension screen via fleet menu (cyberpunk УРОВЕНЬ emblem, no stars)
+    page.click("#fleetToggle")
+    page.click('#fleetMenu button[data-page="ascend"]')
     assert page.locator("#panel").evaluate("p => p.open && p.classList.contains('ascendModal')")
     assert "ВОЗВЫШЕНИЕ" in page.locator(".ascendTop h2").inner_text()
     assert page.locator(".ascendEmblem .emblemNum").inner_text().strip() == "1"
+    assert page.locator(".ascendEmblem .emblemLbl").inner_text().strip() == "УРОВЕНЬ"
+    assert page.locator(".ascendEmblem .emblemStar").count() == 0
     assert page.locator("#ascendTrack .ascendNode.isCurrent .ascendDot").count() == 1
     page.click("#ascendBack")
 

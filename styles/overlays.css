@@ -379,14 +379,10 @@ body.inGarage #fleetMenu{position:fixed;top:calc(max(10px,env(safe-area-inset-to
 .shopBuyBtn:hover:not(:disabled){filter:brightness(1.1)}
 .shopBuyBtn:disabled{opacity:.48;cursor:default;filter:grayscale(.55);box-shadow:none}
 @media(max-width:600px){.shopTabs{width:76px;padding:8px 5px}.shopTabs button{min-height:66px;font-size:10px}.shopCard{width:min(80vw,310px)}}
-.pilot-badge{position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:48px;height:48px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.92);background:radial-gradient(circle at 42% 34%,#26272e,#101116 74%,#08090c);box-shadow:0 0 12px rgba(255,255,255,.55),inset 0 0 8px rgba(255,255,255,.22);color:#fff;cursor:pointer;transition:transform .16s,box-shadow .16s}
-.pilot-badge:hover{transform:scale(1.06);box-shadow:0 0 18px rgba(255,255,255,.8),inset 0 0 10px rgba(255,255,255,.3)}
-#pilotLevel{font:900 18px/1 Arial,sans-serif;letter-spacing:-.03em;color:#f8fafc;text-shadow:0 1px 4px rgba(0,0,0,.85);transform:rotate(-4deg)}
-.pilot-badge small{font:800 7px/1 Arial,sans-serif;letter-spacing:.12em;color:#94a3b8;margin-top:2px;transform:rotate(-4deg)}
-.pb-star{position:absolute;width:12px;height:12px;clip-path:polygon(50% 0%,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%)}
-.pb-star-pink{top:5px;left:3px;background:#ff007a;filter:drop-shadow(0 0 4px #ff007a)}
-.pb-star-white{bottom:6px;right:3px;width:10px;height:10px;background:#fff;filter:drop-shadow(0 0 3px #fff)}
-body:not(.inGarage) #pilotBadge{display:none}
+.launch .modeChooser{align-self:center}
+.launch .modeChooser::after{top:50%;bottom:auto;transform:translateY(-65%) rotate(45deg)}
+.launch #start{min-height:58px;display:inline-flex;align-items:center;justify-content:center}
+@media(max-height:520px) and (min-width:651px){.launch #start{min-height:49px;padding-block:9px}.launch .modeChooser::after{top:50%;bottom:auto}}
 .xpBar{position:relative;width:100%;height:6px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
 .xpFill{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#38bdf8,#818cf8,#f472b6);box-shadow:0 0 8px rgba(56,189,248,.65);transition:width .35s ease}
 #panel.ascendModal{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:radial-gradient(circle at 50% 24%,#232e42,#141b27 58%,#0b1018);color:#fff;overflow:hidden}
@@ -401,12 +397,11 @@ body:not(.inGarage) #pilotBadge{display:none}
 .ascendRankPill{padding:5px 11px;border-radius:99px;border:1px solid rgba(148,163,184,.36);background:rgba(30,41,59,.72);font:700 12px/1 Arial,sans-serif;color:#cbd5e1}
 .ascendBody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(18px,4vh,38px);padding:clamp(14px,3vh,32px) 0;overflow-y:auto}
 .ascendHero{display:flex;flex-direction:column;align-items:center;gap:16px;padding:0 16px}
-.ascendEmblem{position:relative;width:clamp(132px,22vh,176px);height:clamp(132px,22vh,176px);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 40% 34%,#2a2b32,#13141a 72%,#090a0d);border:3px solid rgba(255,255,255,.94);box-shadow:0 0 26px rgba(255,255,255,.72),0 0 54px rgba(255,255,255,.26),inset 0 0 22px rgba(255,255,255,.2)}
-.emblemNum{font:900 clamp(50px,8.5vh,72px)/.92 Arial,sans-serif;letter-spacing:-.04em;color:#f8fafc;text-shadow:0 4px 12px rgba(0,0,0,.85);transform:rotate(-5deg)}
-.emblemLbl{margin-top:4px;font:900 clamp(14px,2.2vh,19px)/1 Arial,sans-serif;letter-spacing:.14em;color:#8e94a0;text-shadow:0 2px 6px rgba(0,0,0,.8);transform:rotate(-5deg)}
-.emblemStar{position:absolute;pointer-events:none}
-.starPink{top:20%;left:8%;width:clamp(30px,5vh,42px);height:clamp(30px,5vh,42px);fill:#ff007a;filter:drop-shadow(0 0 8px rgba(255,0,122,.85));transform:rotate(-10deg)}
-.starWhite{bottom:20%;right:8%;width:clamp(28px,4.5vh,38px);height:clamp(28px,4.5vh,38px);fill:#ffffff;filter:drop-shadow(0 0 8px rgba(255,255,255,.9));transform:rotate(6deg)}
+.ascendEmblem{position:relative;width:clamp(138px,22vh,182px);height:clamp(138px,22vh,182px);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:repeating-linear-gradient(180deg,rgba(0,240,255,.04) 0 2px,transparent 2px 5px),radial-gradient(circle at 50% 38%,#14233b,#090f1d 68%,#05070e);border:2.5px solid #22e6ff;box-shadow:0 0 18px rgba(0,240,255,.65),0 0 42px rgba(255,23,107,.35),inset 0 0 22px rgba(0,240,255,.26)}
+.ascendEmblem::before{content:"";position:absolute;inset:7px;border-radius:50%;border:1.5px dashed rgba(255,23,107,.68);pointer-events:none}
+.ascendEmblem::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid transparent;border-top-color:#ff176b;border-bottom-color:#22e6ff;filter:drop-shadow(0 0 6px #ff176b);pointer-events:none}
+.emblemNum{font:900 clamp(50px,8.2vh,70px)/.94 monospace;letter-spacing:-.04em;color:#f0fdff;text-shadow:0 0 12px rgba(34,230,255,.95),0 0 26px rgba(255,23,107,.55)}
+.emblemLbl{margin-top:6px;font:800 clamp(11px,1.7vh,14px)/1 monospace;letter-spacing:.22em;color:#22e6ff;text-shadow:0 0 8px rgba(34,230,255,.85)}
 .ascendXpBox{width:min(380px,88vw);display:grid;gap:6px}
 .ascendXpMeta{display:flex;justify-content:space-between;font:700 12px/1.2 monospace;color:#cbd5e1}
 .ascendTrackWrap{width:100%;padding:12px 0;background:linear-gradient(180deg,rgba(15,23,36,.35),rgba(10,16,26,.65),rgba(15,23,36,.35));border-top:1px solid rgba(148,163,184,.14);border-bottom:1px solid rgba(148,163,184,.14)}
