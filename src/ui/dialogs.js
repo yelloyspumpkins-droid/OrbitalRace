@@ -44,38 +44,121 @@ function windowCard(type, title, html) {
   );
 }
 
-export function showGuideShop() {
-  const items = REACTION_GUIDES.map(
-    (g, i) =>
-      '<div class="guideItem"><div><b>' +
-      g.title +
-      '</b><small>Реакция −' +
-      secondsText(g.ticks) +
-      ' · В наличии: ' +
-      laintWallet.guides[i] +
-      '</small></div><button data-buy="' +
-      i +
-      '" ' +
-      (laintWallet.balance < g.price ? 'disabled' : '') +
-      ' aria-label="Купить: ' +
-      g.title +
-      ', ' +
-      moneyText(g.price) +
-      ' лайнтов">' +
-      moneyText(g.price) +
-      '</button></div>'
-  ).join('');
+const SHOP_ART = {
+  engine: `<svg viewBox="0 0 180 120" fill="none" aria-hidden="true"><defs><linearGradient id="sg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs><rect x="24" y="34" width="96" height="52" rx="10" fill="url(#sg1)" fill-opacity=".28" stroke="#60a5fa" stroke-width="2.5"/><path d="M120 42 L156 32 L156 88 L120 78 Z" fill="#f97316" fill-opacity=".35" stroke="#fb923c" stroke-width="2.5"/><path d="M156 44 L174 60 L156 76" stroke="#fde047" stroke-width="3" stroke-linecap="round"/><circle cx="62" cy="60" r="14" stroke="#93c5fd" stroke-width="2.5"/><path d="M40 48 H84 M40 72 H84" stroke="#38bdf8" stroke-width="2" opacity=".7"/></svg>`,
+  booster: `<svg viewBox="0 0 180 120" fill="none" aria-hidden="true"><path d="M36 74 L92 26 L84 56 L144 46 L88 94 L96 64 Z" fill="#f59e0b" fill-opacity=".32" stroke="#fbbf24" stroke-width="2.6" stroke-linejoin="round"/><circle cx="90" cy="60" r="42" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="6 6" opacity=".65"/></svg>`,
+  thrusters: `<svg viewBox="0 0 180 120" fill="none" aria-hidden="true"><path d="M90 18 L112 42 H68 Z M90 102 L112 78 H68 Z M26 60 L50 38 V82 Z M154 60 L130 38 V82 Z" fill="#22d3ee" fill-opacity=".26" stroke="#67e8f9" stroke-width="2.2" stroke-linejoin="round"/><circle cx="90" cy="60" r="16" fill="#0ea5e9" fill-opacity=".35" stroke="#bae6fd" stroke-width="2.5"/></svg>`,
+  guide: `<svg viewBox="0 0 180 120" fill="none" aria-hidden="true"><rect x="44" y="20" width="92" height="80" rx="8" fill="#6366f1" fill-opacity=".26" stroke="#a5b4fc" stroke-width="2.5"/><path d="M62 20 V100" stroke="#818cf8" stroke-width="2.5"/><path d="M74 42 H122 M74 56 H114 M74 70 H106" stroke="#e0e7ff" stroke-width="2.5" stroke-linecap="round"/><circle cx="118" cy="82" r="9" fill="#38bdf8" fill-opacity=".5" stroke="#bae6fd" stroke-width="2"/></svg>`,
+};
+
+export function showGuideShop(tab = 'ship') {
+  const isShip = tab === 'ship';
+  const cards = isShip
+    ? SHIP_UPGRADES.map((spec) => {
+        const lvl = laintWallet.upgrades[spec.key] ?? 0;
+        const maxed = lvl >= spec.prices.length;
+        const price = maxed ? 0 : spec.prices[lvl];
+        return (
+          '<article class="shopCard">' +
+          '<div class="shopCardHead"><h3>' +
+          spec.title +
+          '</h3><p>' +
+          spec.desc +
+          '</p></div>' +
+          '<div class="shopCardArt">' +
+          (SHOP_ART[spec.key] || SHOP_ART.engine) +
+          '</div>' +
+          '<div class="shopCardFoot"><span class="shopCardMeta">Уровень ' +
+          lvl +
+          ' / ' +
+          spec.prices.length +
+          '</span><button type="button" class="shopBuyBtn" data-upgrade="' +
+          spec.key +
+          '" ' +
+          (maxed || laintWallet.balance < price ? 'disabled' : '') +
+          '>' +
+          (maxed ? 'МАКС' : '<span class="laint-chip" aria-hidden="true"></span>' + moneyText(price)) +
+          '</button></div></article>'
+        );
+      }).join('')
+    : REACTION_GUIDES.map(
+        (g, i) =>
+          '<article class="shopCard">' +
+          '<div class="shopCardHead"><h3>' +
+          g.title +
+          '</h3><p>Реакция −' +
+          secondsText(g.ticks) +
+          '</p></div>' +
+          '<div class="shopCardArt">' +
+          SHOP_ART.guide +
+          '</div>' +
+          '<div class="shopCardFoot"><span class="shopCardMeta">В наличии: ' +
+          laintWallet.guides[i] +
+          '</span><button type="button" class="shopBuyBtn" data-buy="' +
+          i +
+          '" ' +
+          (laintWallet.balance < g.price ? 'disabled' : '') +
+          ' aria-label="Купить: ' +
+          g.title +
+          ', ' +
+          moneyText(g.price) +
+          ' лайнтов"><span class="laint-chip" aria-hidden="true"></span>' +
+          moneyText(g.price) +
+          '</button></div></article>'
+      ).join('');
+
+  $('panel').classList.add('shopModal');
   modal(
-    '<small>МАГАЗИН</small><h2>Руководства по скорости</h2><p>Баланс: <b>' +
+    '<div class="shopShell">' +
+      '<div class="shopTop">' +
+      '<button type="button" id="shopBack" aria-label="Назад">‹</button>' +
+      '<h2>МАГАЗИН</h2>' +
+      '<div class="shopWallet"><span class="laint-chip" aria-hidden="true"></span><b>' +
       moneyText(laintWallet.balance) +
-      '</b> лайнтов</p><div id="guideShelf">' +
-      items +
-      '</div>'
+      '</b></div>' +
+      '</div>' +
+      '<div class="shopBody">' +
+      '<nav class="shopTabs" aria-label="Разделы магазина">' +
+      '<button type="button" data-shop-tab="ship" aria-pressed="' +
+      isShip +
+      '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2 20 19 14.5 16.5 12 21 9.5 16.5 4 19Z"/></svg><span>Лайнлид</span></button>' +
+      '<button type="button" data-shop-tab="pilot" aria-pressed="' +
+      !isShip +
+      '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span>Пилот</span></button>' +
+      '<button type="button" data-shop-tab="soon" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Скоро</span></button>' +
+      '</nav>' +
+      '<div id="guideShelf" class="shopRail" role="region" aria-label="Витрина товаров">' +
+      cards +
+      '</div></div></div>',
+    false
   );
-  $('guideShelf').onclick = (e) => {
-    const button = e.target.closest('[data-buy]');
-    if (button && purchaseGuide(Number(button.dataset.buy))) showGuideShop();
+  $('shopBack').onclick = hideDialog;
+  $('content').querySelector('.shopTabs').onclick = (e) => {
+    const btn = e.target.closest('[data-shop-tab]:enabled');
+    if (btn) showGuideShop(btn.dataset.shopTab);
   };
+  const shelf = $('guideShelf');
+  shelf.onclick = (e) => {
+    const buyBtn = e.target.closest('[data-buy]');
+    if (buyBtn && purchaseGuide(Number(buyBtn.dataset.buy))) {
+      showGuideShop('pilot');
+      return;
+    }
+    const upBtn = e.target.closest('[data-upgrade]');
+    if (upBtn && upgradeShip(upBtn.dataset.upgrade)) {
+      showGuideShop('ship');
+    }
+  };
+  shelf.addEventListener(
+    'wheel',
+    (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        shelf.scrollLeft += e.deltaY;
+      }
+    },
+    { passive: false }
+  );
 }
 
 function attachGuideInventory() {
@@ -101,7 +184,7 @@ function attachGuideInventory() {
   list.innerHTML = '<h3>Руководства по скорости</h3>' + (owned || '<p>Пока нет руководств.</p>') + '<button data-store>В магазин</button>';
   list.onclick = (e) => {
     if (e.target.closest('[data-store]')) {
-      showGuideShop();
+      showGuideShop('pilot');
       return;
     }
     const button = e.target.closest('[data-study]');
@@ -218,37 +301,17 @@ export function drawPilotPreview() {
   }
 }
 
-function attachShipUpgrades() {
-  const list = document.createElement('section');
-  list.className = 'guideInventory';
-  const rows = SHIP_UPGRADES.map((spec) => {
-    const lvl = laintWallet.upgrades[spec.key] ?? 0;
-    const maxed = lvl >= spec.prices.length;
-    const price = maxed ? 0 : spec.prices[lvl];
-    return (
-      '<div class="guideItem"><div><b>' +
-      spec.title +
-      ' · ур. ' +
-      lvl +
-      '/' +
-      spec.prices.length +
-      '</b><small>' +
-      spec.desc +
-      '</small></div><button data-upgrade="' +
-      spec.key +
-      '" ' +
-      (maxed || laintWallet.balance < price ? 'disabled' : '') +
-      '>' +
-      (maxed ? 'МАКС' : moneyText(price)) +
-      '</button></div>'
-    );
-  }).join('');
-  list.innerHTML = '<h3>Тюнинг лайнлида · баланс ' + moneyText(laintWallet.balance) + '</h3>' + rows;
-  list.onclick = (e) => {
-    const button = e.target.closest('[data-upgrade]');
-    if (button && upgradeShip(button.dataset.upgrade)) tuning('ship');
+function attachShipStoreLink() {
+  const box = document.createElement('section');
+  box.className = 'guideInventory';
+  const summary = SHIP_UPGRADES.map(
+    (spec) => spec.title + ': ур. ' + (laintWallet.upgrades[spec.key] ?? 0) + '/' + spec.prices.length
+  ).join(' · ');
+  box.innerHTML = '<h3>Улучшения лайнлида</h3><p>' + summary + '</p><button type="button" data-store-ship>В магазин</button>';
+  box.onclick = (e) => {
+    if (e.target.closest('[data-store-ship]')) showGuideShop('ship');
   };
-  $('content').append(list);
+  $('content').append(box);
 }
 
 export function tuning(tab = 'ship') {
@@ -291,7 +354,7 @@ export function tuning(tab = 'ship') {
     openPilotPreview();
   } else {
     state.pilotView = null;
-    attachShipUpgrades();
+    attachShipStoreLink();
   }
   $('st').onclick = () => tuning();
   $('pt').onclick = () => tuning('pilot');

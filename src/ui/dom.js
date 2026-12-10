@@ -6,7 +6,7 @@ export const $ = (id) => document.getElementById(id);
 export function hideDialog() {
   state.finishFilm = null;
   if ($('panel').open) $('panel').close();
-  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish');
+  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal');
   $('panel').style.removeProperty('--finish-sky');
 }
 

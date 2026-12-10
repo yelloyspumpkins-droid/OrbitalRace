@@ -90,14 +90,18 @@ def run_target_suite(browser, label: str, url: str):
     assert no_copy["selPrevented"] and no_copy["copyPrevented"], no_copy
     print(f"  [PASS] {label}: initial garage + textured ship atlas + wallet + global no-copy")
 
-    # 2. Fleet menu & Guide Shop & Pilot 3D portrait
+    # 2. Fleet menu & Full-screen Shop (Лайнлид, Пилот, Скоро tabs + horizontal showcase) & Pilot 3D portrait
     page.click("#fleetToggle")
     assert not page.locator("#fleetMenu").is_hidden()
     page.click('#fleetMenu button[data-page="shop"]')
-    assert page.locator("#panel").evaluate("p => p.open")
-    assert "Руководства по скорости" in page.locator("#content h2").inner_text()
+    assert page.locator("#panel").evaluate("p => p.open && p.classList.contains('shopModal')")
+    assert "МАГАЗИН" in page.locator(".shopTop h2").inner_text()
+    assert page.locator('.shopTabs button[data-shop-tab="soon"]').is_disabled()
+    assert page.locator('#guideShelf .shopCard').count() == 3
+    page.click('.shopTabs button[data-shop-tab="pilot"]')
+    assert page.locator('#guideShelf .shopCard').count() == 5
     assert page.locator('#guideShelf button[data-buy="0"]').is_disabled()
-    page.click("#close")
+    page.click("#shopBack")
 
     page.click("#fleetToggle")
     page.click('#fleetMenu button[data-page="pilots"]')
