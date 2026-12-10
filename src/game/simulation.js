@@ -612,8 +612,7 @@ export function tick(dt) {
     return;
   }
   if (state.phase === 'race' && race.kind === 'orbit' && bots.length > 0 && player.z < race.length) {
-    const activeBots = bots.filter((b) => b.destroyedAt == null);
-    if (activeBots.length > 0 && activeBots.every((b) => b.z >= race.length)) {
+    if (bots.every((b) => b.destroyedAt == null && b.z >= race.length)) {
       loseRace();
       return;
     }

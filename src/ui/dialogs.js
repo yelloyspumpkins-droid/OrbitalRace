@@ -890,7 +890,7 @@ export function result() {
   const winner = standings[0];
   const last = standings[standings.length - 1];
   const rank = standings.findIndex((entry) => entry.isPlayer) + 1;
-  const mainTitle = rank === 1 ? 'ПОБЕДА!' : rank + ' МЕСТО';
+  const mainTitle = rank === 1 ? 'ПОБЕДА!' : rank === standings.length && standings.length > 1 ? 'ВЫ ПРОИГРАЛИ' : rank + ' МЕСТО';
   const earned = awardLaints(race, rank, standings.length);
   const xpInfo = awardRaceXp(race, rank, record.isNew);
   if (xpInfo.leveledUp) playLevelUpSfx();
