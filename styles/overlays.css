@@ -379,3 +379,29 @@ body.inGarage #fleetMenu{position:fixed;top:calc(max(10px,env(safe-area-inset-to
 .shopBuyBtn:hover:not(:disabled){filter:brightness(1.1)}
 .shopBuyBtn:disabled{opacity:.48;cursor:default;filter:grayscale(.55);box-shadow:none}
 @media(max-width:600px){.shopTabs{width:76px;padding:8px 5px}.shopTabs button{min-height:66px;font-size:10px}.shopCard{width:min(80vw,310px)}}
+.pilot-badge{display:inline-flex;flex-direction:column;gap:4px;min-width:124px;padding:5px 10px;border-radius:6px;border:1px solid rgba(125,211,252,.38);background:rgba(12,24,42,.58);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#e2f6ff;cursor:pointer;text-align:left;transition:border-color .16s,background .16s}
+.pilot-badge:hover{border-color:#7dd3fc;background:rgba(16,38,68,.78)}
+.pilot-badge-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;white-space:nowrap}
+#pilotLevel{font:900 12px/1 monospace;color:#7dd3fc;letter-spacing:.05em}
+#pilotRank{font:700 11px/1 Arial,sans-serif;color:#dbeafe;opacity:.92}
+.pilot-xp-bar,.xpBar{position:relative;width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+#pilotXpFill,.xpFill{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#38bdf8,#818cf8,#f472b6);box-shadow:0 0 8px rgba(56,189,248,.65);transition:width .35s ease}
+body:not(.inGarage) #pilotBadge{display:none}
+@media(max-width:520px){.pilot-badge{min-width:96px;padding:4px 7px}#pilotRank{display:none}}
+.pilotXpWrap{margin:8px 0 12px;display:grid;gap:5px}
+.pilotXpWrap small{font:700 11px/1.2 monospace;color:#bae6fd;display:flex;justify-content:space-between}
+.missionList{margin-top:14px;display:grid;gap:7px}
+.missionList h3{font-size:16px;margin:0 0 4px}
+.missionItem{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:rgba(14,22,36,.52)}
+.missionItem.done{border-color:rgba(132,204,22,.45);background:rgba(22,46,24,.48)}
+.missionItem b{display:block;font:700 13px/1.2 Arial,sans-serif;color:#f8fafc}
+.missionItem small{display:block;font:11px/1.25 monospace;color:#cbd5e1;margin-top:2px}
+.missionBadge{flex:none;font:800 11px/1 monospace;padding:4px 7px;border-radius:4px;white-space:nowrap;color:#bae6fd;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.34)}
+.missionItem.done .missionBadge{color:#bef264;background:rgba(132,204,22,.2);border-color:rgba(132,204,22,.5)}
+.finish-xp{margin:6px auto 10px;padding:8px 12px;max-width:460px;border-radius:8px;border:1px solid rgba(125,211,252,.32);background:rgba(8,22,44,.62);display:grid;gap:6px;text-align:left}
+.finish-xp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font:800 13px/1.2 monospace;color:#7dd3fc}
+.finish-xp-tags{display:flex;flex-wrap:wrap;gap:5px}
+.finish-xp-tags span{font:700 11px/1.2 monospace;color:#dbeafe;background:rgba(56,189,248,.15);border:1px solid rgba(125,211,252,.26);padding:2px 6px;border-radius:4px}
+.levelUpTag{text-align:center;font:900 13px/1.2 monospace;letter-spacing:.04em;color:#fef08a;background:linear-gradient(90deg,rgba(234,179,8,.18),rgba(244,114,182,.26),rgba(56,189,248,.22));border:1px solid rgba(250,204,21,.55);border-radius:5px;padding:5px 8px;text-shadow:0 0 8px rgba(250,204,21,.6)}
+.shopBuyBtn.isLocked{border-color:#64748b;background:linear-gradient(180deg,#334155,#1e293b);color:#cbd5e1}
+

@@ -125,6 +125,13 @@ export function playUiClickSfx() {
   playTone(720, 0.045, 'sine', 0.032, 540);
 }
 
+export function playLevelUpSfx() {
+  if (!state.sound || !state.ac) return;
+  [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+    setTimeout(() => playTone(f, 0.22, 'triangle', 0.065), idx * 75);
+  });
+}
+
 export function playFinishSfx(win = true) {
   if (!state.sound || !state.ac) return;
   const notes = win ? [523.25, 659.25, 783.99, 1046.5] : [440, 523.25, 659.25];

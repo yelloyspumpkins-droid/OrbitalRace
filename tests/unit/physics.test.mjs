@@ -6,6 +6,10 @@ import { LANE, LEVEL, FORK_AT, VALID_RACE_LENGTHS, BASE_REACTION } from '../../s
 import { savedRace, save, read } from '../../src/core/storage.js';
 import {
   laintWallet,
+  xpForLevel,
+  pilotRank,
+  grantXp,
+  awardRaceXp,
   reactionTicks,
   playerStats,
   upgradeShip,
@@ -272,4 +276,72 @@ test('stepFreeMove allows continuous non-grid movement and hitsBarrier detects t
   assert.equal(hitsBarrier({ x: 2.3, y: 0, z: 500 }, highway), true);
   assert.equal(hitsBarrier({ x: 0, y: 2.5, z: 500 }, highway), true);
 });
+
+test('XP curve, pilot ranks, level-up bonus, race missions, and level-gated shop items', () => {
+  assert.equal(xpForLevel(1), 120);
+  assert.equal(xpForLevel(2), 210);
+  assert.equal(xpForLevel(5), 480);
+  assert.equal(pilotRank(1).title, 'Новичок');
+  assert.equal(pilotRank(5).title, 'Пилот орбиты');
+  assert.equal(pilotRank(10).title, 'Ас Кюгианун');
+  assert.equal(pilotRank(15).title, 'Повелитель трассы');
+  assert.equal(pilotRank(20).title, 'Легенда орбиты');
+
+  const orig = {
+    balance: laintWallet.balance,
+    level: laintWallet.level,
+    xp: laintWallet.xp,
+    xpPaid: { ...laintWallet.xpPaid },
+    missions: { ...laintWallet.missions },
+    guides: [...laintWallet.guides],
+    upgrades: { ...laintWallet.upgrades },
+  };
+  try {
+    laintWallet.level = 1;
+    laintWallet.xp = 0;
+    laintWallet.balance = 50000;
+    laintWallet.xpPaid = {};
+    laintWallet.missions = {};
+    laintWallet.upgrades.engine = 3;
+
+    // Level gates at level 1
+    assert.equal(purchaseGuide(2), false); // requires level 2
+    assert.equal(upgradeShip('engine'), false); // tier 4 requires level 3
+
+    // Level up 1 -> 2 awards +200 laints
+    const res = grantXp(120);
+    assert.equal(res.leveledUp, true);
+    assert.equal(laintWallet.level, 2);
+    assert.equal(laintWallet.xp, 0);
+    assert.equal(res.levelBonusLaints, 200);
+    assert.equal(purchaseGuide(2), true);
+
+    // Race XP + missions + idempotency
+    const race = { kind: 'orbit', length: 15000, barrierHits: 0, overtakes: 2, maxKmh: 860, rewardId: 'xp-test-1' };
+    const summary = awardRaceXp(race, 1, true);
+    assert.ok(summary.totalXp >= 300);
+    assert.equal(laintWallet.missions.first_win, true);
+    assert.equal(laintWallet.missions.clean_orbit, true);
+    assert.equal(laintWallet.missions.speed_850, true);
+    assert.ok(laintWallet.level >= 3);
+    assert.equal(upgradeShip('engine'), true); // now unlocked at level >= 3
+
+    // Calling again for same rewardId is idempotent
+    const levelBefore = laintWallet.level;
+    const xpBefore = laintWallet.xp;
+    const dup = awardRaceXp(race, 1, true);
+    assert.equal(dup.totalXp, summary.totalXp);
+    assert.equal(laintWallet.level, levelBefore);
+    assert.equal(laintWallet.xp, xpBefore);
+  } finally {
+    laintWallet.balance = orig.balance;
+    laintWallet.level = orig.level;
+    laintWallet.xp = orig.xp;
+    laintWallet.xpPaid = orig.xpPaid;
+    laintWallet.missions = orig.missions;
+    laintWallet.guides = orig.guides;
+    laintWallet.upgrades = orig.upgrades;
+  }
+});
+
 

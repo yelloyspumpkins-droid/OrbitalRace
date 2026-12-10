@@ -1,9 +1,12 @@
 import { clamp } from '../core/math.js';
 import { save } from '../core/storage.js';
 import { state } from '../core/state.js';
-import { REACTION_GUIDES, SHIP_UPGRADES } from '../data/constants.js';
+import { REACTION_GUIDES, SHIP_UPGRADES, RACE_MISSIONS } from '../data/constants.js';
 import {
   laintWallet,
+  xpForLevel,
+  pilotRank,
+  awardRaceXp,
   reactionTicks,
   playerStats,
   upgradeShip,
@@ -20,7 +23,7 @@ import { snap, restartRace, garage, assignRivalNames } from '../game/simulation.
 import { cameraAt, paint } from '../render/engine3d.js';
 import { pilot } from '../render/models.js';
 import { photographWinnerLinelead } from '../render/raceScene.js';
-import { playPurchaseSfx, playUiClickSfx } from '../audio/sound.js';
+import { playPurchaseSfx, playUiClickSfx, playLevelUpSfx } from '../audio/sound.js';
 
 const prizeTrophySvg = `<svg viewBox="0 0 210 205" role="img" aria-label="Неоновый кубок из линий" fill="none" stroke-linecap="round" stroke-linejoin="round">
  <g stroke="currentColor" stroke-width="2.8"><path d="M66 31 H144 L139 91 Q132 121 105 129 Q78 121 71 91 Z"/>
@@ -52,6 +55,8 @@ export function showGuideShop(tab = 'ship') {
         const lvl = laintWallet.upgrades[spec.key] ?? 0;
         const maxed = lvl >= spec.prices.length;
         const price = maxed ? 0 : spec.prices[lvl];
+        const minLvl = maxed ? 1 : (spec.minLevels?.[lvl] ?? 1);
+        const locked = !maxed && laintWallet.level < minLvl;
         return (
           '<article class="shopCard">' +
           '<div class="shopCardHead"><h3>' +
@@ -68,17 +73,25 @@ export function showGuideShop(tab = 'ship') {
           lvl +
           ' / ' +
           spec.prices.length +
-          '</span><button type="button" class="shopBuyBtn" data-upgrade="' +
+          '</span><button type="button" class="shopBuyBtn' +
+          (locked ? ' isLocked' : '') +
+          '" data-upgrade="' +
           spec.key +
           '" ' +
-          (maxed || laintWallet.balance < price ? 'disabled' : '') +
+          (maxed || locked || laintWallet.balance < price ? 'disabled' : '') +
           '>' +
-          (maxed ? 'МАКС' : '<span class="laint-chip" aria-hidden="true"></span>' + moneyText(price)) +
+          (maxed
+            ? 'МАКС'
+            : locked
+              ? 'Ур. ' + minLvl
+              : '<span class="laint-chip" aria-hidden="true"></span>' + moneyText(price)) +
           '</button></div></article>'
         );
       }).join('')
-    : REACTION_GUIDES.map(
-        (g, i) =>
+    : REACTION_GUIDES.map((g, i) => {
+        const minLvl = g.minLevel ?? 1;
+        const locked = laintWallet.level < minLvl;
+        return (
           '<article class="shopCard">' +
           '<div class="shopCardHead"><h3>' +
           g.title +
@@ -90,18 +103,21 @@ export function showGuideShop(tab = 'ship') {
           '"></div>' +
           '<div class="shopCardFoot"><span class="shopCardMeta">В наличии: ' +
           laintWallet.guides[i] +
-          '</span><button type="button" class="shopBuyBtn" data-buy="' +
+          '</span><button type="button" class="shopBuyBtn' +
+          (locked ? ' isLocked' : '') +
+          '" data-buy="' +
           i +
           '" ' +
-          (laintWallet.balance < g.price ? 'disabled' : '') +
+          (locked || laintWallet.balance < g.price ? 'disabled' : '') +
           ' aria-label="Купить: ' +
           g.title +
           ', ' +
           moneyText(g.price) +
-          ' лайнтов"><span class="laint-chip" aria-hidden="true"></span>' +
-          moneyText(g.price) +
+          ' лайнтов">' +
+          (locked ? 'Ур. ' + minLvl : '<span class="laint-chip" aria-hidden="true"></span>' + moneyText(g.price)) +
           '</button></div></article>'
-      ).join('');
+        );
+      }).join('');
 
   $('panel').classList.add('shopModal');
   modal(
@@ -318,6 +334,27 @@ function attachShipStoreLink() {
   $('content').append(box);
 }
 
+function attachMissions() {
+  const box = document.createElement('section');
+  box.className = 'missionList';
+  const rows = RACE_MISSIONS.map((m) => {
+    const done = !!laintWallet.missions[m.id];
+    return (
+      '<div class="missionItem' +
+      (done ? ' done' : '') +
+      '"><div><b>' +
+      m.title +
+      '</b><small>' +
+      m.desc +
+      '</small></div><span class="missionBadge">' +
+      (done ? '✓ Выполнено' : '+' + m.xp + ' XP · +' + m.laints) +
+      '</span></div>'
+    );
+  }).join('');
+  box.innerHTML = '<h3>Задания пилота</h3>' + rows;
+  $('content').append(box);
+}
+
 export function tuning(tab = 'ship') {
   if (state.phase !== 'garage' || state.bay !== 0) return;
   if (!state.crewHintDismissed) {
@@ -328,6 +365,9 @@ export function tuning(tab = 'ship') {
   }
   const shipTab = tab === 'ship';
   const stats = playerStats();
+  const rankInfo = pilotRank();
+  const needXp = xpForLevel(laintWallet.level);
+  const xpPct = clamp((laintWallet.xp / needXp) * 100, 0, 100).toFixed(1);
   const story = shipTab
     ? 'Свой первый лайнлид Rill собрал вместе с другом. За основу взяли старый транспорт, который Дорожное министерство списало в плачевном состоянии. Он готов развалиться в любой момент, но Rill им дорожит. Именно на нём он выиграл свою первую гонку.'
     : 'Загадочный гонщик, чья личность остаётся тайной для всех. Rill ворвался в мир гонок на самосборном лайнлиде и поразил всех своим мастерством.';
@@ -338,7 +378,21 @@ export function tuning(tab = 'ship') {
         ['Разгон до максимума', stats.accelerationTime + ' с'],
         ['Маневренность', '+' + Math.round((stats.maneuverBoost - 1) * 100) + '%'],
       ]
-    : [['Пауза реакции', secondsText(reactionTicks())]];
+    : [
+        ['Уровень', 'LVL ' + laintWallet.level + ' · ' + rankInfo.title],
+        ['Пауза реакции', secondsText(reactionTicks())],
+      ];
+  const xpMarkup = shipTab
+    ? ''
+    : '<div class="pilotXpWrap"><small><span>Опыт до ур. ' +
+      (laintWallet.level + 1) +
+      '</span><span>' +
+      laintWallet.xp +
+      ' / ' +
+      needXp +
+      ' XP</span></small><div class="xpBar"><span class="xpFill" style="width:' +
+      xpPct +
+      '%"></span></div></div>';
   modal(
     '<small>ХАРАКТЕРИСТИКИ ЭКИПАЖА</small><h2>' +
       (shipTab ? 'Самосбор MK.I' : 'Rill') +
@@ -351,10 +405,12 @@ export function tuning(tab = 'ship') {
       '</p>' +
       (values.length
         ? '<dl class="specs">' + values.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>'
-        : '')
+        : '') +
+      xpMarkup
   );
   if (!shipTab) {
     attachGuideInventory();
+    attachMissions();
     openPilotPreview();
   } else {
     state.pilotView = null;
@@ -459,10 +515,46 @@ export function result() {
   const record = recordBestTime(race);
   const recordNote = record.isNew ? ' · НОВЫЙ РЕКОРД!' : ' · Рекорд ' + formatRaceTime(record.best);
   const cleanNote = cleanRun ? ' (чистый заезд +30%)' : '';
+  const renderXpBlock = (xpInfo) => {
+    const needXp = xpForLevel(laintWallet.level);
+    const pct = clamp((laintWallet.xp / needXp) * 100, 0, 100).toFixed(1);
+    const tags = xpInfo.breakdown.map((b) => '<span>' + b.label + ' +' + b.xp + '</span>').join('');
+    const lvlUp = xpInfo.leveledUp
+      ? '<div class="levelUpTag">НОВЫЙ УРОВЕНЬ! LVL ' +
+        xpInfo.level +
+        ' · ' +
+        pilotRank(xpInfo.level).title +
+        ' (+' +
+        xpInfo.levelBonusLaints +
+        ' лайнтов)</div>'
+      : '';
+    return (
+      '<div class="finish-xp">' +
+      '<div class="finish-xp-head"><span>+' +
+      xpInfo.totalXp +
+      ' XP</span><span>LVL ' +
+      laintWallet.level +
+      ' · ' +
+      laintWallet.xp +
+      '/' +
+      needXp +
+      '</span></div>' +
+      '<div class="xpBar"><span class="xpFill" style="width:' +
+      pct +
+      '%"></span></div>' +
+      '<div class="finish-xp-tags">' +
+      tags +
+      '</div>' +
+      lvlUp +
+      '</div>'
+    );
+  };
   if (race.kind === 'fork') {
     const small = race.branch === 'small';
     const destination = small ? 'Космические палисадники' : 'Ньевинские колонии';
     const earned = awardLaints(race, 1, 1);
+    const xpInfo = awardRaceXp(race, 1, record.isNew);
+    if (xpInfo.leveledUp) playLevelUpSfx();
     $('panel').classList.remove('spamFinish');
     $('panel').classList.add('arrivalFinish');
     modal(
@@ -477,7 +569,9 @@ export function result() {
         earned +
         ' лайнтов' +
         cleanNote +
-        '</div><div class="row"><button class="primary" id="again">Повторить</button><button id="back">В ангар</button></div>',
+        '</div>' +
+        renderXpBlock(xpInfo) +
+        '<div class="row"><button class="primary" id="again">Повторить</button><button id="back">В ангар</button></div>',
       false
     );
     $('again').onclick = restartRace;
@@ -501,6 +595,8 @@ export function result() {
   const rank = standings.findIndex((entry) => entry.isPlayer) + 1;
   const mainTitle = rank === 1 ? 'ПОБЕДА!' : rank + ' МЕСТО';
   const earned = awardLaints(race, rank, standings.length);
+  const xpInfo = awardRaceXp(race, rank, record.isNew);
+  if (xpInfo.leveledUp) playLevelUpSfx();
   const photoViews = [
     { a: -0.44, e: 0.60, d: 8.1, tag: 'РАКУРС 01 // 3/4' },
     { a: 1.28, e: 0.32, d: 8.0, tag: 'РАКУРС 02 // ПРОФИЛЬ' },
@@ -587,7 +683,9 @@ export function result() {
       earned +
       ' лайнтов' +
       cleanNote +
-      '</div><div class="finish-actions"><button class="primary" id="again">ПОВТОРИТЬ</button><button id="back">В АНГАР</button></div></section></div>',
+      '</div>' +
+      renderXpBlock(xpInfo) +
+      '<div class="finish-actions"><button class="primary" id="again">ПОВТОРИТЬ</button><button id="back">В АНГАР</button></div></section></div>',
     false
   );
   const congrats = document.createElement('div');

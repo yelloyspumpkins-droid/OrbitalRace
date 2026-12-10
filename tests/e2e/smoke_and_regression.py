@@ -90,7 +90,9 @@ def run_target_suite(browser, label: str, url: str):
     assert no_copy["selPrevented"] and no_copy["copyPrevented"], no_copy
     print(f"  [PASS] {label}: initial garage + textured ship atlas + wallet + global no-copy")
 
-    # 2. Fleet menu & Full-screen Shop (Лайнлид, Пилот, Скоро tabs + horizontal showcase) & Pilot 3D portrait
+    # 2. Fleet menu & Full-screen Shop (Лайнлид, Пилот, Скоро tabs + horizontal showcase) & Pilot 3D portrait + XP badge
+    assert page.locator("#pilotBadge").is_visible()
+    assert page.locator("#pilotLevel").inner_text().strip() == "LVL 1"
     page.click("#fleetToggle")
     assert not page.locator("#fleetMenu").is_hidden()
     page.click('#fleetMenu button[data-page="shop"]')
@@ -101,12 +103,13 @@ def run_target_suite(browser, label: str, url: str):
     page.click('.shopTabs button[data-shop-tab="pilot"]')
     assert page.locator('#guideShelf .shopCard').count() == 5
     assert page.locator('#guideShelf button[data-buy="0"]').is_disabled()
+    assert "Ур. 2" in page.locator('#guideShelf button[data-buy="2"]').inner_text()
     page.click("#shopBack")
 
-    page.click("#fleetToggle")
-    page.click('#fleetMenu button[data-page="pilots"]')
+    page.click("#pilotBadge")
     assert page.locator("#panel").get_attribute("data-window") == "pilot"
     assert "Rill" in page.locator("#content h2").inner_text()
+    assert page.locator("#content .missionItem").count() == 6
     page.wait_for_timeout(150)
     assert_canvas_non_blank(page, "pilotPortrait")
     assert page.locator("#content .pilotSkins").is_disabled()
@@ -114,7 +117,7 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator("#panel").get_attribute("data-window") == "ship"
     assert "Самосбор MK.I" in page.locator("#content h2").inner_text()
     page.click("#close")
-    print(f"  [PASS] {label}: fleet menu, guide shop, 3D pilot portrait, ship specs")
+    print(f"  [PASS] {label}: fleet menu, guide shop, pilot XP badge, missions, 3D portrait, ship specs")
 
     # 3. Ship bay carousel & locked ship guard
     assert "01 / 03" in page.locator("#bayId").inner_text()
@@ -259,7 +262,14 @@ def run_target_suite(browser, label: str, url: str):
     assert "ПОБЕДА!" in page.locator("#content .finish-main h2").inner_text()
     assert page.locator("#finishBackgroundScreens .finish-window").count() == 10
     assert page.locator("#finishShipForeground").count() == 1
-    assert page.evaluate("window.__ORBITAL_RACE__.laintWallet.balance") == 256
+    assert "XP" in page.locator("#content .finish-xp").inner_text()
+    finish_prog = page.evaluate("""() => {
+        const w = window.__ORBITAL_RACE__.laintWallet;
+        return { balance: w.balance, level: w.level, missions: w.missions };
+    }""")
+    assert finish_prog["level"] >= 2, finish_prog
+    assert finish_prog["missions"].get("first_win") is True and finish_prog["missions"].get("clean_orbit") is True, finish_prog
+    assert finish_prog["balance"] >= 256, finish_prog
 
     # Barrier collision -> 20% speed slowdown, stays in race (no explosion)
     page.click("#again")

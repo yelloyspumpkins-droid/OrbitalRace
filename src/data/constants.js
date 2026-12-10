@@ -29,11 +29,11 @@ export const ALIAS_TAILS = ['7', '404', 'X', '9', '_77', '-13', '_VX', '_0', '-K
 export const BASE_REACTION = 2400;
 
 export const REACTION_GUIDES = [
-  { title: 'Руководство из подворотни', ticks: 80, price: 150 },
-  { title: 'Сомнительное руководство', ticks: 180, price: 400 },
-  { title: 'Руководство для чайников', ticks: 320, price: 900 },
-  { title: 'Руководство гонщика', ticks: 550, price: 2000 },
-  { title: 'Руководство из легенд', ticks: 900, price: 4500 },
+  { title: 'Руководство из подворотни', ticks: 80, price: 150, minLevel: 1 },
+  { title: 'Сомнительное руководство', ticks: 180, price: 400, minLevel: 1 },
+  { title: 'Руководство для чайников', ticks: 320, price: 900, minLevel: 2 },
+  { title: 'Руководство гонщика', ticks: 550, price: 2000, minLevel: 3 },
+  { title: 'Руководство из легенд', ticks: 900, price: 4500, minLevel: 5 },
 ];
 
 export const SHIP_UPGRADES = [
@@ -42,19 +42,39 @@ export const SHIP_UPGRADES = [
     title: 'Двигатель',
     desc: '+15 км/ч к макс. скорости',
     prices: [200, 450, 850, 1500, 2500],
+    minLevels: [1, 1, 1, 3, 5],
   },
   {
     key: 'booster',
     title: 'Форсаж',
     desc: '−2 с к разгону до максимума',
     prices: [180, 400, 750, 1300, 2200],
+    minLevels: [1, 1, 1, 3, 5],
   },
   {
     key: 'thrusters',
     title: 'Маневровые сопла',
     desc: '+12% к скорости перестроения',
     prices: [160, 350, 680, 1200, 2000],
+    minLevels: [1, 1, 1, 3, 5],
   },
+];
+
+export const PILOT_RANKS = [
+  { minLevel: 1, title: 'Новичок', badge: 'I' },
+  { minLevel: 5, title: 'Пилот орбиты', badge: 'II' },
+  { minLevel: 10, title: 'Ас Кюгианун', badge: 'III' },
+  { minLevel: 15, title: 'Повелитель трассы', badge: 'IV' },
+  { minLevel: 20, title: 'Легенда орбиты', badge: 'V' },
+];
+
+export const RACE_MISSIONS = [
+  { id: 'first_win', title: 'Первый триумф', desc: 'Победить на Орбите Кюгианун', xp: 100, laints: 120 },
+  { id: 'clean_orbit', title: 'Безупречный круг', desc: 'Пройти Орбиту без ударов о бортик', xp: 120, laints: 150 },
+  { id: 'overtake_5', title: 'Мастер обгона', desc: 'Обогнать 5 кораблей за один заезд', xp: 110, laints: 140 },
+  { id: 'speed_850', title: 'За гранью 850', desc: 'Разогнаться выше 850 км/ч в гонке', xp: 90, laints: 100 },
+  { id: 'fork_small', title: 'Палисадники', desc: 'Добраться до Космических палисадников', xp: 100, laints: 120 },
+  { id: 'orbit_60', title: 'Марафон Кюгианун', desc: 'Завершить полную орбиту 60 км', xp: 200, laints: 250 },
 ];
 
 export const HANGAR_LIGHTS = {

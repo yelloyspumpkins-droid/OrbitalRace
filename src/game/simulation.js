@@ -154,6 +154,8 @@ export function startGame(resume = false) {
       branch: null,
       choice: 'large',
       barrierHits: 0,
+      overtakes: 0,
+      maxKmh: 0,
     };
     state.player = vehicle(0, 0, 0);
     state.bots = kind === 'orbit' ? [vehicle(-1, 0, 0), vehicle(1, 0, 0), vehicle(0, 1, 0)] : [];
@@ -454,6 +456,7 @@ export function tick(dt) {
   const decel = braking ? 55 : 4.2;
   const old = [player, ...bots].map((v) => [v.x * LANE, v.y * LEVEL, v.z]);
   advance(player, target, acc, decel, dt);
+  race.maxKmh = Math.max(race.maxKmh ?? 0, player.v * 3.6);
   const sens = clamp(state.prefs?.sensitivity ?? 1, 0.5, 1.8);
   stepFreeMove(player, state.steer.x * sens, state.steer.y * sens, dt, race, reactionTicks() / 10000, stats.maneuverBoost);
 
@@ -561,6 +564,14 @@ export function tick(dt) {
     advanceRacingBot(b, cruise, dt);
     stepMove(b, dt, 0.25);
     resolveBotFields(b, before);
+    if (b.destroyedAt == null) {
+      if (b.z > player.z + 2) {
+        b._wasAhead = true;
+      } else if (b._wasAhead && player.z > b.z + 2) {
+        b._wasAhead = false;
+        race.overtakes = (race.overtakes ?? 0) + 1;
+      }
+    }
 
     if (
       b.destroyedAt == null &&
