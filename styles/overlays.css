@@ -342,8 +342,8 @@ body.inGarage #fleetMenu{position:fixed;top:calc(max(10px,env(safe-area-inset-to
 #bayStatus{display:inline-block;animation:bayHintPulse 3.2s ease-in-out infinite}
 @keyframes bayHintPulse{0%,100%{opacity:.38}50%{opacity:.82}}
 @media(prefers-reduced-motion:reduce){#bayStatus{opacity:.62;animation:none}}
-#race .hud,#race #radar,#race #pause,#race #resetCam{background:color-mix(in srgb,var(--ink-210c19e6,#210c19) 62%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#race .hud #odo{background:rgba(12,7,14,.55)}
-#race #stick{background:radial-gradient(circle,color-mix(in srgb,var(--wine,#2b0d1e) 48%,rgba(12,16,24,.45)),rgba(10,12,20,.58));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
-#race #gas,#race #brake{background:linear-gradient(130deg,rgba(54,65,75,.56),rgba(19,24,32,.54));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
-#race #gas[aria-pressed=true],#race #brake[aria-pressed=true]{background:color-mix(in srgb,var(--neon,#ff174e) 82%,transparent)}
+#race .hud,#race #radar,#race #pause,#race #resetCam{background:color-mix(in srgb,var(--ink-210c19e6,#210c19) 42%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#race .hud #odo{background:rgba(12,7,14,.38)}
+#race #stick{background:radial-gradient(circle,color-mix(in srgb,var(--wine,#2b0d1e) 32%,rgba(12,16,24,.30)),rgba(10,12,20,.40));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+#race #gas,#race #brake{background:linear-gradient(130deg,rgba(54,65,75,.38),rgba(19,24,32,.36));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+#race #gas[aria-pressed=true],#race #brake[aria-pressed=true]{background:color-mix(in srgb,var(--neon,#ff174e) 76%,transparent)}

@@ -484,13 +484,13 @@ export function tick(dt) {
       } else {
         state.offTrackTimer = Math.max(0, state.offTrackTimer - dt);
         if (state.offTrackTimer <= 0 && state.returnPoint) {
-          player.x = state.returnPoint.x;
-          player.y = state.returnPoint.y;
+          player.x = 0;
+          player.y = 0;
           player.z = state.returnPoint.z;
           player.vx = 0;
           player.vy = 0;
-          player.col = Math.round(player.x);
-          player.row = Math.round(player.y);
+          player.col = 0;
+          player.row = 0;
           state.trails[0] = [];
         }
       }
