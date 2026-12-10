@@ -413,7 +413,7 @@ body.starTheme{
 .shopCardArt.art-guide{background-image:url("../assets/images/shop-guide.jpg")}
 .shopCardFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--ui-border)}
 .shopCardMeta{font:700 12px/1.2 monospace;color:#dbe4ef}
-.shopBuyBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:112px;padding:10px 18px;border-radius:6px;border:1.5px solid #84cc16;background:linear-gradient(180deg,#84cc16,#4d7c0f);color:#fff;font:900 15px/1 monospace;letter-spacing:.04em;text-shadow:0 1px 2px rgba(0,0,0,.5);box-shadow:0 4px 14px rgba(101,163,13,.4);cursor:pointer}
+.shopBuyBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:112px;padding:10px 18px;border-radius:6px;border:1.5px solid var(--asc-contrast-hi);background:linear-gradient(180deg,var(--asc-contrast),color-mix(in srgb,var(--asc-contrast) 55%,#080a12));color:#fff;font:900 15px/1 monospace;letter-spacing:.04em;text-shadow:0 1px 2px rgba(0,0,0,.5);box-shadow:0 4px 14px var(--asc-contrast-soft);cursor:pointer}
 .shopBuyBtn:hover:not(:disabled){filter:brightness(1.1)}
 .shopBuyBtn:disabled{opacity:.48;cursor:default;filter:grayscale(.55);box-shadow:none}
 @media(max-width:600px){.shopTabs{width:76px;padding:8px 5px}.shopTabs button{min-height:66px;font-size:10px}.shopCard{width:min(80vw,310px)}}
@@ -443,9 +443,9 @@ body.starTheme{
 .ascendXpBox{width:min(380px,88vw);display:grid;gap:6px}
 .ascendXpMeta{display:flex;justify-content:space-between;font:700 12px/1.2 monospace;color:#dbe4ef}
 .ascendTrackWrap{width:100%;padding:14px 0;background:linear-gradient(180deg,transparent,var(--ui-bar),transparent);border-top:1px solid var(--ui-border);border-bottom:1px solid var(--asc-contrast-soft)}
-.ascendTrack{display:flex;align-items:center;padding:24px clamp(24px,8vw,90px);overflow-x:auto;overflow-y:visible;-webkit-overflow-scrolling:touch}
+.ascendTrack{display:flex;align-items:flex-start;padding:28px clamp(24px,8vw,90px) 20px;overflow-x:auto;overflow-y:visible;-webkit-overflow-scrolling:touch}
 .ascendNode{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 26px}
-.ascendNode::before,.ascendNode::after{content:"";position:absolute;top:56px;height:2px;width:26px;background:linear-gradient(90deg,var(--ui-border),var(--asc-contrast-line))}
+.ascendNode::before,.ascendNode::after{content:"";position:absolute;top:55px;height:2px;width:26px;background:linear-gradient(90deg,var(--ui-border),var(--asc-contrast-line))}
 .ascendNode::before{left:0}
 .ascendNode::after{right:0}
 .ascendNode:first-child::before{display:none}
@@ -468,8 +468,7 @@ body.starTheme{
 .ascendNote{font:700 11px/1.25 monospace;color:color-mix(in srgb,var(--ui-accent) 72%,#fff);white-space:nowrap;text-align:center}
 .ascendNode.isMilestone .ascendNote{color:var(--asc-contrast-hi);text-shadow:0 0 8px var(--asc-contrast-line)}
 .ascendNode.isCurrent .ascendNote{color:#fff}
-.ascendLocked{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:210px;min-height:110px;margin-left:10px;padding:14px 18px;border-radius:10px;border:1.5px dashed var(--asc-contrast-line);background:linear-gradient(135deg,var(--asc-contrast-soft),var(--ui-bar));color:#e2e8f0;text-align:center;box-shadow:inset 0 0 18px var(--asc-contrast-soft)}
-.ascendLocked::before{content:"";position:absolute;left:-12px;top:50%;width:12px;height:2px;background:var(--asc-contrast-line)}
+.ascendLocked{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:210px;height:110px;margin-left:0;padding:14px 18px;border-radius:10px;border:1.5px dashed var(--asc-contrast-line);background:linear-gradient(135deg,var(--asc-contrast-soft),var(--ui-bar));color:#e2e8f0;text-align:center;box-shadow:inset 0 0 18px var(--asc-contrast-soft)}
 .ascendLocked svg{width:24px;height:24px;color:var(--asc-contrast);filter:drop-shadow(0 0 6px var(--asc-contrast-glow))}
 .ascendLocked span{font:700 12px/1.35 monospace;color:#cbd5e1}
 .missionList{margin-top:10px;display:grid;gap:8px}

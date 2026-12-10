@@ -119,6 +119,9 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator("#ascendTrack .ascendNode").count() == 6
     assert page.locator("#ascendTrack .ascendNode.isCurrent .ascendDot").count() == 1
     assert "Разблокируйте, чтобы увидеть дальше" in page.locator("#ascendTrack .ascendLocked").inner_text()
+    last_ring = page.locator("#ascendTrack .ascendNode").last.locator(".ascendRing").bounding_box()
+    locked_box = page.locator("#ascendTrack .ascendLocked").bounding_box()
+    assert abs((last_ring["y"] + last_ring["height"] / 2) - (locked_box["y"] + locked_box["height"] / 2)) < 2, (last_ring, locked_box)
     page.click("#ascendBack")
 
     # Missions screen via fleet menu (and NOT inside Pilot modal)
