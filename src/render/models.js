@@ -68,109 +68,6 @@ export function lowerWires(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0
   }
 }
 
-export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0) {
-  const skin = equippedShipSkin();
-  const points = [];
-  const hasRot = Boolean(roll || tilt);
-  const cr = hasRot ? Math.cos(roll) : 1;
-  const sr = hasRot ? Math.sin(roll) : 0;
-  const ct = hasRot ? Math.cos(tilt) : 1;
-  const st = hasRot ? Math.sin(tilt) : 0;
-  for (let i = 0; i < hullXYZ.length; i += 3) {
-    const lx = hullXYZ[i] / 4000;
-    const ly = hullXYZ[i + 1] / 4000;
-    const lz = hullXYZ[i + 2] / 4000;
-    if (hasRot) {
-      const [rx, ry, rz] = rotateLocal(lx, ly, lz, cr, sr, ct, st);
-      points.push([o[0] + rx, o[1] + ry, o[2] + rz]);
-    } else {
-      points.push([o[0] + lx, o[1] + ly, o[2] + lz]);
-    }
-  }
-  const useAtlas = Boolean(state.atlasPixels && !skin.hullTint);
-  for (let i = 0; i < hullPanels.byteLength; i += 9) {
-    const indices = [0, 2, 4, 6].map((offset) => hullPanels.getUint16(i + offset, true));
-    const tile = i / 9;
-    const tx = (tile % 48) * 40 + 4.5;
-    const ty = Math.floor(tile / 48) * 40 + 4.5;
-    const uv = [
-      [tx, ty],
-      [tx + 31, ty],
-      [tx + 31, ty + 31],
-      [tx, ty + 31],
-    ].map(([u, v]) => [u / 2048, v / 2048, -1]);
-    const p = clipFace(
-      indices.map((k) => points[k]),
-      useAtlas ? uv : null
-    );
-    if (p.length >= 3) {
-      let glow = 0;
-      if (underLight) {
-        const localY = indices.reduce((sum, k) => sum + hullXYZ[k * 3 + 1] / 4000, 0) / 4;
-        const localZ = indices.reduce((sum, k) => sum + hullXYZ[k * 3 + 2] / 4000, 0) / 4;
-        const localX = indices.reduce((sum, k) => sum + hullXYZ[k * 3] / 4000, 0) / 4;
-        const proximity = Math.max(
-          ...lowerSockets.map(([x, y, z]) => Math.exp(-((localX - x) ** 2 + (localY - y) ** 2 + (localZ - z) ** 2) / 1.3))
-        );
-        glow = underLight * clamp((0.09 - localY) / 0.30, 0, 1) * (0.035 + 0.12 * proximity);
-      }
-      const baseColor = hullEnamel[hullPanels.getUint8(i + 8)];
-      const color = skin.hullTint ? blendHex(baseColor, skin.hullTint, 0.42) : baseColor;
-      state.faces.push({ p, color, glow });
-    }
-  }
-  lowerWires(o, swayAmount, underLight, roll, tilt);
-  for (const [x, y, z] of hullOutlets) {
-    if (!hasRot) {
-      box(o, x, z - 0.027, 0.25, 0.06, y - 0.034, y + 0.034, skin.nozzle || '#a8fff3');
-      lamp([o[0] + x, o[1] + y, o[2] + z - 0.061]);
-    } else {
-      const [rx, ry, rz] = rotateLocal(x, y, z - 0.061, cr, sr, ct, st);
-      lamp([o[0] + rx, o[1] + ry, o[2] + rz]);
-    }
-  }
-}
-
-export function pilot(o) {
-  const pSkin = equippedPilotSkin();
-  const points = [];
-  for (let i = 0; i < pilotCoords.length; i += 3) {
-    points.push([
-      o[0] + (pilotCoords[i] / 10000) * 1.42,
-      o[1] + (pilotCoords[i + 1] / 10000) * 1.42,
-      o[2] + (pilotCoords[i + 2] / 10000) * 1.42,
-    ]);
-  }
-  for (const [a, b, c, color] of pilotFaces) {
-    poly([points[a], points[b], points[c]], pSkin.tint ? blendHex(color, pSkin.tint, 0.38) : color);
-  }
-}
-
-export function cover(which) {
-  const rx = which === 1 ? 2.12 : 2.67;
-  const rz = which === 1 ? 4.22 : 3.45;
-  const height = which === 1 ? 1.62 : 1.98;
-  const vertex = (i, k) => {
-    const a = (TAU * i) / 48;
-    const t = k / 12;
-    const ripple = Math.cos(18 * a + 0.65 * Math.sin(a * 3)) * 0.044 * (1 - t);
-    const width = (1 + ripple) * Math.cos((t * Math.PI) / 2) * (0.99 + 0.07 * Math.sin(t * Math.PI));
-    return [
-      rx * width * Math.cos(a),
-      HANGAR_FLOOR + 0.03 + height * Math.sin((t * Math.PI) / 2) + 0.032 * (1 - t) * Math.cos(15 * a),
-      rz * width * Math.sin(a),
-    ];
-  };
-  for (let i = 0; i < 48; i++) {
-    for (let k = 0; k < 12; k++) {
-      const a = ((i + 0.5) * TAU) / 48;
-      const shade = 0.71 + 0.16 * Math.cos(a + 0.8) + 0.11 * Math.sin(18 * a) * (1 - k / 12) + (0.15 * k) / 12;
-      poly([vertex(i, k), vertex(i + 1, k), vertex(i + 1, k + 1), vertex(i, k + 1)], tint('#919099', shade));
-    }
-  }
-  return height;
-}
-
 const HULL_PANEL_COUNT = hullPanels.byteLength / 9;
 const HULL_PANEL_UVS = Array.from({ length: HULL_PANEL_COUNT }, (_, tile) => {
   const tx = (tile % 48) * 40 + 4.5;
@@ -183,9 +80,9 @@ const HULL_PANEL_UVS = Array.from({ length: HULL_PANEL_COUNT }, (_, tile) => {
   ];
 });
 
-const RIVAL_SPECS = [
+const BODYKIT_SPECS = [
   {
-    // 0: Вега — Wide broad-shouldered gold/amber-bronze muscle delta
+    // 0: Самосбор: Вега — Wide broad-shouldered gold/amber-bronze muscle delta
     tint: '#d6a238',
     accent: '#8c6622',
     dark: '#262328',
@@ -201,7 +98,7 @@ const RIVAL_SPECS = [
     },
   },
   {
-    // 1: Ион — Elongated razor-sleek cobalt-sapphire needle interceptor
+    // 1: Самосбор: Ион — Elongated razor-sleek cobalt-sapphire needle interceptor
     tint: '#3474e0',
     accent: '#1e468f',
     dark: '#1d222e',
@@ -216,7 +113,7 @@ const RIVAL_SPECS = [
     },
   },
   {
-    // 2: Эхо — Aggressive flared-wing emerald-jade twin-tail viper
+    // 2: Самосбор: Эхо — Aggressive flared-wing emerald-jade twin-tail viper
     tint: '#29ab77',
     accent: '#1b6e4e',
     dark: '#1e2726',
@@ -232,7 +129,7 @@ const RIVAL_SPECS = [
   },
 ];
 
-const RIVAL_HULL_VERTS = RIVAL_SPECS.map((spec) => {
+const BODYKIT_VERTS = BODYKIT_SPECS.map((spec) => {
   const out = new Float32Array(hullXYZ.length);
   for (let i = 0; i < hullXYZ.length; i += 3) {
     const [mx, my, mz] = spec.morph(hullXYZ[i] / 4000, hullXYZ[i + 1] / 4000, hullXYZ[i + 2] / 4000);
@@ -309,10 +206,9 @@ function addLocalBox(xf, cx, cy, cz, hx, hy, hz, col, glow = 0) {
   }
 }
 
-export function rivalShip(o, index, roll = 0, tilt = 0, swayAmount = 1) {
-  const idx = ((index % 3) + 3) % 3;
-  const spec = RIVAL_SPECS[idx];
-  const verts = RIVAL_HULL_VERTS[idx];
+function drawBodyKitShip(o, kitIndex, swayAmount, underLight, roll, tilt) {
+  const spec = BODYKIT_SPECS[kitIndex];
+  const verts = BODYKIT_VERTS[kitIndex];
   const hasRot = Boolean(roll || tilt);
   const cr = hasRot ? Math.cos(roll) : 1;
   const sr = hasRot ? Math.sin(roll) : 0;
@@ -329,8 +225,8 @@ export function rivalShip(o, index, roll = 0, tilt = 0, swayAmount = 1) {
     points[k] = xf(verts[i], verts[i + 1], verts[i + 2]);
   }
 
-  const atlasSlot = idx + 1;
-  const useAtlas = Boolean(state.rivalAtlasPixels[idx]);
+  const atlasSlot = kitIndex + 1;
+  const useAtlas = Boolean(state.rivalAtlasPixels[kitIndex]);
   for (let i = 0, tile = 0; i < hullPanels.byteLength; i += 9, tile++) {
     const k0 = hullPanels.getUint16(i, true);
     const k1 = hullPanels.getUint16(i + 2, true);
@@ -338,15 +234,23 @@ export function rivalShip(o, index, roll = 0, tilt = 0, swayAmount = 1) {
     const k3 = hullPanels.getUint16(i + 6, true);
     const p = clipFace([points[k0], points[k1], points[k2], points[k3]], useAtlas ? HULL_PANEL_UVS[tile] : null);
     if (p.length >= 3) {
+      let glow = 0;
+      if (underLight) {
+        const localX = (verts[k0 * 3] + verts[k1 * 3] + verts[k2 * 3] + verts[k3 * 3]) / 4;
+        const localY = (verts[k0 * 3 + 1] + verts[k1 * 3 + 1] + verts[k2 * 3 + 1] + verts[k3 * 3 + 1]) / 4;
+        const localZ = (verts[k0 * 3 + 2] + verts[k1 * 3 + 2] + verts[k2 * 3 + 2] + verts[k3 * 3 + 2]) / 4;
+        const proximity = Math.max(
+          ...lowerSockets.map(([x, y, z]) => Math.exp(-((localX - x) ** 2 + (localY - y) ** 2 + (localZ - z) ** 2) / 1.3))
+        );
+        glow = underLight * clamp((0.09 - localY) / 0.30, 0, 1) * (0.035 + 0.12 * proximity);
+      }
       const baseColor = hullEnamel[hullPanels.getUint8(i + 8)];
       const color = useAtlas ? baseColor : blendHex(baseColor, spec.tint, 0.56);
-      state.faces.push({ p, color, glow: 0, atlas: atlasSlot });
+      state.faces.push({ p, color, glow, atlas: atlasSlot });
     }
   }
 
-  // Bespoke Samobsbor-family aerodynamic kitbash per rival model
-  if (idx === 0) {
-    // Вега: muscular outward-canted wingtip winglets + streamlined side intake cowls
+  if (kitIndex === 0) {
     for (const side of [-1, 1]) {
       addAeroFin(
         xf,
@@ -361,8 +265,7 @@ export function rivalShip(o, index, roll = 0, tilt = 0, swayAmount = 1) {
       );
       addLocalBox(xf, side * 1.44, -0.02, -1.28, 0.16, 0.09, 0.56, spec.dark);
     }
-  } else if (idx === 1) {
-    // Ион: swept central dorsal stabilizer keel fin + forward needle canards + tapered afterburner shrouds
+  } else if (kitIndex === 1) {
     addVerticalFin(
       xf,
       [0, 0.38, -0.72],
@@ -389,7 +292,6 @@ export function rivalShip(o, index, roll = 0, tilt = 0, swayAmount = 1) {
       addLocalBox(xf, side * 1.12, 0.23, -2.94, 0.15, 0.085, 0.16, spec.dark);
     }
   } else {
-    // Эхо: dual angled V-tail vertical stabilizers + forward twin viper chin strakes
     for (const side of [-1, 1]) {
       addVerticalFin(
         xf,
@@ -416,16 +318,137 @@ export function rivalShip(o, index, roll = 0, tilt = 0, swayAmount = 1) {
     }
   }
 
-  // Swaying underside cables (skip when far away for performance)
-  if (Math.abs(o[2]) < 110) {
-    lowerWires(o, swayAmount, 0, roll, tilt);
-  }
-
-  // Sculpted rear engine outlets & themed plasma glow lamps
+  lowerWires(o, swayAmount, underLight, roll, tilt);
   for (const [ox, oy, oz] of hullOutlets) {
     const [mx, my, mz] = spec.morph(ox, oy, oz);
-    const tailZ = idx === 1 ? mz - 0.12 : mz - 0.03;
+    const tailZ = kitIndex === 1 ? mz - 0.12 : mz - 0.03;
     addLocalBox(xf, mx, my, tailZ, 0.14, 0.045, 0.04, spec.nozzle, 0.65);
     lamp(xf(mx, my, tailZ - 0.055), spec.lampPalette);
+  }
+}
+
+export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0) {
+  const skin = equippedShipSkin();
+  if (typeof skin.bodyKit === 'number' && BODYKIT_SPECS[skin.bodyKit]) {
+    drawBodyKitShip(o, skin.bodyKit, swayAmount, underLight, roll, tilt);
+    return;
+  }
+  const points = [];
+  const hasRot = Boolean(roll || tilt);
+  const cr = hasRot ? Math.cos(roll) : 1;
+  const sr = hasRot ? Math.sin(roll) : 0;
+  const ct = hasRot ? Math.cos(tilt) : 1;
+  const st = hasRot ? Math.sin(tilt) : 0;
+  for (let i = 0; i < hullXYZ.length; i += 3) {
+    const lx = hullXYZ[i] / 4000;
+    const ly = hullXYZ[i + 1] / 4000;
+    const lz = hullXYZ[i + 2] / 4000;
+    if (hasRot) {
+      const [rx, ry, rz] = rotateLocal(lx, ly, lz, cr, sr, ct, st);
+      points.push([o[0] + rx, o[1] + ry, o[2] + rz]);
+    } else {
+      points.push([o[0] + lx, o[1] + ly, o[2] + lz]);
+    }
+  }
+  const useAtlas = Boolean(state.atlasPixels && !skin.hullTint);
+  for (let i = 0, tile = 0; i < hullPanels.byteLength; i += 9, tile++) {
+    const indices = [0, 2, 4, 6].map((offset) => hullPanels.getUint16(i + offset, true));
+    const p = clipFace(
+      indices.map((k) => points[k]),
+      useAtlas ? HULL_PANEL_UVS[tile] : null
+    );
+    if (p.length >= 3) {
+      let glow = 0;
+      if (underLight) {
+        const localY = indices.reduce((sum, k) => sum + hullXYZ[k * 3 + 1] / 4000, 0) / 4;
+        const localZ = indices.reduce((sum, k) => sum + hullXYZ[k * 3 + 2] / 4000, 0) / 4;
+        const localX = indices.reduce((sum, k) => sum + hullXYZ[k * 3] / 4000, 0) / 4;
+        const proximity = Math.max(
+          ...lowerSockets.map(([x, y, z]) => Math.exp(-((localX - x) ** 2 + (localY - y) ** 2 + (localZ - z) ** 2) / 1.3))
+        );
+        glow = underLight * clamp((0.09 - localY) / 0.30, 0, 1) * (0.035 + 0.12 * proximity);
+      }
+      const baseColor = hullEnamel[hullPanels.getUint8(i + 8)];
+      const color = skin.hullTint ? blendHex(baseColor, skin.hullTint, 0.42) : baseColor;
+      state.faces.push({ p, color, glow });
+    }
+  }
+  lowerWires(o, swayAmount, underLight, roll, tilt);
+  for (const [x, y, z] of hullOutlets) {
+    if (!hasRot) {
+      box(o, x, z - 0.027, 0.25, 0.06, y - 0.034, y + 0.034, skin.nozzle || '#a8fff3');
+      lamp([o[0] + x, o[1] + y, o[2] + z - 0.061]);
+    } else {
+      const [rx, ry, rz] = rotateLocal(x, y, z - 0.061, cr, sr, ct, st);
+      lamp([o[0] + rx, o[1] + ry, o[2] + rz]);
+    }
+  }
+}
+
+export function pilot(o) {
+  const pSkin = equippedPilotSkin();
+  const points = [];
+  for (let i = 0; i < pilotCoords.length; i += 3) {
+    points.push([
+      o[0] + (pilotCoords[i] / 10000) * 1.42,
+      o[1] + (pilotCoords[i + 1] / 10000) * 1.42,
+      o[2] + (pilotCoords[i + 2] / 10000) * 1.42,
+    ]);
+  }
+  for (const [a, b, c, color] of pilotFaces) {
+    poly([points[a], points[b], points[c]], pSkin.tint ? blendHex(color, pSkin.tint, 0.38) : color);
+  }
+}
+
+export function cover(which) {
+  const rx = which === 1 ? 2.12 : 2.67;
+  const rz = which === 1 ? 4.22 : 3.45;
+  const height = which === 1 ? 1.62 : 1.98;
+  const vertex = (i, k) => {
+    const a = (TAU * i) / 48;
+    const t = k / 12;
+    const ripple = Math.cos(18 * a + 0.65 * Math.sin(a * 3)) * 0.044 * (1 - t);
+    const width = (1 + ripple) * Math.cos((t * Math.PI) / 2) * (0.99 + 0.07 * Math.sin(t * Math.PI));
+    return [
+      rx * width * Math.cos(a),
+      HANGAR_FLOOR + 0.03 + height * Math.sin((t * Math.PI) / 2) + 0.032 * (1 - t) * Math.cos(15 * a),
+      rz * width * Math.sin(a),
+    ];
+  };
+  for (let i = 0; i < 48; i++) {
+    for (let k = 0; k < 12; k++) {
+      const a = ((i + 0.5) * TAU) / 48;
+      const shade = 0.71 + 0.16 * Math.cos(a + 0.8) + 0.11 * Math.sin(18 * a) * (1 - k / 12) + (0.15 * k) / 12;
+      poly([vertex(i, k), vertex(i + 1, k), vertex(i + 1, k + 1), vertex(i, k + 1)], tint('#919099', shade));
+    }
+  }
+  return height;
+}
+
+export function rivalShip(o, index) {
+  const color = RIVAL_COLORS[index];
+  let outline;
+  if (index === 0) {
+    outline = Array.from({ length: 32 }, (_, i) => [1.79 * Math.cos((i * TAU) / 32), 2.68 * Math.sin((i * TAU) / 32)]);
+  } else if (index === 1) {
+    outline = [[-1.42, -2.62], [1.42, -2.62], [1.05, -0.3], [0.39, 2.68], [0.12, 3.65], [-0.12, 3.65], [-0.39, 2.68], [-1.05, -0.3]];
+  } else {
+    outline = [[-1.59, -2.51], [1.59, -2.51], [1.83, -2.14], [1.83, 0.68], [1.13, 1.41], [0, 3.50], [-1.13, 1.41], [-1.83, 0.68], [-1.83, -2.14]];
+  }
+  const top = index === 1 ? 0.26 : 0.44;
+  hull(o, outline, -0.21, 0.08, '#30323a', 0.99);
+  hull(o, outline, 0.08, top, color, 0.9);
+  if (index === 2) {
+    const tip = [o[0], o[1] + 0.09, o[2] + 3.52];
+    const ridge = [o[0], o[1] + 0.64, o[2] + 1.02];
+    for (const side of [-1, 1]) {
+      poly([[o[0] + side * 0.68, o[1] + top, o[2] + 1.12], ridge, tip], side < 0 ? '#8ac4a2' : '#497d66');
+    }
+  }
+  orb(o, 0, top, index === 1 ? 0.10 : -0.16, index === 2 ? 0.70 : 0.48, index === 1 ? 0.24 : 0.41, index === 1 ? 1.70 : 1.25, '#344956');
+  for (const side of [-1, 1]) {
+    box(o, side * 1.31, -2.17, 0.36, 0.60, -0.07, 0.25, '#41424a', 0.90);
+    box(o, side * 1.31, -2.475, 0.23, 0.045, 0.02, 0.16, '#9effe9');
+    lamp([o[0] + side * 1.31, o[1] + 0.1, o[2] - 2.51]);
   }
 }
