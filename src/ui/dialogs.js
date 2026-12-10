@@ -1,12 +1,16 @@
 import { clamp } from '../core/math.js';
 import { save } from '../core/storage.js';
 import { state } from '../core/state.js';
-import { REACTION_GUIDES } from '../data/constants.js';
+import { REACTION_GUIDES, SHIP_UPGRADES } from '../data/constants.js';
 import {
   laintWallet,
   reactionTicks,
+  playerStats,
+  upgradeShip,
   secondsText,
   moneyText,
+  formatRaceTime,
+  recordBestTime,
   purchaseGuide,
   studyGuide,
   awardLaints,
@@ -214,19 +218,52 @@ export function drawPilotPreview() {
   }
 }
 
+function attachShipUpgrades() {
+  const list = document.createElement('section');
+  list.className = 'guideInventory';
+  const rows = SHIP_UPGRADES.map((spec) => {
+    const lvl = laintWallet.upgrades[spec.key] ?? 0;
+    const maxed = lvl >= spec.prices.length;
+    const price = maxed ? 0 : spec.prices[lvl];
+    return (
+      '<div class="guideItem"><div><b>' +
+      spec.title +
+      ' · ур. ' +
+      lvl +
+      '/' +
+      spec.prices.length +
+      '</b><small>' +
+      spec.desc +
+      '</small></div><button data-upgrade="' +
+      spec.key +
+      '" ' +
+      (maxed || laintWallet.balance < price ? 'disabled' : '') +
+      '>' +
+      (maxed ? 'МАКС' : moneyText(price)) +
+      '</button></div>'
+    );
+  }).join('');
+  list.innerHTML = '<h3>Тюнинг лайнлида · баланс ' + moneyText(laintWallet.balance) + '</h3>' + rows;
+  list.onclick = (e) => {
+    const button = e.target.closest('[data-upgrade]');
+    if (button && upgradeShip(button.dataset.upgrade)) tuning('ship');
+  };
+  $('content').append(list);
+}
+
 export function tuning(tab = 'ship') {
   if (state.phase !== 'garage' || state.bay !== 0) return;
   const shipTab = tab === 'ship';
+  const stats = playerStats();
   const story = shipTab
     ? 'Свой первый лайнлид Rill собрал вместе с другом. За основу взяли старый транспорт, который Дорожное министерство списало в плачевном состоянии. Он готов развалиться в любой момент, но Rill им дорожит. Именно на нём он выиграл свою первую гонку.'
     : 'Загадочный гонщик, чья личность остаётся тайной для всех. Rill ворвался в мир гонок на самосборном лайнлиде и поразил всех своим мастерством.';
   const values = shipTab
     ? [
         ['Масса', '15 т'],
-        ['Предельная скорость', '900 км/ч'],
-        ['Разгон до максимума', '30 с'],
-        ['Прямой манёвр', '1 с'],
-        ['Диагональный манёвр', '1,5 с'],
+        ['Предельная скорость', stats.maxKmh + ' км/ч'],
+        ['Разгон до максимума', stats.accelerationTime + ' с'],
+        ['Маневренность', '+' + Math.round((stats.maneuverBoost - 1) * 100) + '%'],
       ]
     : [['Пауза реакции', secondsText(reactionTicks())]];
   modal(
@@ -248,6 +285,7 @@ export function tuning(tab = 'ship') {
     openPilotPreview();
   } else {
     state.pilotView = null;
+    attachShipUpgrades();
   }
   $('st').onclick = () => tuning();
   $('pt').onclick = () => tuning('pilot');
@@ -335,6 +373,10 @@ export function result() {
     return;
   }
   const { race, bots } = state;
+  const cleanRun = (race.barrierHits ?? 0) === 0;
+  const record = recordBestTime(race);
+  const recordNote = record.isNew ? ' · НОВЫЙ РЕКОРД!' : ' · Рекорд ' + formatRaceTime(record.best);
+  const cleanNote = cleanRun ? ' (чистый заезд +30%)' : '';
   if (race.kind === 'fork') {
     const small = race.branch === 'small';
     const destination = small ? 'Космические палисадники' : 'Ньевинские колонии';
@@ -346,9 +388,14 @@ export function result() {
         (small ? '' : 'colonies') +
         '">' +
         destination +
+        '</p><p>Время ' +
+        formatRaceTime(race.time) +
+        recordNote +
         '</p><div class="arrival-reward"><span class="laint-chip" aria-hidden="true"></span>+' +
         earned +
-        ' лайнтов</div><div class="row"><button class="primary" id="again">Повторить</button><button id="back">В ангар</button></div>',
+        ' лайнтов' +
+        cleanNote +
+        '</div><div class="row"><button class="primary" id="again">Повторить</button><button id="back">В ангар</button></div>',
       false
     );
     $('again').onclick = restartRace;
@@ -442,7 +489,7 @@ export function result() {
     windowCard('sys1', 'SYS:/BROADCAST', 'СИГНАЛ ПОЛУЧЕН · ЛИДЕР ЗАФИКСИРОВАН'),
     windowCard('sys2', 'NET:/FINISH', 'ПРОТОКОЛ ГОНКИ СИНХРОНИЗИРОВАН'),
   ].join('');
-  const details = 'Место ' + rank + ' из ' + standings.length + ' · Время ' + time;
+  const details = 'Место ' + rank + ' из ' + standings.length + ' · Время ' + time + recordNote;
   const advancement = rank <= 3 ? '<div class="finish-advance" role="status">Rill прошел в следующий тур</div>' : '';
   modal(
     '<div class="finish-desktop">' +
@@ -456,7 +503,9 @@ export function result() {
       details +
       '</p><div class="finish-reward"><span class="laint-chip" aria-hidden="true"></span>+' +
       earned +
-      ' лайнтов</div><div class="finish-actions"><button class="primary" id="again">ПОВТОРИТЬ</button><button id="back">В АНГАР</button></div></section></div>',
+      ' лайнтов' +
+      cleanNote +
+      '</div><div class="finish-actions"><button class="primary" id="again">ПОВТОРИТЬ</button><button id="back">В АНГАР</button></div></section></div>',
     false
   );
   const congrats = document.createElement('div');

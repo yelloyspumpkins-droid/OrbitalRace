@@ -21,7 +21,7 @@ import {
   playFinishSfx,
   playBarrierWarningSfx,
 } from '../audio/sound.js';
-import { reactionTicks, newRaceId } from './economy.js';
+import { reactionTicks, newRaceId, playerStats } from './economy.js';
 import {
   playerProfile,
   profile,
@@ -147,6 +147,7 @@ export function startGame(resume = false) {
       rookie: kind === 'orbit' && state.wins === 0,
       branch: null,
       choice: 'large',
+      barrierHits: 0,
     };
     state.player = vehicle(0, 0, 0);
     state.bots = kind === 'orbit' ? [vehicle(-1, 0, 0), vehicle(1, 0, 0), vehicle(0, 1, 0)] : [];
@@ -258,6 +259,7 @@ export function hitField() {
 export function hitBarrier() {
   state.collisionNoticeTimer = 1.15;
   if (state.barrierHitCool > 0) return;
+  if (state.race) state.race.barrierHits = (state.race.barrierHits ?? 0) + 1;
   state.player.v *= 0.8;
   state.player.driveSpeed = (state.player.driveSpeed ?? state.player.v) * 0.8;
   state.barrierHitCool = 0.45;
@@ -419,12 +421,13 @@ export function tick(dt) {
   if (state.phase !== 'race') return;
 
   const { race, player, bots } = state;
+  const stats = playerStats();
   race.time += dt;
-  const target = (playerProfile.maxSpeed * race.gas) / 100;
-  const acc = playerProfile.maxSpeed / playerProfile.accelerationTime;
+  const target = (stats.maxSpeed * race.gas) / 100;
+  const acc = stats.maxSpeed / stats.accelerationTime;
   const old = [player, ...bots].map((v) => [v.x * LANE, v.y * LEVEL, v.z]);
   advance(player, target, acc, 4.2, dt);
-  stepFreeMove(player, state.steer.x, state.steer.y, dt, race, reactionTicks() / 10000);
+  stepFreeMove(player, state.steer.x, state.steer.y, dt, race, reactionTicks() / 10000, stats.maneuverBoost);
 
   const bankBlend = 1 - Math.exp(-10 * dt);
   state.shipRoll = mix(state.shipRoll, clamp(-(player.vx ?? 0) * 0.24, -0.32, 0.32), bankBlend);

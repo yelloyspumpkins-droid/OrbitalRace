@@ -255,7 +255,7 @@ def run_target_suite(browser, label: str, url: str):
     assert "ПОБЕДА!" in page.locator("#content .finish-main h2").inner_text()
     assert page.locator("#finishBackgroundScreens .finish-window").count() == 10
     assert page.locator("#finishShipForeground").count() == 1
-    assert page.evaluate("window.__ORBITAL_RACE__.laintWallet.balance") == 120
+    assert page.evaluate("window.__ORBITAL_RACE__.laintWallet.balance") == 256
 
     # Barrier collision -> 20% speed slowdown, stays in race (no explosion)
     page.click("#again")

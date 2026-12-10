@@ -79,7 +79,7 @@ export function stepMove(v, dt, cooldownSeconds = 0.25) {
   }
 }
 
-export function stepFreeMove(v, steerX, steerY, dt, race, reactionSeconds = 0.24) {
+export function stepFreeMove(v, steerX, steerY, dt, race, reactionSeconds = 0.24, maneuverBoost = 1) {
   let sx = clamp(steerX, -1, 1);
   let sy = clamp(steerY, -1, 1);
   const mag = Math.hypot(sx, sy);
@@ -87,7 +87,7 @@ export function stepFreeMove(v, steerX, steerY, dt, race, reactionSeconds = 0.24
     sx /= mag;
     sy /= mag;
   }
-  const maxRate = 1.35;
+  const maxRate = 1.35 * maneuverBoost;
   const response = clamp(5.5 + (0.24 - reactionSeconds) * 18, 5.5, 11);
   const blend = 1 - Math.exp(-response * dt);
   v.vx = mix(v.vx ?? 0, sx * maxRate, blend);

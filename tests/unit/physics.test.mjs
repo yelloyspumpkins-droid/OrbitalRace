@@ -7,6 +7,9 @@ import { savedRace, save, read } from '../../src/core/storage.js';
 import {
   laintWallet,
   reactionTicks,
+  playerStats,
+  upgradeShip,
+  recordBestTime,
   laintReward,
   purchaseGuide,
   studyGuide,
@@ -172,29 +175,52 @@ test('traffic generates 30 highway vehicles with profileIndex within bounds', ()
   }
 });
 
-test('economy rewards, guide purchase, and study reduce reaction ticks', () => {
-  assert.equal(laintReward('fork', 15000, 1, 1), 15);
-  assert.equal(laintReward('orbit', 15000, 1, 4), 20);
-  assert.equal(laintReward('orbit', 60000, 1, 4), 50);
-  assert.equal(laintReward('highway', 20000, 1, 31), 20);
-  assert.equal(laintReward('highway', 20000, 31, 31), 10);
+test('economy rewards, clean-run bonus, guide purchase, ship upgrades, and best-time records', () => {
+  assert.equal(laintReward('fork', 15000, 1, 1, false), 100);
+  assert.equal(laintReward('fork', 30000, 1, 1, false), 180);
+  assert.equal(laintReward('orbit', 15000, 1, 4, false), 120);
+  assert.equal(laintReward('orbit', 15000, 1, 4, true), 156);
+  assert.equal(laintReward('orbit', 60000, 1, 4, false), 320);
+  assert.equal(laintReward('highway', 20000, 1, 31, false), 140);
+  assert.equal(laintReward('highway', 20000, 31, 31, false), 50);
 
   const origBalance = laintWallet.balance;
   const origReaction = laintWallet.rillReaction;
   const origGuides = [...laintWallet.guides];
+  const origUpgrades = { ...laintWallet.upgrades };
+  const origBest = { ...laintWallet.bestTimes };
   try {
-    laintWallet.balance = 500;
+    laintWallet.balance = 100;
     assert.equal(purchaseGuide(0), false);
-    laintWallet.balance = 100000;
+    laintWallet.balance = 150;
     assert.equal(purchaseGuide(0), true);
     assert.equal(laintWallet.balance, 0);
     assert.equal(laintWallet.guides[0], origGuides[0] + 1);
     assert.equal(studyGuide(0), true);
-    assert.equal(reactionTicks(), BASE_REACTION - (origReaction + 1));
+    assert.equal(reactionTicks(), BASE_REACTION - (origReaction + 80));
+
+    // Ship upgrade test
+    laintWallet.upgrades.engine = 0;
+    laintWallet.balance = 200;
+    const beforeKmh = playerStats().maxKmh;
+    assert.equal(upgradeShip('engine'), true);
+    assert.equal(laintWallet.balance, 0);
+    assert.equal(playerStats().maxKmh, beforeKmh + 15);
+
+    // Track record test
+    delete laintWallet.bestTimes['orbit-15000'];
+    const r1 = recordBestTime({ kind: 'orbit', length: 15000, time: 92.5 });
+    assert.equal(r1.isNew, true);
+    assert.equal(r1.best, 92.5);
+    const r2 = recordBestTime({ kind: 'orbit', length: 15000, time: 95.0 });
+    assert.equal(r2.isNew, false);
+    assert.equal(r2.best, 92.5);
   } finally {
     laintWallet.balance = origBalance;
     laintWallet.rillReaction = origReaction;
     laintWallet.guides = origGuides;
+    laintWallet.upgrades = origUpgrades;
+    laintWallet.bestTimes = origBest;
   }
 });
 

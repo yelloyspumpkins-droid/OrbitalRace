@@ -29,11 +29,32 @@ export const ALIAS_TAILS = ['7', '404', 'X', '9', '_77', '-13', '_VX', '_0', '-K
 export const BASE_REACTION = 2400;
 
 export const REACTION_GUIDES = [
-  { title: 'Руководство из подворотни', ticks: 1, price: 100000 },
-  { title: 'Сомнительное руководство', ticks: 5, price: 1000000 },
-  { title: 'Руководство для чайников', ticks: 9, price: 10000000 },
-  { title: 'Руководство гонщика', ticks: 30, price: 1000000000 },
-  { title: 'Руководство из легенд', ticks: 80, price: 100000000000 },
+  { title: 'Руководство из подворотни', ticks: 80, price: 150 },
+  { title: 'Сомнительное руководство', ticks: 180, price: 400 },
+  { title: 'Руководство для чайников', ticks: 320, price: 900 },
+  { title: 'Руководство гонщика', ticks: 550, price: 2000 },
+  { title: 'Руководство из легенд', ticks: 900, price: 4500 },
+];
+
+export const SHIP_UPGRADES = [
+  {
+    key: 'engine',
+    title: 'Двигатель',
+    desc: '+15 км/ч к макс. скорости',
+    prices: [200, 450, 850, 1500, 2500],
+  },
+  {
+    key: 'booster',
+    title: 'Форсаж',
+    desc: '−2 с к разгону до максимума',
+    prices: [180, 400, 750, 1300, 2200],
+  },
+  {
+    key: 'thrusters',
+    title: 'Маневровые сопла',
+    desc: '+12% к скорости перестроения',
+    prices: [160, 350, 680, 1200, 2000],
+  },
 ];
 
 export const HANGAR_LIGHTS = {
