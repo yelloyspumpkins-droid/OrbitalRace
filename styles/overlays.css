@@ -368,7 +368,7 @@ body.inGarage #fleetMenu{position:fixed;top:calc(max(10px,env(safe-area-inset-to
 .shopCardHead{text-align:center}
 .shopCardHead h3{margin:0 0 6px;font:900 clamp(17px,2.1vw,24px)/1.12 Arial,sans-serif;text-transform:uppercase;letter-spacing:.03em;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.75)}
 .shopCardHead p{margin:0;font:600 clamp(11px,1.35vw,14px)/1.25 monospace;color:#bae6fd}
-.shopCardArt{flex:1;min-height:130px;margin:12px 0;border-radius:8px;background-size:cover;background-position:center;border:1px solid rgba(125,211,252,.22);box-shadow:inset 0 0 24px rgba(2,6,18,.55)}
+.shopCardArt{flex:0 0 auto;width:78%;max-width:236px;aspect-ratio:4/3;margin:auto;border-radius:10px;background-color:#071426;background-size:contain;background-repeat:no-repeat;background-position:center;border:1px solid rgba(125,211,252,.22);box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 0 18px rgba(2,6,18,.45)}
 .shopCardArt.art-engine{background-image:url("../assets/images/shop-engine.jpg")}
 .shopCardArt.art-booster{background-image:url("../assets/images/shop-booster.jpg")}
 .shopCardArt.art-thrusters{background-image:url("../assets/images/shop-thrusters.jpg")}
