@@ -16,8 +16,11 @@ import {
   syncTheme,
   modeOptions,
   selectBay,
+  currentBaseBayId,
+  focusBaseOnBay,
 } from './dom.js';
-import { tuning, pause, help, showGuideShop, showAscension, showMissions, showSaveTransfer } from './dialogs.js';
+import { laintWallet } from '../game/economy.js';
+import { tuning, pause, help, showGuideShop, showAscension, showMissions, showSaveTransfer, showHangarMap } from './dialogs.js';
 
 const SENS_LEVELS = [
   { val: 0.7, label: '70% (плавная)' },
@@ -65,12 +68,13 @@ export function bindInputs() {
     if (!page) return;
     closeFleet();
     $('fleetToggle').focus();
+    if (page === 'hangar') showHangarMap();
     if (page === 'shop') showGuideShop();
     if (page === 'ascend') showAscension();
     if (page === 'missions') showMissions();
     if (page === 'routes') $('routes').showModal();
     if (page === 'pilots' || page === 'ships') {
-      if (state.bay !== 0) selectBay(state.bay === 1 ? -1 : 1);
+      if (!currentBaseBayId()) focusBaseOnBay(laintWallet.activeBay || 'alpha-1');
       tuning(page === 'pilots' ? 'pilot' : 'ship');
     }
   };

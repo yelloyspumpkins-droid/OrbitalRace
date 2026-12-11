@@ -223,9 +223,10 @@ export function initMeshRenderer() {
     for (let s = 0; s < 3; s++) {
       ensureCoating(s + 1, rivalAtlasImages[s], rivalAtlasPixels[s]);
     }
-    if (layer.width !== canvas.width || layer.height !== canvas.height) {
-      layer.width = canvas.width;
-      layer.height = canvas.height;
+    const targetCanvas = ctx.canvas || canvas;
+    if (layer.width !== targetCanvas.width || layer.height !== targetCanvas.height) {
+      layer.width = targetCanvas.width;
+      layer.height = targetCanvas.height;
     }
     gl.viewport(0, 0, layer.width, layer.height);
     gl.clearColor(0, 0, 0, 0);
@@ -315,7 +316,7 @@ export function paint() {
   const { canvas, ctx, W, H, phase, focal } = state;
   const hardware = drawHardware && drawHardware();
   const scale =
-    ctx.canvas.id === 'pilotPortrait'
+    ctx.canvas !== canvas
       ? ctx.canvas.width / W
       : phase === 'garage'
         ? Math.max(2, canvas.width / W)

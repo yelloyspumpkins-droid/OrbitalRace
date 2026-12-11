@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { TAU, clamp, mix, smooth, random, setSeed } from '../../src/core/math.js';
-import { LANE, LEVEL, FORK_AT, VALID_RACE_LENGTHS, BASE_REACTION } from '../../src/data/constants.js';
+import { LANE, LEVEL, FORK_AT, VALID_RACE_LENGTHS, BASE_REACTION, HANGAR_SECTORS, HANGAR_BAYS } from '../../src/data/constants.js';
 import { savedRace, save, read } from '../../src/core/storage.js';
 import {
   laintWallet,
   xpForLevel,
   pilotRank,
+  milestoneBonusLabel,
   grantXp,
   awardRaceXp,
   rivalDifficultyFactor,
@@ -16,6 +17,8 @@ import {
   activeContract,
   exportSaveData,
   importSaveData,
+  useHangarKey,
+  selectHangarBay,
   reactionTicks,
   playerStats,
   upgradeShip,
@@ -398,6 +401,44 @@ test('dynamic difficulty scaling, skins, repeatable contracts, and save export/i
     assert.equal(laintWallet.level, 2);
     assert.equal(res.wins, 4);
     assert.equal(importSaveData('{bad json').ok, false);
+  } finally {
+    importSaveData(origJson);
+  }
+});
+
+test('hangar 5x5 sectors, level 5/15/25 hangar keys, and random placeholder unlock', () => {
+  assert.equal(HANGAR_SECTORS.length, 4);
+  assert.equal(HANGAR_BAYS.length, 100);
+  assert.equal(HANGAR_BAYS[0].id, 'alpha-1');
+  assert.equal(HANGAR_BAYS[0].isStarter, true);
+  assert.ok(HANGAR_BAYS.slice(1).every((b) => b.isPlaceholder));
+
+  assert.equal(milestoneBonusLabel(5), 'Ключ от ангара');
+  assert.equal(milestoneBonusLabel(15), 'Ключ от ангара');
+  assert.equal(milestoneBonusLabel(25), 'Ключ от ангара');
+
+  const origJson = exportSaveData({ wins: 0 });
+  try {
+    laintWallet.unlockedBays = ['alpha-1'];
+    laintWallet.activeBay = 'alpha-1';
+    laintWallet.hangarKeys = 0;
+
+    for (const targetLvl of [5, 15, 25]) {
+      laintWallet.level = targetLvl - 1;
+      laintWallet.xp = 0;
+      const res = grantXp(xpForLevel(targetLvl - 1));
+      assert.equal(laintWallet.level, targetLvl);
+      assert.ok(res.bonusItems.includes('Ключ от ангара'));
+    }
+    assert.equal(laintWallet.hangarKeys, 3);
+
+    assert.equal(selectHangarBay('beta-7'), false);
+    const unlocked1 = useHangarKey(() => 0.42);
+    assert.ok(unlocked1 && unlocked1.id !== 'alpha-1' && unlocked1.isPlaceholder);
+    assert.equal(laintWallet.hangarKeys, 2);
+    assert.equal(laintWallet.unlockedBays.includes(unlocked1.id), true);
+    assert.equal(selectHangarBay(unlocked1.id), true);
+    assert.equal(laintWallet.activeBay, unlocked1.id);
   } finally {
     importSaveData(origJson);
   }

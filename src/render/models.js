@@ -1,9 +1,9 @@
 import { TAU, clamp } from '../core/math.js';
 import { state } from '../core/state.js';
-import { HANGAR_FLOOR, RIVAL_COLORS } from '../data/constants.js';
+import { HANGAR_FLOOR, RIVAL_COLORS, getHangarBay } from '../data/constants.js';
 import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../data/hullMesh.js';
 import { pilotCoords, pilotFaces } from '../data/pilotMesh.js';
-import { equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
+import { laintWallet, equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
 import { clipFace, poly, lamp, tint } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
 
@@ -327,7 +327,152 @@ function drawBodyKitShip(o, kitIndex, swayAmount, underLight, roll, tilt) {
   }
 }
 
-export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0) {
+export function placeholderShip(o, bayId = 'alpha-2', roll = 0, tilt = 0, underLight = 0) {
+  const bay = getHangarBay(bayId);
+  const first = state.faces.length;
+  const hasRot = Boolean(roll || tilt);
+  const cr = hasRot ? Math.cos(roll) : 1;
+  const sr = hasRot ? Math.sin(roll) : 0;
+  const ct = hasRot ? Math.cos(tilt) : 1;
+  const st = hasRot ? Math.sin(tilt) : 0;
+  const xf = (lx, ly, lz) => {
+    if (!hasRot) return [o[0] + lx, o[1] + ly, o[2] + lz];
+    const [rx, ry, rz] = rotateLocal(lx, ly, lz, cr, sr, ct, st);
+    return [o[0] + rx, o[1] + ry, o[2] + rz];
+  };
+
+  const variant = bay.num % 3;
+  const spanScale = variant === 0 ? 1.07 : variant === 1 ? 0.92 : 1.0;
+  const lenScale = variant === 1 ? 1.06 : 0.98;
+  const slateTop = '#3e4756';
+  const slateMid = '#2f3643';
+  const slateDark = '#1c212a';
+  const primer = '#505b6e';
+  const stripe = bay.accent || '#eab308';
+  const hazard = '#e2e8f0';
+
+  // Main faceted prototype blockout hull (lower belly + upper chamfered deck)
+  const rim = [
+    [0, 3.12 * lenScale],
+    [0.54 * spanScale, 2.10 * lenScale],
+    [1.18 * spanScale, 0.72],
+    [1.76 * spanScale, -1.08],
+    [1.58 * spanScale, -2.42],
+    [0.72 * spanScale, -2.58],
+    [-0.72 * spanScale, -2.58],
+    [-1.58 * spanScale, -2.42],
+    [-1.76 * spanScale, -1.08],
+    [-1.18 * spanScale, 0.72],
+    [-0.54 * spanScale, 2.10 * lenScale],
+  ];
+  const deck = rim.map(([x, z], idx) => [x * (idx === 0 ? 0.88 : 0.78), z * (idx === 0 ? 0.92 : 0.90)]);
+  const rimPts = rim.map(([x, z]) => xf(x, 0.04, z));
+  const bellyPts = rim.map(([x, z]) => xf(x * 0.86, -0.24, z * 0.93));
+  const deckPts = deck.map(([x, z]) => xf(x, 0.34, z));
+
+  poly(deckPts, slateTop);
+  poly([...bellyPts].reverse(), slateDark);
+  for (let i = 0; i < rim.length; i++) {
+    const j = (i + 1) % rim.length;
+    const shade = 0.72 + 0.24 * Math.abs(Math.cos(i * 0.8));
+    poly([rimPts[i], rimPts[j], deckPts[j], deckPts[i]], i === 0 || i === 10 ? primer : tint(slateMid, shade));
+    poly([bellyPts[i], rimPts[i], rimPts[j], bellyPts[j]], tint(slateDark, 0.88));
+  }
+
+  // Prototype calibration & sector identification stripes across dorsal deck and wings
+  poly([xf(-0.42 * spanScale, 0.352, 1.95 * lenScale), xf(0.42 * spanScale, 0.352, 1.95 * lenScale), xf(0.56 * spanScale, 0.352, 1.48 * lenScale), xf(-0.56 * spanScale, 0.352, 1.48 * lenScale)], stripe);
+  poly([xf(-0.62 * spanScale, 0.352, 1.34 * lenScale), xf(0.62 * spanScale, 0.352, 1.34 * lenScale), xf(0.68 * spanScale, 0.352, 1.14 * lenScale), xf(-0.68 * spanScale, 0.352, 1.14 * lenScale)], hazard);
+  for (const side of [-1, 1]) {
+    poly(
+      [
+        xf(side * 0.92 * spanScale, 0.348, -0.55),
+        xf(side * 1.34 * spanScale, 0.348, -0.95),
+        xf(side * 1.28 * spanScale, 0.348, -1.52),
+        xf(side * 0.86 * spanScale, 0.348, -1.16),
+      ],
+      stripe
+    );
+    // Side test-rig sponson pods
+    addLocalBox(xf, side * 1.38 * spanScale, 0.06, -1.48, 0.22, 0.14, 0.72, slateMid);
+    addLocalBox(xf, side * 1.42 * spanScale, 0.14, -0.86, 0.14, 0.05, 0.12, hazard);
+  }
+
+  // Angular prototype canopy blockout
+  const cBase = [
+    xf(0, 0.34, 1.25),
+    xf(0.44, 0.34, 0.38),
+    xf(0.38, 0.34, -0.92),
+    xf(-0.38, 0.34, -0.92),
+    xf(-0.44, 0.34, 0.38),
+  ];
+  const cTop = [
+    xf(0, 0.56, 0.72),
+    xf(0.26, 0.58, 0.18),
+    xf(0.22, 0.54, -0.68),
+    xf(-0.22, 0.54, -0.68),
+    xf(-0.26, 0.58, 0.18),
+  ];
+  poly(cTop, '#243b53');
+  for (let i = 0; i < cBase.length; i++) {
+    const j = (i + 1) % cBase.length;
+    poly([cBase[i], cBase[j], cTop[j], cTop[i]], i === 0 || i === 4 ? '#2d4a68' : '#182838');
+  }
+
+  // Variant prototype fins so different placeholder bays have distinct silhouettes
+  if (variant === 0) {
+    for (const side of [-1, 1]) {
+      addAeroFin(
+        xf,
+        [side * 1.56 * spanScale, 0.06, -1.05],
+        [side * 1.48 * spanScale, 0.06, -2.28],
+        [side * 2.02 * spanScale, 0.30, -1.48],
+        [side * 1.96 * spanScale, 0.34, -2.38],
+        0.08,
+        primer,
+        slateDark,
+        stripe
+      );
+    }
+  } else if (variant === 1) {
+    addVerticalFin(xf, [0, 0.34, -0.95], [0, 0.32, -2.52], [0, 0.82, -1.78], [0, 0.88, -2.64], 0.05, primer, slateDark, stripe);
+  } else {
+    for (const side of [-1, 1]) {
+      addVerticalFin(
+        xf,
+        [side * 0.98, 0.28, -1.22],
+        [side * 1.04, 0.26, -2.46],
+        [side * 1.24, 0.74, -1.72],
+        [side * 1.28, 0.80, -2.56],
+        0.045,
+        primer,
+        slateDark,
+        stripe
+      );
+    }
+  }
+
+  // Twin rear test-rig thruster outlets
+  const lampPal = (bay.sectorIndex % 3) + 1;
+  for (const side of [-1, 1]) {
+    const tx = side * 1.04 * spanScale;
+    addLocalBox(xf, tx, 0.12, -2.52, 0.20, 0.11, 0.14, slateDark);
+    addLocalBox(xf, tx, 0.12, -2.65, 0.14, 0.05, 0.03, stripe, 0.55);
+    lamp(xf(tx, 0.12, -2.70), lampPal);
+  }
+
+  if (underLight) {
+    for (let i = first; i < state.faces.length; i++) {
+      state.faces[i].glow = Math.max(state.faces[i].glow || 0, 0.08 * underLight);
+    }
+  }
+}
+
+export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0, bayOverride = null) {
+  const bayId = bayOverride || laintWallet.activeBay || 'alpha-1';
+  if (bayId !== 'alpha-1') {
+    placeholderShip(o, bayId, roll, tilt, underLight);
+    return;
+  }
   const skin = equippedShipSkin();
   if (typeof skin.bodyKit === 'number' && BODYKIT_SPECS[skin.bodyKit]) {
     drawBodyKitShip(o, skin.bodyKit, swayAmount, underLight, roll, tilt);

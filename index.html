@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="./styles/overlays.css">
 </head>
 <body class="inGarage">
-  <canvas id="world" aria-label="Трёхмерная сцена ангара и гонки"></canvas>
+  <canvas id="world" aria-label="Трёхмерная сцена базы и гонки"></canvas>
   <header>
     <b class="brand"><i>///</i> Орбитальные гонки</b>
     <div class="tools">
@@ -27,6 +27,7 @@
             <path d="M3 21V9l9-6 9 6v12H3Zm4 0V11h10v10M8 14h8m-8 3h8"/>
           </svg>
           <span>Ангар</span>
+          <small id="hangarKeyBadge" hidden></small>
         </button>
         <button type="button" data-page="routes" style="--i:1">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -106,7 +107,7 @@
 
   <main id="garage">
     <section class="intro">
-      <span class="eyebrow"><em></em> АНГАР / 01</span>
+      <span class="eyebrow"><em></em> БАЗА / 01</span>
       <h1>ПИТ-ЛЕЙН<span>.</span></h1>
       <p><span id="bayStatus">Нажми на пилота или лайнлид, чтобы открыть характеристики.</span></p>
     </section>

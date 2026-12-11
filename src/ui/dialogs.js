@@ -1,7 +1,16 @@
 import { clamp } from '../core/math.js';
 import { save } from '../core/storage.js';
 import { state } from '../core/state.js';
-import { REACTION_GUIDES, SHIP_UPGRADES, RACE_MISSIONS, SHIP_SKINS, PILOT_SKINS } from '../data/constants.js';
+import {
+  REACTION_GUIDES,
+  SHIP_UPGRADES,
+  RACE_MISSIONS,
+  SHIP_SKINS,
+  PILOT_SKINS,
+  HANGAR_SECTORS,
+  HANGAR_BAYS,
+  getHangarBay,
+} from '../data/constants.js';
 import {
   laintWallet,
   xpForLevel,
@@ -12,6 +21,8 @@ import {
   activeContract,
   exportSaveData,
   importSaveData,
+  isHangarBayUnlocked,
+  useHangarKey,
   awardRaceXp,
   reactionTicks,
   playerStats,
@@ -24,10 +35,11 @@ import {
   studyGuide,
   awardLaints,
 } from '../game/economy.js';
-import { $, modal, hideDialog, closeSettings, setCleanScreen, releaseGas } from './dom.js';
+import { $, modal, hideDialog, closeSettings, setCleanScreen, releaseGas, currentBaseBayId, focusBaseOnBay } from './dom.js';
 import { snap, restartRace, garage, assignRivalNames } from '../game/simulation.js';
 import { cameraAt, paint } from '../render/engine3d.js';
 import { pilot } from '../render/models.js';
+import { drawHangarMap, focusHangarBay, focusHangarSector, pickHangarBayAtClient } from '../render/hangarMap.js';
 import { photographWinnerLinelead } from '../render/raceScene.js';
 import { playPurchaseSfx, playUiClickSfx, playLevelUpSfx } from '../audio/sound.js';
 
@@ -393,9 +405,13 @@ function attachShipStoreLink() {
   const summary = SHIP_UPGRADES.map(
     (spec) => spec.title + ': ур. ' + (laintWallet.upgrades[spec.key] ?? 0) + '/' + spec.prices.length
   ).join(' · ');
-  box.innerHTML = '<h3>Улучшения лайнлида</h3><p>' + summary + '</p><button type="button" data-store-ship>В магазин</button>';
+  box.innerHTML =
+    '<h3>Улучшения лайнлида</h3><p>' +
+    summary +
+    '</p><div class="row"><button type="button" data-store-ship>В магазин</button><button type="button" data-open-hangar>В ангар</button></div>';
   box.onclick = (e) => {
     if (e.target.closest('[data-store-ship]')) showGuideShop('ship');
+    if (e.target.closest('[data-open-hangar]')) showHangarMap();
   };
   $('content').append(box);
 }
@@ -486,6 +502,7 @@ export function showSaveTransfer() {
       Object.assign(state.prefs, res.prefs);
       for (const [k, v] of Object.entries(state.prefs)) save('pref_' + k, v);
     }
+    focusBaseOnBay(laintWallet.activeBay);
     msg.textContent = 'Сохранение загружено! Ур. ' + laintWallet.level + ' · ' + moneyText(laintWallet.balance) + ' лайнтов.';
   };
   $('saveDownload').onclick = () => {
@@ -524,7 +541,7 @@ export function showAscension() {
     const lvl = idx + 1;
     const isDone = lvl < cur;
     const isCur = lvl === cur;
-    const isMile = lvl % 10 === 0;
+    const isMile = lvl > 1 && lvl % 5 === 0;
     const cls = (isCur ? ' isCurrent' : isDone ? ' isDone' : ' isFuture') + (isMile ? ' isMilestone' : '');
     return (
       '<div class="ascendNode' +
@@ -668,21 +685,259 @@ export function showAscension() {
   }
 }
 
+function nextHangarKeyLevel(level = laintWallet.level) {
+  const cur = Math.max(1, level);
+  const rem = cur % 10;
+  return rem < 5 ? cur - rem + 5 : cur - rem + 15;
+}
+
+export function showHangarMap() {
+  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal');
+  $('panel').classList.add('hangarModal');
+
+  const keys = laintWallet.hangarKeys || 0;
+  const nextLvl = nextHangarKeyLevel();
+  const sectorButtons =
+    HANGAR_SECTORS.map(
+      (s) =>
+        '<button type="button" class="hangarSecBtn" data-hsec="' +
+        s.id +
+        '">' +
+        s.title +
+        '</button>'
+    ).join('') + '<button type="button" class="hangarSecBtn" data-hsec="all">Все 5×5</button>';
+
+  modal(
+    '<div class="hangarShell">' +
+      '<div class="hangarTop">' +
+      '<button type="button" id="hangarBack" aria-label="На базу" title="На базу">‹</button>' +
+      '<h2>АНГАР</h2>' +
+      '<span id="hangarUnlockedCount" class="hangarCountPill">Прожекторы: ' +
+      laintWallet.unlockedBays.length +
+      ' / ' +
+      HANGAR_BAYS.length +
+      '</span>' +
+      '<div class="hangarSectors" role="group" aria-label="Сектора ангара">' +
+      sectorButtons +
+      '</div>' +
+      '<button type="button" id="useHangarKeyBtn" class="hangarKeyBtn' +
+      (keys > 0 ? ' hasKeys' : '') +
+      '" ' +
+      (keys > 0 ? '' : 'disabled') +
+      '>' +
+      (keys > 0 ? '🔑 Открыть лайнлид (' + keys + ')' : '🔑 Ключ на ур. ' + nextLvl) +
+      '</button>' +
+      '</div>' +
+      '<div class="hangarViewport">' +
+      '<canvas id="hangarMapCanvas" aria-label="Вид сверху на тёмный ангар с секторами 5 на 5"></canvas>' +
+      '<div class="hangarZoomBox">' +
+      '<button type="button" id="hangarZoomIn" aria-label="Приблизить">+</button>' +
+      '<button type="button" id="hangarZoomOut" aria-label="Отдалить">−</button>' +
+      '</div>' +
+      '<div id="hangarHintBar" class="hangarHintBar">' +
+      (keys > 0
+        ? 'Доступен ключ от ангара (' + keys + ')! Нажмите «Открыть лайнлид», чтобы зажечь прожектор над случайным отсеком.'
+        : 'Нажмите на освещённый прожектором лайнлид, чтобы перейти на базу. Ключи выдаются на 5, 15, 25… уровнях.') +
+      '</div>' +
+      '</div>' +
+      '</div>',
+    false
+  );
+
+  const surface = $('hangarMapCanvas');
+  const view = (state.hangarView = {
+    surface,
+    camX: 0,
+    camY: 0,
+    targetX: 0,
+    targetY: 0,
+    zoom: 0.88,
+    targetZoom: 0.88,
+    hoverBayId: null,
+    flashBayId: null,
+    flashClock: -10,
+    activeSectorTab: getHangarBay(laintWallet.activeBay || 'alpha-1').sectorId,
+    lastW: surface.clientWidth || 960,
+    lastH: surface.clientHeight || 600,
+  });
+
+  const syncSectorButtons = () => {
+    $('content')
+      .querySelectorAll('.hangarSecBtn')
+      .forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.hsec === view.activeSectorTab));
+      });
+  };
+
+  const syncKeyControls = () => {
+    const k = laintWallet.hangarKeys || 0;
+    const btn = $('useHangarKeyBtn');
+    const cnt = $('hangarUnlockedCount');
+    if (cnt) cnt.textContent = 'Прожекторы: ' + laintWallet.unlockedBays.length + ' / ' + HANGAR_BAYS.length;
+    if (btn) {
+      btn.disabled = k <= 0;
+      btn.classList.toggle('hasKeys', k > 0);
+      btn.textContent = k > 0 ? '🔑 Открыть лайнлид (' + k + ')' : '🔑 Ключ на ур. ' + nextHangarKeyLevel();
+    }
+  };
+
+  focusHangarSector(view.activeSectorTab, true);
+  syncSectorButtons();
+
+  $('hangarBack').onclick = () => {
+    playUiClickSfx();
+    hideDialog();
+  };
+
+  $('content').querySelector('.hangarSectors').onclick = (e) => {
+    const btn = e.target.closest('.hangarSecBtn');
+    if (!btn) return;
+    playUiClickSfx();
+    focusHangarSector(btn.dataset.hsec);
+    syncSectorButtons();
+  };
+
+  $('useHangarKeyBtn').onclick = () => {
+    const unlocked = useHangarKey();
+    if (!unlocked) return;
+    playLevelUpSfx();
+    view.flashBayId = unlocked.id;
+    view.flashClock = state.clock;
+    focusHangarBay(unlocked.id, 0.96);
+    syncSectorButtons();
+    syncKeyControls();
+    const hint = $('hangarHintBar');
+    if (hint) {
+      hint.textContent =
+        'Прожектор зажжён: открыт отсек ' + unlocked.label + ' (' + unlocked.shipTitle + ')! Нажмите на него, чтобы перейти на базу.';
+    }
+  };
+
+  $('hangarZoomIn').onclick = () => {
+    view.targetZoom = clamp(view.targetZoom * 1.25, 0.32, 1.65);
+  };
+  $('hangarZoomOut').onclick = () => {
+    view.targetZoom = clamp(view.targetZoom / 1.25, 0.32, 1.65);
+  };
+
+  const pointers = new Map();
+  let dragDist = 0;
+  let pinchDist = 0;
+  const pairDist = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  surface.onpointerdown = (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    try {
+      surface.setPointerCapture(e.pointerId);
+    } catch {}
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      dragDist = 0;
+    } else if (pointers.size === 2) {
+      pinchDist = pairDist();
+      dragDist = 999;
+    }
+  };
+
+  surface.onpointermove = (e) => {
+    if (!pointers.size && e.pointerType === 'mouse') {
+      const hovered = pickHangarBayAtClient(e.clientX, e.clientY);
+      view.hoverBayId = hovered ? hovered.id : null;
+      surface.style.cursor = hovered && isHangarBayUnlocked(hovered.id) ? 'pointer' : 'grab';
+      return;
+    }
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    dragDist += Math.hypot(dx, dy);
+    prev.x = e.clientX;
+    prev.y = e.clientY;
+    if (pointers.size === 2) {
+      const d = pairDist();
+      if (d > 4 && pinchDist > 4) {
+        view.targetZoom = clamp((view.targetZoom * d) / pinchDist, 0.32, 1.65);
+        view.zoom = view.targetZoom;
+      }
+      pinchDist = d;
+    } else if (pointers.size === 1) {
+      view.targetX = clamp(view.targetX - dx / view.zoom, -950, 950);
+      view.targetY = clamp(view.targetY - dy / view.zoom, -1050, 1050);
+      view.camX = view.targetX;
+      view.camY = view.targetY;
+    }
+  };
+
+  const endPointer = (e, allowClick) => {
+    const had = pointers.delete(e.pointerId);
+    if (!had) return;
+    if (allowClick && dragDist < 8) {
+      const bay = pickHangarBayAtClient(e.clientX, e.clientY);
+      if (bay) {
+        if (isHangarBayUnlocked(bay.id)) {
+          playUiClickSfx();
+          focusBaseOnBay(bay.id);
+          hideDialog();
+          return;
+        }
+        playPurchaseSfx();
+        const hint = $('hangarHintBar');
+        if (hint) {
+          hint.textContent =
+            (laintWallet.hangarKeys || 0) > 0
+              ? 'Отсек ' + bay.label + ' скрыт во мраке. Нажмите «🔑 Открыть лайнлид» сверху, чтобы случайно зажечь новый прожектор.'
+              : 'Отсек ' + bay.label + ' скрыт во мраке. Ключи от ангара выдаются на уровнях 5, 15, 25…';
+        }
+      }
+    }
+  };
+
+  surface.onpointerup = (e) => endPointer(e, true);
+  surface.onpointercancel = (e) => endPointer(e, false);
+  surface.onpointerleave = () => {
+    if (!pointers.size) {
+      view.hoverBayId = null;
+      surface.style.cursor = '';
+    }
+  };
+  surface.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      view.targetZoom = clamp(view.targetZoom * Math.exp(-e.deltaY * 0.0012), 0.32, 1.65);
+    },
+    { passive: false }
+  );
+
+  requestAnimationFrame(drawHangarMap);
+}
+
 export function tuning(tab = 'ship') {
-  if (state.phase !== 'garage' || state.bay !== 0) return;
+  const bayId = currentBaseBayId();
+  if (state.phase !== 'garage' || !bayId) return;
   if (!state.crewHintDismissed) {
     state.crewHintDismissed = true;
     save('crewHintDismissed', true);
     const hint = $('bayStatus');
     if (hint) hint.hidden = true;
   }
+  const bay = getHangarBay(bayId);
   const shipTab = tab === 'ship';
   const stats = playerStats();
   const story = shipTab
-    ? 'Свой первый лайнлид Rill собрал вместе с другом. За основу взяли старый транспорт, который Дорожное министерство списало в плачевном состоянии. Он готов развалиться в любой момент, но Rill им дорожит. Именно на нём он выиграл свою первую гонку.'
+    ? bay.isStarter
+      ? 'Свой первый лайнлид Rill собрал вместе с другом. За основу взяли старый транспорт, который Дорожное министерство списало в плачевном состоянии. Он готов развалиться в любой момент, но Rill им дорожит. Именно на нём он выиграл свою первую гонку.'
+      : 'Временная заглушка корпуса (' +
+        bay.label +
+        '). Серийный облик этого лайнлида ещё в разработке, но открытое ключом шасси уже переведено на базу: его можно покрутить, изучить характеристики, установить улучшения и вывести на трассу.'
     : 'Загадочный гонщик, чья личность остаётся тайной для всех. Rill ворвался в мир гонок на самосборном лайнлиде и поразил всех своим мастерством.';
   const values = shipTab
     ? [
+        ['Сектор ангара', bay.label],
         ['Масса', '15 т'],
         ['Предельная скорость', stats.maxKmh + ' км/ч'],
         ['Разгон до максимума', stats.accelerationTime + ' с'],
@@ -691,7 +946,7 @@ export function tuning(tab = 'ship') {
     : [['Пауза реакции', secondsText(reactionTicks())]];
   modal(
     '<small>ХАРАКТЕРИСТИКИ ЭКИПАЖА</small><h2>' +
-      (shipTab ? 'Самосбор MK.I' : 'Rill') +
+      (shipTab ? bay.shipTitle : 'Rill') +
       '</h2><div class="row"><button id="st" aria-pressed="' +
       shipTab +
       '">Лайнлид</button><button id="pt" aria-pressed="' +
@@ -723,7 +978,7 @@ export function pause() {
   modal(
     '<small>' +
       (state.race.kind === 'orbit' ? 'ОРБИТА КЮГИАНУН' : 'ЗВЕЗДНАЯ ТРАССА 435-4-3') +
-      '</small><h2>Пауза</h2><p>Позиции и скорость сохранены на этом устройстве.</p><div class="row"><button class="primary" id="cont">Продолжить</button><button id="restart">Начать заново</button><button id="back">В ангар</button></div>',
+      '</small><h2>Пауза</h2><p>Позиции и скорость сохранены на этом устройстве.</p><div class="row"><button class="primary" id="cont">Продолжить</button><button id="restart">Начать заново</button><button id="back">На базу</button></div>',
     false
   );
   $('cont').onclick = () => {
@@ -784,7 +1039,7 @@ export function result() {
     $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish');
     $('panel').style.removeProperty('--finish-sky');
     modal(
-      '<small>ИТОГ ЗАЕЗДА</small><h2>Вы проиграли</h2><p>Все соперники завершили круг раньше вас.</p><div class="row"><button class="primary" id="again">Начать заново</button><button id="back">В гараж</button></div>',
+      '<small>ИТОГ ЗАЕЗДА</small><h2>Вы проиграли</h2><p>Все соперники завершили круг раньше вас.</p><div class="row"><button class="primary" id="again">Начать заново</button><button id="back">На базу</button></div>',
       false
     );
     $('again').onclick = restartRace;
@@ -797,7 +1052,7 @@ export function result() {
   if (!isFinish) {
     $('panel').style.removeProperty('--finish-sky');
     modal(
-      '<small>ИТОГ ЗАЕЗДА</small><h2>Столкновение</h2><p>Лайнлид разрушен. Начните новый заезд с линии старта.</p><div class="row"><button class="primary" id="again">Повторить</button><button id="back">В ангар</button></div>',
+      '<small>ИТОГ ЗАЕЗДА</small><h2>Столкновение</h2><p>Лайнлид разрушен. Начните новый заезд с линии старта.</p><div class="row"><button class="primary" id="again">Повторить</button><button id="back">На базу</button></div>',
       false
     );
     $('again').onclick = restartRace;
@@ -868,7 +1123,7 @@ export function result() {
         cleanNote +
         '</div>' +
         renderXpBlock(xpInfo) +
-        '<div class="row"><button class="primary" id="again">Повторить</button><button id="back">В ангар</button></div>',
+        '<div class="row"><button class="primary" id="again">Повторить</button><button id="back">На базу</button></div>',
       false
     );
     $('again').onclick = restartRace;
@@ -982,7 +1237,7 @@ export function result() {
       cleanNote +
       '</div>' +
       renderXpBlock(xpInfo) +
-      '<div class="finish-actions"><button class="primary" id="again">ПОВТОРИТЬ</button><button id="back">В АНГАР</button></div></section></div>',
+      '<div class="finish-actions"><button class="primary" id="again">ПОВТОРИТЬ</button><button id="back">НА БАЗУ</button></div></section></div>',
     false
   );
   const congrats = document.createElement('div');

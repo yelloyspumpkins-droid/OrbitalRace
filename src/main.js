@@ -3,13 +3,14 @@ import { initCanvas, drawSky } from './render/canvas.js';
 import { initShipAtlas } from './render/atlas.js';
 import { initMeshRenderer } from './render/engine3d.js';
 import { buildRoom, showroom, pickCrew } from './render/hangar.js';
+import { drawHangarMap, bayWorldPos } from './render/hangarMap.js';
 import { onStartingGrid, updateGridFeed, raceScene } from './render/raceScene.js';
 import { bindSound, updateSound } from './audio/sound.js';
-import { $, updateResume, syncBayStatus } from './ui/dom.js';
+import { $, updateResume, focusBaseOnBay } from './ui/dom.js';
 import { hud } from './ui/hud.js';
-import { laintWallet, refreshLaints, purchaseGuide, studyGuide, reactionTicks } from './game/economy.js';
+import { laintWallet, refreshLaints, purchaseGuide, studyGuide, reactionTicks, useHangarKey, grantXp } from './game/economy.js';
 import { startGame, tick, finish, hitField } from './game/simulation.js';
-import { tuning, pause, help, result, showGuideShop, drawPilotPreview } from './ui/dialogs.js';
+import { tuning, pause, help, result, showGuideShop, showHangarMap, drawPilotPreview } from './ui/dialogs.js';
 import { bindInputs } from './ui/input.js';
 
 state.hooks.onResult = result;
@@ -22,8 +23,8 @@ buildRoom();
 refreshLaints();
 bindSound();
 bindInputs();
+focusBaseOnBay(laintWallet.activeBay || 'alpha-1');
 updateResume();
-syncBayStatus();
 
 let lastTime = 0;
 let bank = 0;
@@ -43,6 +44,7 @@ function render(ms) {
   if (state.phase === 'garage') {
     showroom();
     drawPilotPreview();
+    drawHangarMap();
   } else if (state.phase === 'result' && state.race.kind === 'fork' && $('panel').classList.contains('arrivalFinish')) {
     // Dedicated destination arrival screen keeps the last frame behind the dialog.
   } else {
@@ -66,6 +68,11 @@ window.__ORBITAL_RACE__ = {
   purchaseGuide,
   studyGuide,
   showGuideShop,
+  showHangarMap,
+  useHangarKey,
+  grantXp,
+  focusBaseOnBay,
+  bayWorldPos,
   tick,
   finish,
   hitField,

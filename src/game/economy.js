@@ -9,9 +9,12 @@ import {
   REPEATABLE_CONTRACTS,
   SHIP_SKINS,
   PILOT_SKINS,
+  HANGAR_BAYS,
+  getHangarBay,
 } from '../data/constants.js';
 
 const validCount = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
+const VALID_BAY_IDS = new Set(HANGAR_BAYS.map((b) => b.id));
 
 function createWallet(stored = read('laintWallet', null)) {
   const wallet =
@@ -44,6 +47,17 @@ function createWallet(stored = read('laintWallet', null)) {
     ship: ownedShip.includes(stored?.equipped?.ship) ? stored.equipped.ship : 'default',
     pilot: ownedPilot.includes(stored?.equipped?.pilot) ? stored.equipped.pilot : 'default',
   };
+  const rawBays = Array.isArray(stored?.unlockedBays)
+    ? [...new Set(stored.unlockedBays.filter((id) => VALID_BAY_IDS.has(id)))]
+    : [];
+  if (!rawBays.includes('alpha-1')) rawBays.unshift('alpha-1');
+  wallet.unlockedBays = rawBays;
+  wallet.activeBay = rawBays.includes(stored?.activeBay) ? stored.activeBay : 'alpha-1';
+  if (stored && stored.unlockedBays === undefined && stored.hangarKeys === undefined && wallet.level >= 5) {
+    wallet.hangarKeys = Math.floor((wallet.level + 5) / 10);
+  } else {
+    wallet.hangarKeys = validCount(stored?.hangarKeys);
+  }
   const st = stored?.stats && typeof stored.stats === 'object' ? stored.stats : {};
   wallet.stats = {
     races: validCount(st.races),
@@ -160,13 +174,48 @@ export function pilotRank(level = laintWallet.level) {
   return current;
 }
 
+export function isHangarBayUnlocked(bayId) {
+  return Boolean(laintWallet.unlockedBays?.includes(bayId));
+}
+
+export function activeHangarBay() {
+  return getHangarBay(laintWallet.activeBay || 'alpha-1');
+}
+
+export function selectHangarBay(bayId) {
+  if (!isHangarBayUnlocked(bayId)) return false;
+  laintWallet.activeBay = bayId;
+  save('laintWallet', laintWallet);
+  return true;
+}
+
+export function useHangarKey(rng = Math.random) {
+  if ((laintWallet.hangarKeys ?? 0) <= 0) return null;
+  const locked = HANGAR_BAYS.filter((b) => !laintWallet.unlockedBays.includes(b.id));
+  if (!locked.length) return null;
+  const idx = clamp(Math.floor(rng() * locked.length), 0, locked.length - 1);
+  const picked = locked[idx];
+  laintWallet.hangarKeys--;
+  laintWallet.unlockedBays.push(picked.id);
+  save('laintWallet', laintWallet);
+  refreshLaints();
+  return picked;
+}
+
 export function milestoneBonusLabel(level) {
-  if (level <= 0 || level % 10 !== 0) return null;
+  if (level <= 0) return null;
+  if (level % 10 === 5) return 'Ключ от ангара';
+  if (level % 10 !== 0) return null;
   return level % 20 === 10 ? 'Улучшение лайнлида' : 'Руководство пилота';
 }
 
 function applyMilestoneBonus(level) {
-  if (level <= 0 || level % 10 !== 0) return null;
+  if (level <= 0) return null;
+  if (level % 10 === 5) {
+    laintWallet.hangarKeys = (laintWallet.hangarKeys ?? 0) + 1;
+    return 'Ключ от ангара';
+  }
+  if (level % 10 !== 0) return null;
   if (level % 20 === 10) {
     const candidates = SHIP_UPGRADES.filter((s) => (laintWallet.upgrades[s.key] ?? 0) < s.prices.length).sort(
       (a, b) => (laintWallet.upgrades[a.key] ?? 0) - (laintWallet.upgrades[b.key] ?? 0)
@@ -368,6 +417,12 @@ export function refreshLaints() {
   if (typeof document === 'undefined') return;
   const el = document.getElementById('laintBalance');
   if (el) el.textContent = String(laintWallet.balance);
+  const badge = document.getElementById('hangarKeyBadge');
+  if (badge) {
+    const keys = laintWallet.hangarKeys || 0;
+    badge.hidden = keys <= 0;
+    badge.textContent = keys > 0 ? 'Ключи: ' + keys : '';
+  }
 }
 
 export function purchaseGuide(i) {

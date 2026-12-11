@@ -1,7 +1,7 @@
 import { TAU, mix } from '../core/math.js';
 import { state, bayPosition } from '../core/state.js';
 import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, WALL_PAINT } from '../data/constants.js';
-import { $ } from '../ui/dom.js';
+import { $, baseBaySlots, currentBaseBayId } from '../ui/dom.js';
 import { cameraAt, project, clipFace, poly, paint, line } from './engine3d.js';
 import { laintWallet, equippedShipSkin } from '../game/economy.js';
 import { ship, pilot, cover } from './models.js';
@@ -166,20 +166,23 @@ export function showroom() {
   }
 
   const position = bayPosition();
+  const slots = baseBaySlots();
+  const slotCount = slots.length;
   const labels = [];
   let crewSplit = 0;
   let crewVisible = false;
   {
     // Exchange models beyond the side edge so no neighbouring bay peeks into view.
     const nearest = Math.round(position);
-    const slot = ((nearest % 3) + 3) % 3;
+    const slot = ((nearest % slotCount) + slotCount) % slotCount;
+    const slotBayId = slots[slot];
     const angle = (nearest - position) * 1.28;
     const cameraDistance = Math.hypot(state.camera.p[0], state.camera.p[2]);
     const radius = Math.max(cameraDistance + 6, ((Math.max(state.fx, W - state.fx) * (cameraDistance + 7)) / state.focal + 6) / Math.sin(0.64));
     const lateral = radius * Math.sin(angle);
     const back = -radius * (1 - Math.cos(angle));
     state.displayOffset = [lateral * Math.cos(yaw) - back * Math.sin(yaw), 0, lateral * Math.sin(yaw) + back * Math.cos(yaw)];
-    if (slot === 0) {
+    if (slotBayId) {
       // Soft contact shadow and subtle under-glow on the turntable beneath the ship and pilot.
       const pilotX = W / H < 0.85 ? -3.68 : -4.10;
       for (const [sx, sz, rx, rz, alpha] of [
@@ -204,19 +207,19 @@ export function showroom() {
       }
       const origin = [0, HANGAR_FLOOR + 0.42 * 1.28, 0];
       state.modelTransform = { origin, scale: 1.28 };
-      ship(origin);
+      ship(origin, 1, 0, 0, 0, slotBayId);
       crewSplit = state.faces.length;
       state.modelTransform = null;
       pilot([pilotX, HANGAR_FLOOR, 0.25]);
       crewVisible = true;
       state.pickMeshes = state.faces.map((f, i) => ({ p: f.p, tab: i < crewSplit ? 'ship' : 'pilot' }));
     } else {
-      const height = cover(slot);
+      const height = cover((slot % 2) + 1);
       labels.push(project([state.displayOffset[0], HANGAR_FLOOR + height + 0.47, state.displayOffset[2]]));
     }
   }
   const hovering =
-    crewVisible && state.bay === 0 && state.hoverPoint && !state.fingers.size && !$('panel').open
+    crewVisible && currentBaseBayId() && state.hoverPoint && !state.fingers.size && !$('panel').open
       ? pickCrew(state.hoverPoint.x, state.hoverPoint.y)
       : null;
   const targetShip = hovering === 'ship' ? 0.19 : 0;

@@ -73,8 +73,9 @@ def run_target_suite(browser, label: str, url: str):
     page.wait_for_function("Boolean(window.__ORBITAL_RACE__?.state?.atlasPixels)", timeout=10000)
     page.wait_for_timeout(250)
 
-    # 1. Initial garage, textured ship atlas, wallet, non-blank 3D canvas, global no-copy
+    # 1. Initial Base (garage), textured ship atlas, wallet, non-blank 3D canvas, global no-copy
     assert page.locator("body").evaluate("b => b.classList.contains('inGarage')")
+    assert "БАЗА / 01" in page.locator(".intro .eyebrow").inner_text()
     assert page.locator("#laintBalance").inner_text().strip() == "100"
     assert_canvas_non_blank(page)
     no_copy = page.evaluate("""() => {
@@ -153,7 +154,69 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator("#panel").get_attribute("data-window") == "ship"
     assert "Самосбор MK.I" in page.locator("#content h2").inner_text()
     page.click("#close")
-    print(f"  [PASS] {label}: fleet menu, shop + skins, ascension + stats, missions + contract, save transfer, 3D portrait")
+
+    # Dark top-down Hangar (5x5 sectors Alpha/Beta/Gamma/Delta, level-5 Hangar Key unlock, spotlight click -> Base)
+    page.click("#fleetToggle")
+    assert "Ангар" in page.locator('#fleetMenu button[data-page="hangar"]').inner_text()
+    page.click('#fleetMenu button[data-page="hangar"]')
+    assert page.locator("#panel").evaluate("p => p.open && p.classList.contains('hangarModal')")
+    assert "АНГАР" in page.locator(".hangarTop h2").inner_text()
+    assert "Прожекторы: 1 / 100" in page.locator("#hangarUnlockedCount").inner_text()
+    assert page.locator("#useHangarKeyBtn").is_disabled()
+    page.wait_for_timeout(120)
+    assert_canvas_non_blank(page, "hangarMapCanvas")
+
+    # Award level 5 via XP -> receives 1 Hangar Key -> unlock random placeholder -> click its spotlight -> transfers to Base
+    unlocked_bay = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        while (api.laintWallet.level < 5) {
+            api.grantXp(2000);
+        }
+        return { level: api.laintWallet.level, keys: api.laintWallet.hangarKeys };
+    }""")
+    assert unlocked_bay["level"] >= 5 and unlocked_bay["keys"] >= 1, unlocked_bay
+    page.click("#hangarBack")
+    page.click("#fleetToggle")
+    page.click('#fleetMenu button[data-page="hangar"]')
+    assert page.locator("#useHangarKeyBtn").is_enabled()
+    page.click("#useHangarKeyBtn")
+    assert "Прожекторы: 2 / 100" in page.locator("#hangarUnlockedCount").inner_text()
+    page.wait_for_timeout(200)
+    # Click the newly unlocked & spotlighted placeholder bay directly on hangarMapCanvas
+    target_pt = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        const newId = api.laintWallet.unlockedBays[1];
+        api.state.hangarView.camX = api.state.hangarView.targetX;
+        api.state.hangarView.camY = api.state.hangarView.targetY;
+        api.state.hangarView.zoom = api.state.hangarView.targetZoom;
+        const [wx, wy] = api.bayWorldPos(newId);
+        const rect = api.state.hangarView.surface.getBoundingClientRect();
+        return {
+            newId,
+            cx: rect.left + rect.width * 0.5 + (wx - api.state.hangarView.camX) * api.state.hangarView.zoom,
+            cy: rect.top + rect.height * 0.5 + (wy - api.state.hangarView.camY) * api.state.hangarView.zoom,
+        };
+    }""")
+    page.mouse.click(target_pt["cx"], target_pt["cy"])
+    assert not page.locator("#panel").evaluate("p => p.open")
+    assert "ПРОТОТИП" in page.locator("#modelName").inner_text().upper()
+    # Open specs/modifications of the placeholder linelid on Base, then restore baseline wallet state
+    page.evaluate("window.__ORBITAL_RACE__.tuning('ship')")
+    assert "Прототип" in page.locator("#content h2").inner_text()
+    assert "Временная заглушка" in page.locator("#content").inner_text()
+    page.click("#close")
+    page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        api.laintWallet.unlockedBays = ['alpha-1'];
+        api.laintWallet.activeBay = 'alpha-1';
+        api.laintWallet.hangarKeys = 0;
+        api.laintWallet.level = 1;
+        api.laintWallet.xp = 0;
+        api.laintWallet.balance = 100;
+        document.getElementById('laintBalance').textContent = '100';
+        api.focusBaseOnBay('alpha-1');
+    }""")
+    print(f"  [PASS] {label}: fleet menu, dark top-down Hangar + level-5 key + spotlight->Base, shop, ascension, missions, 3D portrait")
 
     # 3. Ship bay carousel & locked ship guard
     assert "01 / 03" in page.locator("#bayId").inner_text()
@@ -376,7 +439,7 @@ def run_target_suite(browser, label: str, url: str):
     assert lost_res["phaseAfter"] == "lost" and lost_res["phaseFinal"] == "lost", lost_res
     assert lost_res["v"] < 80 and lost_res["z"] < 15000, lost_res
     assert lost_res["open"] and "Вы проиграли" in lost_res["title"], lost_res
-    assert "Начать заново" in lost_res["againText"] and "В гараж" in lost_res["backText"], lost_res
+    assert "Начать заново" in lost_res["againText"] and "На базу" in lost_res["backText"], lost_res
     page.click("#back")
     print(f"  [PASS] {label}: Orbit 15km full gameplay, free steering, barrier 20% slowdown, defeat modal, checkpoint/resume & spamFinish")
 

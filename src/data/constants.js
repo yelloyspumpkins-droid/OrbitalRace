@@ -203,3 +203,45 @@ export const WALL_PAINT = {
   '#18191d': '#0d0f15',
   '#38373a': '#24252d',
 };
+
+export const HANGAR_SECTORS = [
+  { id: 'alpha', title: 'Альфа', short: 'АЛЬФА', code: 'α', accent: '#ff3366', gridX: 0, gridY: 0 },
+  { id: 'beta', title: 'Бета', short: 'БЕТА', code: 'β', accent: '#3b82f6', gridX: 1, gridY: 0 },
+  { id: 'gamma', title: 'Гамма', short: 'ГАММА', code: 'γ', accent: '#10b981', gridX: 0, gridY: 1 },
+  { id: 'delta', title: 'Дельта', short: 'ДЕЛЬТА', code: 'δ', accent: '#f59e0b', gridX: 1, gridY: 1 },
+];
+
+export const HANGAR_BAYS = HANGAR_SECTORS.flatMap((sector, sectorIndex) =>
+  Array.from({ length: 25 }, (_, idx) => {
+    const num = idx + 1;
+    const row = Math.floor(idx / 5);
+    const col = idx % 5;
+    const id = `${sector.id}-${num}`;
+    const isStarter = id === 'alpha-1';
+    return Object.freeze({
+      id,
+      sectorIndex,
+      sectorId: sector.id,
+      sectorTitle: sector.title,
+      sectorShort: sector.short,
+      sectorCode: sector.code,
+      accent: sector.accent,
+      num,
+      row,
+      col,
+      label: `${sector.title} ${num}`,
+      upperLabel: `${sector.short} ${num}`,
+      isStarter,
+      isPlaceholder: !isStarter,
+      shipTitle: isStarter ? 'Самосбор MK.I' : `Прототип ${sector.title}-${num}`,
+      modelHeading: isStarter ? 'САМОСБОР <i>MK.I</i>' : `ПРОТОТИП <i>${sector.short}-${num}</i>`,
+    });
+  })
+);
+
+const HANGAR_BAY_MAP = new Map(HANGAR_BAYS.map((b) => [b.id, b]));
+
+export function getHangarBay(id) {
+  return HANGAR_BAY_MAP.get(id) || HANGAR_BAYS[0];
+}
+

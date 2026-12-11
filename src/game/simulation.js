@@ -48,6 +48,7 @@ import {
   syncTheme,
   modeOptions,
   updateResume,
+  currentBaseBayId,
 } from '../ui/dom.js';
 import { hud } from '../ui/hud.js';
 
@@ -123,7 +124,7 @@ export function activate() {
 }
 
 export function startGame(resume = false) {
-  if (state.bay) {
+  if (!currentBaseBayId()) {
     modal('<h2>лайнлид недоступен</h2>');
     return;
   }

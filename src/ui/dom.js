@@ -1,12 +1,15 @@
 import { state, bayPosition } from '../core/state.js';
 import { savedRace } from '../core/storage.js';
+import { getHangarBay } from '../data/constants.js';
+import { laintWallet, selectHangarBay } from '../game/economy.js';
 
 export const $ = (id) => document.getElementById(id);
 
 export function hideDialog() {
   state.finishFilm = null;
+  state.hangarView = null;
   if ($('panel').open) $('panel').close();
-  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal');
+  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal', 'hangarModal');
   $('panel').style.removeProperty('--finish-sky');
 }
 
@@ -21,9 +24,11 @@ export function modal(html, closeable = true) {
         ? 'pause'
         : html.includes('ascendShell')
           ? 'ascend'
-          : html.includes('ЗАДАНИЯ ПИЛОТА')
-            ? 'missions'
-            : 'system';
+          : html.includes('hangarShell')
+            ? 'hangar'
+            : html.includes('ЗАДАНИЯ ПИЛОТА')
+              ? 'missions'
+              : 'system';
   $('content').innerHTML = html;
   $('close').hidden = !closeable;
   if (!$('panel').open) $('panel').showModal();
@@ -85,6 +90,18 @@ export function modeOptions() {
   $('mode').value = star ? '20' : '15';
 }
 
+export function baseBaySlots() {
+  const unlocked = laintWallet.unlockedBays?.length ? laintWallet.unlockedBays : ['alpha-1'];
+  const total = Math.max(3, unlocked.length + 1);
+  return Array.from({ length: total }, (_, i) => unlocked[i] || null);
+}
+
+export function currentBaseBayId() {
+  const slots = baseBaySlots();
+  const idx = ((state.bay % slots.length) + slots.length) % slots.length;
+  return slots[idx] || null;
+}
+
 export function updateResume() {
   let b = $('resume');
   if (savedRace()) {
@@ -95,6 +112,7 @@ export function updateResume() {
       b.onclick = () => state.hooks.onStartGame?.(true);
       $('modelName').after(b);
     }
+    b.hidden = !currentBaseBayId();
   } else {
     b?.remove();
   }
@@ -103,8 +121,8 @@ export function updateResume() {
 export function syncBayStatus() {
   const el = $('bayStatus');
   if (!el) return;
-  const locked = state.bay !== 0;
-  if (locked) {
+  const bayId = currentBaseBayId();
+  if (!bayId) {
     el.hidden = false;
     el.textContent = 'Модель готовится к выпуску.';
   } else {
@@ -113,14 +131,47 @@ export function syncBayStatus() {
   }
 }
 
+export function syncBaseLabels() {
+  const slots = baseBaySlots();
+  const count = slots.length;
+  state.bay = ((state.bay % count) + count) % count;
+  const bayId = slots[state.bay];
+  const pad = (n) => String(n).padStart(2, '0');
+  if (bayId) {
+    const info = getHangarBay(bayId);
+    $('bayId').textContent = `ЛАЙНЛИД ${pad(state.bay + 1)} / ${pad(count)} · ${info.upperLabel}`;
+    $('modelName').innerHTML = info.modelHeading;
+  } else {
+    $('bayId').textContent = `ЛАЙНЛИД ${pad(state.bay + 1)} / ${pad(count)}`;
+    $('modelName').innerHTML = 'Закрытый корабль';
+  }
+  syncBayStatus();
+  if ($('resume')) $('resume').hidden = !bayId;
+}
+
 export function selectBay(step) {
+  const slots = baseBaySlots();
+  const count = slots.length;
   state.bayStart = bayPosition();
   state.bayTarget += step;
   state.bayClock = state.clock;
-  state.bay = (state.bay + step + 3) % 3;
-  const locked = state.bay !== 0;
-  $('bayId').textContent = 'ЛАЙНЛИД 0' + (state.bay + 1) + ' / 03';
-  $('modelName').innerHTML = locked ? 'Закрытый корабль' : 'САМОСБОР <i>MK.I</i>';
-  syncBayStatus();
-  if ($('resume')) $('resume').hidden = locked;
+  state.bay = (((state.bay + step) % count) + count) % count;
+  const bayId = slots[state.bay];
+  if (bayId) selectHangarBay(bayId);
+  syncBaseLabels();
+}
+
+export function focusBaseOnBay(bayId) {
+  if (!selectHangarBay(bayId)) return false;
+  const slots = baseBaySlots();
+  const idx = Math.max(0, slots.indexOf(bayId));
+  state.bay = idx;
+  state.bayStart = idx;
+  state.bayTarget = idx;
+  state.bayClock = state.clock - 2;
+  state.yaw = -2.28;
+  state.pitch = 0.35;
+  state.zoom = 1;
+  syncBaseLabels();
+  return true;
 }
