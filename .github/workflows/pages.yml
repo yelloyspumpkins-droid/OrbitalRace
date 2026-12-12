@@ -27,9 +27,9 @@ jobs:
 
       - name: Prepare static site
         run: |
+          node scripts/build-standalone.mjs
           mkdir -p _site
-          cp index.html _site/
-          cp -r src styles assets _site/
+          cp dist/orbital-race.html _site/index.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
