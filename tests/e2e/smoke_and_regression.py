@@ -161,10 +161,31 @@ def run_target_suite(browser, label: str, url: str):
     page.click('#fleetMenu button[data-page="hangar"]')
     assert page.locator("#panel").evaluate("p => p.open && p.classList.contains('hangarModal')")
     assert "АНГАР" in page.locator(".hangarTop h2").inner_text()
+    assert page.locator(".hangarSecBtn").count() == 4
+    assert page.locator('.hangarSecBtn[data-hsec="all"]').count() == 0
     assert "Прожекторы: 1 / 100" in page.locator("#hangarUnlockedCount").inner_text()
     assert page.locator("#useHangarKeyBtn").is_disabled()
     page.wait_for_timeout(120)
     assert_canvas_non_blank(page, "hangarMapCanvas")
+    clamp_check = page.evaluate("""() => {
+        const v = window.__ORBITAL_RACE__.state.hangarView;
+        v.targetZoom = 0.05;
+        v.targetX = -5000;
+        v.targetY = -5000;
+        for (let i = 0; i < 6; i++) document.getElementById('hangarZoomOut').click();
+        const rect = v.surface.getBoundingClientRect();
+        return {
+            zoom: v.targetZoom,
+            minZoom: v.minZoom,
+            leftEdge: v.targetX - rect.width / (2 * v.targetZoom),
+            rightEdge: v.targetX + rect.width / (2 * v.targetZoom),
+            topEdge: v.targetY - rect.height / (2 * v.targetZoom),
+            bottomEdge: v.targetY + rect.height / (2 * v.targetZoom),
+        };
+    }""")
+    assert clamp_check["zoom"] >= clamp_check["minZoom"] - 1e-6, clamp_check
+    assert clamp_check["leftEdge"] >= -853 and clamp_check["rightEdge"] <= 853, clamp_check
+    assert clamp_check["topEdge"] >= -953 and clamp_check["bottomEdge"] <= 953, clamp_check
 
     # Award level 5 via XP -> receives 1 Hangar Key -> unlock random placeholder -> click its spotlight -> transfers to Base
     unlocked_bay = page.evaluate("""() => {

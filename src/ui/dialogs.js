@@ -39,7 +39,7 @@ import { $, modal, hideDialog, closeSettings, setCleanScreen, releaseGas, curren
 import { snap, restartRace, garage, assignRivalNames } from '../game/simulation.js';
 import { cameraAt, paint } from '../render/engine3d.js';
 import { pilot } from '../render/models.js';
-import { drawHangarMap, focusHangarBay, focusHangarSector, pickHangarBayAtClient } from '../render/hangarMap.js';
+import { drawHangarMap, focusHangarBay, focusHangarSector, pickHangarBayAtClient, clampHangarCamera } from '../render/hangarMap.js';
 import { photographWinnerLinelead } from '../render/raceScene.js';
 import { playPurchaseSfx, playUiClickSfx, playLevelUpSfx } from '../audio/sound.js';
 
@@ -697,15 +697,9 @@ export function showHangarMap() {
 
   const keys = laintWallet.hangarKeys || 0;
   const nextLvl = nextHangarKeyLevel();
-  const sectorButtons =
-    HANGAR_SECTORS.map(
-      (s) =>
-        '<button type="button" class="hangarSecBtn" data-hsec="' +
-        s.id +
-        '">' +
-        s.title +
-        '</button>'
-    ).join('') + '<button type="button" class="hangarSecBtn" data-hsec="all">Все 5×5</button>';
+  const sectorButtons = HANGAR_SECTORS.map(
+    (s) => '<button type="button" class="hangarSecBtn" data-hsec="' + s.id + '">' + s.title + '</button>'
+  ).join('');
 
   modal(
     '<div class="hangarShell">' +
@@ -814,10 +808,12 @@ export function showHangarMap() {
   };
 
   $('hangarZoomIn').onclick = () => {
-    view.targetZoom = clamp(view.targetZoom * 1.25, 0.32, 1.65);
+    view.targetZoom *= 1.25;
+    clampHangarCamera(view);
   };
   $('hangarZoomOut').onclick = () => {
-    view.targetZoom = clamp(view.targetZoom / 1.25, 0.32, 1.65);
+    view.targetZoom /= 1.25;
+    clampHangarCamera(view);
   };
 
   const pointers = new Map();
@@ -860,15 +856,17 @@ export function showHangarMap() {
     if (pointers.size === 2) {
       const d = pairDist();
       if (d > 4 && pinchDist > 4) {
-        view.targetZoom = clamp((view.targetZoom * d) / pinchDist, 0.32, 1.65);
+        view.targetZoom = (view.targetZoom * d) / pinchDist;
         view.zoom = view.targetZoom;
+        clampHangarCamera(view);
       }
       pinchDist = d;
     } else if (pointers.size === 1) {
-      view.targetX = clamp(view.targetX - dx / view.zoom, -950, 950);
-      view.targetY = clamp(view.targetY - dy / view.zoom, -1050, 1050);
+      view.targetX -= dx / view.zoom;
+      view.targetY -= dy / view.zoom;
       view.camX = view.targetX;
       view.camY = view.targetY;
+      clampHangarCamera(view);
     }
   };
 
@@ -908,7 +906,8 @@ export function showHangarMap() {
     'wheel',
     (e) => {
       e.preventDefault();
-      view.targetZoom = clamp(view.targetZoom * Math.exp(-e.deltaY * 0.0012), 0.32, 1.65);
+      view.targetZoom *= Math.exp(-e.deltaY * 0.0012);
+      clampHangarCamera(view);
     },
     { passive: false }
   );

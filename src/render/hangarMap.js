@@ -24,6 +24,76 @@ export function sectorOrigin(sector) {
   return [ox, oy];
 }
 
+const SECTOR_BOUNDS = HANGAR_SECTORS.map((s) => {
+  const [ox, oy] = sectorOrigin(s);
+  return { x0: ox - 18, y0: oy - 18, x1: ox + PACK_W + 18, y1: oy + PACK_H + 18 };
+});
+
+function buildHangarCrates() {
+  let seed = 1847291;
+  const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const crates = [];
+  const overlapsSector = (cx, cy, r) =>
+    SECTOR_BOUNDS.some((b) => cx + r > b.x0 && cx - r < b.x1 && cy + r > b.y0 && cy - r < b.y1);
+  const overlapsCrate = (cx, cy, r) =>
+    crates.some((c) => Math.hypot(cx - c.x, cy - c.y) < r + c.r + 6);
+
+  const tryAdd = (cx, cy, w, h, rot) => {
+    const r = Math.hypot(w, h) * 0.5;
+    if (Math.abs(cx) + r > FLOOR_HALF_X - 24 || Math.abs(cy) + r > FLOOR_HALF_Y - 24) return;
+    if (overlapsSector(cx, cy, r) || overlapsCrate(cx, cy, r)) return;
+    crates.push({
+      x: cx,
+      y: cy,
+      w,
+      h,
+      r,
+      rot,
+      shade: Math.floor(rnd() * 3),
+      hasStripe: rnd() < 0.55,
+    });
+  };
+
+  // Scatter crates in the vertical & horizontal aisles between sectors
+  for (let i = 0; i < 65; i++) {
+    const verticalAisle = i < 35;
+    const cx = verticalAisle
+      ? (rnd() * 2 - 1) * (AISLE_X * 0.5 - 24)
+      : (rnd() * 2 - 1) * (PACK_W + AISLE_X * 0.5 - 30);
+    const cy = verticalAisle
+      ? (rnd() * 2 - 1) * (PACK_H + AISLE_Y * 0.5 - 30)
+      : (rnd() * 2 - 1) * (AISLE_Y * 0.5 - 26);
+    const w = 22 + rnd() * 28;
+    const h = 18 + rnd() * 24;
+    const rot = (rnd() - 0.5) * 0.34;
+    tryAdd(cx, cy, w, h, rot);
+  }
+
+  // Scatter additional crates along the outer floor perimeter
+  for (let i = 0; i < 55; i++) {
+    const side = i % 4;
+    const cx =
+      side === 0
+        ? -FLOOR_HALF_X + 36 + rnd() * 110
+        : side === 1
+          ? FLOOR_HALF_X - 36 - rnd() * 110
+          : (rnd() * 2 - 1) * (FLOOR_HALF_X - 50);
+    const cy =
+      side === 2
+        ? -FLOOR_HALF_Y + 36 + rnd() * 110
+        : side === 3
+          ? FLOOR_HALF_Y - 36 - rnd() * 110
+          : (rnd() * 2 - 1) * (FLOOR_HALF_Y - 50);
+    const w = 24 + rnd() * 32;
+    const h = 20 + rnd() * 28;
+    const rot = (rnd() - 0.5) * 0.28;
+    tryAdd(cx, cy, w, h, rot);
+  }
+  return crates;
+}
+
+const HANGAR_CRATES = buildHangarCrates();
+
 export function bayWorldPos(bayOrId) {
   const bay = typeof bayOrId === 'string' ? getHangarBay(bayOrId) : bayOrId;
   const sector = HANGAR_SECTORS[bay.sectorIndex] || HANGAR_SECTORS[0];
@@ -138,6 +208,24 @@ function traceDarkSilhouette(ctx, cx, cy, bay) {
   ctx.closePath();
 }
 
+export function clampHangarCamera(view = state.hangarView) {
+  if (!view) return;
+  const w = view.lastW || view.surface?.clientWidth || 960;
+  const h = view.lastH || view.surface?.clientHeight || 600;
+  const minZoom = Math.min(1.65, Math.max(w / (FLOOR_HALF_X * 2), h / (FLOOR_HALF_Y * 2)));
+  view.minZoom = minZoom;
+  view.targetZoom = clamp(view.targetZoom, minZoom, 1.65);
+  view.zoom = clamp(view.zoom, minZoom, 1.65);
+  const maxTx = Math.max(0, FLOOR_HALF_X - w / (2 * view.targetZoom));
+  const maxTy = Math.max(0, FLOOR_HALF_Y - h / (2 * view.targetZoom));
+  view.targetX = clamp(view.targetX, -maxTx, maxTx);
+  view.targetY = clamp(view.targetY, -maxTy, maxTy);
+  const maxCx = Math.max(0, FLOOR_HALF_X - w / (2 * view.zoom));
+  const maxCy = Math.max(0, FLOOR_HALF_Y - h / (2 * view.zoom));
+  view.camX = clamp(view.camX, -maxCx, maxCx);
+  view.camY = clamp(view.camY, -maxCy, maxCy);
+}
+
 export function focusHangarBay(bayId, zoom = 1.02, instant = false) {
   const view = state.hangarView;
   if (!view) return;
@@ -151,24 +239,12 @@ export function focusHangarBay(bayId, zoom = 1.02, instant = false) {
     view.camY = wy;
     view.zoom = zoom;
   }
+  clampHangarCamera(view);
 }
 
 export function focusHangarSector(sectorId, instant = false) {
   const view = state.hangarView;
   if (!view) return;
-  if (sectorId === 'all') {
-    view.targetX = 0;
-    view.targetY = 0;
-    const minSide = Math.min(view.lastW || 900, view.lastH || 620);
-    view.targetZoom = clamp(minSide / 1720, 0.34, 0.58);
-    view.activeSectorTab = 'all';
-    if (instant) {
-      view.camX = 0;
-      view.camY = 0;
-      view.zoom = view.targetZoom;
-    }
-    return;
-  }
   const sector = HANGAR_SECTORS.find((s) => s.id === sectorId) || HANGAR_SECTORS[0];
   const [ox, oy] = sectorOrigin(sector);
   const cx = ox + PACK_W * 0.5;
@@ -184,6 +260,7 @@ export function focusHangarSector(sectorId, instant = false) {
     view.camY = cy;
     view.zoom = z;
   }
+  clampHangarCamera(view);
 }
 
 export function pickHangarBayAtClient(clientX, clientY) {
@@ -228,6 +305,7 @@ export function drawHangarMap() {
   view.camX = mix(view.camX, view.targetX, 0.18);
   view.camY = mix(view.camY, view.targetY, 0.18);
   view.zoom = mix(view.zoom, view.targetZoom, 0.18);
+  clampHangarCamera(view);
 
   const ctx = surface.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -270,6 +348,26 @@ export function drawHangarMap() {
     ctx.font = '900 18px monospace';
     ctx.textAlign = 'left';
     ctx.fillText(`СЕКТОР ${sector.short}  ·  5×5  [01–25]`, ox - 4, oy - 22);
+  }
+
+  // Scattered freight crate rectangles between sectors and along hangar floor margins
+  const crateFills = ['#0d1017', '#11141d', '#0b0e14'];
+  for (const c of HANGAR_CRATES) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.rot);
+    ctx.fillStyle = crateFills[c.shade];
+    ctx.fillRect(-c.w * 0.5, -c.h * 0.5, c.w, c.h);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(-c.w * 0.5, -c.h * 0.5, c.w, c.h);
+    ctx.strokeStyle = 'rgba(71, 85, 105, 0.24)';
+    ctx.strokeRect(-c.w * 0.5 + 3, -c.h * 0.5 + 3, Math.max(2, c.w - 6), Math.max(2, c.h - 6));
+    if (c.hasStripe) {
+      ctx.fillStyle = 'rgba(180, 145, 82, 0.22)';
+      ctx.fillRect(-c.w * 0.34, -c.h * 0.36, 7, 3);
+    }
+    ctx.restore();
   }
 
   // 2. Draw all LOCKED bays first: shrouded in darkness, ONLY faint general hull outlines visible
