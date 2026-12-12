@@ -123,6 +123,8 @@ export function activate() {
   state.checkpoint = 0;
   state.particles = [];
   state.meteors = [];
+  state.meteorNoticeShown = false;
+  state.meteorNoticeTimer = 0;
   state.trails = [];
   state.trailTick = 0;
   hud();
@@ -535,9 +537,14 @@ export function tick(dt) {
   }
 
   if (race.kind !== 'orbit') {
+    if (state.meteorNoticeTimer > 0) state.meteorNoticeTimer = Math.max(0, state.meteorNoticeTimer - dt);
     for (const zone of race.meteorZones || []) {
       if (!zone.triggered && zone.z - player.z <= 850 && zone.z - player.z >= 150) {
         zone.triggered = true;
+        if (!state.meteorNoticeShown) {
+          state.meteorNoticeShown = true;
+          state.meteorNoticeTimer = 3.0;
+        }
         state.meteors.push(...spawnMeteorSalvo(zone, race, player.z, player.v));
         playMeteorFlybySfx();
       }

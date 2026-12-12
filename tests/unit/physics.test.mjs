@@ -454,16 +454,16 @@ test('makeMeteorZones and spawnMeteorSalvo create diagonal 3-meteor salvos on St
   assert.deepEqual(makeMeteorZones('orbit', 15000), []);
   setSeed(98765);
   const hwZones = makeMeteorZones('highway', 20000, random);
-  assert.ok(hwZones.length >= 3);
+  assert.ok(hwZones.length >= 8);
   for (const z of hwZones) {
-    assert.ok(z.z >= 1650 && z.z <= 19050);
+    assert.ok(z.z >= 950 && z.z <= 19250);
     assert.ok(z.dirX === 1 || z.dirX === -1);
     assert.ok(z.dirY === 1 || z.dirY === -1);
   }
   const forkZones = makeMeteorZones('fork', 30000, random);
-  assert.ok(forkZones.length >= 4);
+  assert.ok(forkZones.length >= 12);
   for (const z of forkZones) {
-    assert.ok(Math.abs(z.z - FORK_AT) > 260);
+    assert.ok(Math.abs(z.z - FORK_AT) > 240);
   }
 
   const salvo = spawnMeteorSalvo(hwZones[0], { kind: 'highway', branch: null }, hwZones[0].z - 600, 200);
@@ -471,6 +471,7 @@ test('makeMeteorZones and spawnMeteorSalvo create diagonal 3-meteor salvos on St
   for (const m of salvo) {
     assert.equal(Math.sign(m.vx), hwZones[0].dirX);
     assert.equal(Math.sign(m.vy), hwZones[0].dirY);
+    assert.ok(Math.abs(m.vy) > Math.abs(m.vx));
     assert.ok(m.vz < 0);
   }
   assert.notEqual(salvo[0].x, salvo[1].x);

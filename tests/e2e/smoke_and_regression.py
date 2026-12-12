@@ -502,10 +502,20 @@ def run_target_suite(browser, label: str, url: str):
         alertText: document.getElementById('alert').textContent,
         hazardCells: document.querySelectorAll('#posGrid .pgCells i.hazard').length,
     })""")
-    assert meteor_spawn["zoneCount"] >= 3 and meteor_spawn["spawned"] == 3, meteor_spawn
-    assert all(vx != 0 and vy != 0 and vz < 0 for vx, vy, vz in meteor_spawn["dirs"]), meteor_spawn
+    assert meteor_spawn["zoneCount"] >= 8 and meteor_spawn["spawned"] == 3, meteor_spawn
+    assert all(vx != 0 and abs(vy) > abs(vx) and vz < 0 for vx, vy, vz in meteor_spawn["dirs"]), meteor_spawn
     assert meteor_alert["alertHidden"] is False and "Вы вошли в зону метеоритного дождя" in meteor_alert["alertText"], meteor_alert
     assert meteor_alert["hazardCells"] >= 1, meteor_alert
+
+    second_zone = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        api.state.meteorNoticeTimer = 0;
+        const z1 = api.state.race.meteorZones[1];
+        api.state.player.z = z1.z - 550;
+        api.tick(1 / 60);
+        return { shown: api.state.meteorNoticeShown, timer: api.state.meteorNoticeTimer, z1Triggered: z1.triggered, totalMeteors: api.state.meteors.length };
+    }""")
+    assert second_zone["shown"] is True and second_zone["timer"] == 0 and second_zone["z1Triggered"] is True and second_zone["totalMeteors"] == 3, second_zone
 
     meteor_hit = page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;

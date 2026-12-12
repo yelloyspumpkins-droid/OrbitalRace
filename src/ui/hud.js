@@ -118,11 +118,8 @@ export function hud() {
     g.fillStyle = '#fff';
     g.font = 'bold 24px monospace';
     if (!fork) g.fillText('20 км', 215, 155);
-    const activeAhead = (state.meteors || []).find((m) => m.z >= player.z - 8 && m.z - player.z < 950);
-    const nextZone = (race.meteorZones || []).find((z) => z.z >= player.z - 20 && z.z - player.z < 950);
-    const meteorCue = activeAhead || nextZone;
     const alertBox = $('alert');
-    if (meteorCue && state.phase === 'race') {
+    if (state.meteorNoticeTimer > 0 && state.phase === 'race') {
       alertBox.hidden = false;
       alertBox.textContent = 'Вы вошли в зону метеоритного дождя';
     } else {
