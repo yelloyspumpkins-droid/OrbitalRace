@@ -186,12 +186,19 @@ export function showGuideShop(tab = 'ship') {
         }).join('')
       : renderSkinCards('ship', SHIP_SKINS, 'ЛАЙНЛИД') + renderSkinCards('pilot', PILOT_SKINS, 'ПИЛОТ');
 
+  const crumbParts = isShip ? ['ЛАЙНЛИД', 'УЛУЧШЕНИЯ'] : isPilot ? ['ПИЛОТ', 'РУКОВОДСТВА'] : ['СКИНЫ'];
+  const crumbsHtml = crumbParts
+    .map((p) => '<span class="shopCrumbSep" aria-hidden="true">&gt;</span><span class="shopCrumb">' + p + '</span>')
+    .join('');
+
   $('panel').classList.add('shopModal');
   modal(
     '<div class="shopShell">' +
       '<div class="shopTop">' +
       '<button type="button" id="shopBack" aria-label="Назад">‹</button>' +
-      '<h2>МАГАЗИН</h2>' +
+      '<div class="shopCrumbs" aria-label="Раздел магазина"><h2>МАГАЗИН</h2>' +
+      crumbsHtml +
+      '</div>' +
       '<div class="shopWallet"><span class="laint-chip" aria-hidden="true"></span><b>' +
       moneyText(laintWallet.balance) +
       '</b></div>' +
