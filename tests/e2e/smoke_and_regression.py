@@ -444,6 +444,22 @@ def run_target_suite(browser, label: str, url: str):
     ratio = barrier_res["slowed"]["after"] / barrier_res["slowed"]["before"]
     assert 0.72 <= ratio <= 0.85, f"Expected ~20% slowdown on barrier hit, got ratio={ratio}: {barrier_res}"
 
+    rival_bank = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        const b = api.state.bots[0];
+        b.destroyedAt = null;
+        b.z = 500;
+        b.x = 0;
+        b.y = 0;
+        b.targetX = 1.0;
+        b.targetY = 0.8;
+        b.trajectoryIndex = null;
+        b.next = 99;
+        for (let i = 0; i < 15; i++) api.tick(1 / 60);
+        return { x: b.x, y: b.y, vx: b.vx, vy: b.vy, roll: b.roll, tilt: b.tilt };
+    }""")
+    assert rival_bank["vx"] > 0 and rival_bank["vy"] > 0 and rival_bank["roll"] < 0 and rival_bank["tilt"] > 0, rival_bank
+
     # All rivals finish ahead -> player slows down in place + Вы проиграли modal
     lost_res = page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;

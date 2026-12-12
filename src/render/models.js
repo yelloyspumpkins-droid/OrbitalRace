@@ -570,8 +570,20 @@ export function cover(which) {
   return height;
 }
 
-export function rivalShip(o, index) {
+export function rivalShip(o, index, roll = 0, tilt = 0) {
   const color = RIVAL_COLORS[index];
+  const hasRot = Boolean(roll || tilt);
+  const cr = hasRot ? Math.cos(roll) : 1;
+  const sr = hasRot ? Math.sin(roll) : 0;
+  const ct = hasRot ? Math.cos(tilt) : 1;
+  const st = hasRot ? Math.sin(tilt) : 0;
+  const xf = hasRot
+    ? (lx, ly, lz) => {
+        const [rx, ry, rz] = rotateLocal(lx, ly, lz, cr, sr, ct, st);
+        return [o[0] + rx, o[1] + ry, o[2] + rz];
+      }
+    : null;
+  const pt = xf || ((lx, ly, lz) => [o[0] + lx, o[1] + ly, o[2] + lz]);
   let outline;
   if (index === 0) {
     outline = Array.from({ length: 32 }, (_, i) => [1.79 * Math.cos((i * TAU) / 32), 2.68 * Math.sin((i * TAU) / 32)]);
@@ -581,19 +593,19 @@ export function rivalShip(o, index) {
     outline = [[-1.59, -2.51], [1.59, -2.51], [1.83, -2.14], [1.83, 0.68], [1.13, 1.41], [0, 3.50], [-1.13, 1.41], [-1.83, 0.68], [-1.83, -2.14]];
   }
   const top = index === 1 ? 0.26 : 0.44;
-  hull(o, outline, -0.21, 0.08, '#30323a', 0.99);
-  hull(o, outline, 0.08, top, color, 0.9);
+  hull(o, outline, -0.21, 0.08, '#30323a', 0.99, xf);
+  hull(o, outline, 0.08, top, color, 0.9, xf);
   if (index === 2) {
-    const tip = [o[0], o[1] + 0.09, o[2] + 3.52];
-    const ridge = [o[0], o[1] + 0.64, o[2] + 1.02];
+    const tip = pt(0, 0.09, 3.52);
+    const ridge = pt(0, 0.64, 1.02);
     for (const side of [-1, 1]) {
-      poly([[o[0] + side * 0.68, o[1] + top, o[2] + 1.12], ridge, tip], side < 0 ? '#8ac4a2' : '#497d66');
+      poly([pt(side * 0.68, top, 1.12), ridge, tip], side < 0 ? '#8ac4a2' : '#497d66');
     }
   }
-  orb(o, 0, top, index === 1 ? 0.10 : -0.16, index === 2 ? 0.70 : 0.48, index === 1 ? 0.24 : 0.41, index === 1 ? 1.70 : 1.25, '#344956');
+  orb(o, 0, top, index === 1 ? 0.10 : -0.16, index === 2 ? 0.70 : 0.48, index === 1 ? 0.24 : 0.41, index === 1 ? 1.70 : 1.25, '#344956', xf);
   for (const side of [-1, 1]) {
-    box(o, side * 1.31, -2.17, 0.36, 0.60, -0.07, 0.25, '#41424a', 0.90);
-    box(o, side * 1.31, -2.475, 0.23, 0.045, 0.02, 0.16, '#9effe9');
-    lamp([o[0] + side * 1.31, o[1] + 0.1, o[2] - 2.51]);
+    box(o, side * 1.31, -2.17, 0.36, 0.60, -0.07, 0.25, '#41424a', 0.90, xf);
+    box(o, side * 1.31, -2.475, 0.23, 0.045, 0.02, 0.16, '#9effe9', 1, xf);
+    lamp(pt(side * 1.31, 0.1, -2.51));
   }
 }

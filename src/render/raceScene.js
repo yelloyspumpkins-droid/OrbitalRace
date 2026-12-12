@@ -991,7 +991,7 @@ export function raceScene() {
       }
       continue;
     }
-    if (Math.abs(z) < 800) rivalShip(track(b.x * LANE, b.y * LEVEL, z), i % 3);
+    if (Math.abs(z) < 800) rivalShip(track(b.x * LANE, b.y * LEVEL, z), i % 3, b.roll ?? 0, b.tilt ?? 0);
   }
   const finishAge = phase === 'result' && finishFilm ? finishFilm.age : null;
   const swayAmount = finishAge === null ? 1 : clamp(1 - finishAge / 10, 0, 1);

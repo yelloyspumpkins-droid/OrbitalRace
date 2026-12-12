@@ -1,7 +1,7 @@
 import { TAU, mix } from '../core/math.js';
 import { poly, tint } from './engine3d.js';
 
-export function hull(o, outline, y0, y1, col, shrink = 0.87) {
+export function hull(o, outline, y0, y1, col, shrink = 0.87, xf = null) {
   let cx = 0;
   let cz = 0;
   for (const [x, z] of outline) {
@@ -10,8 +10,9 @@ export function hull(o, outline, y0, y1, col, shrink = 0.87) {
   }
   cx /= outline.length;
   cz /= outline.length;
-  const low = outline.map(([x, z]) => [o[0] + x, o[1] + y0, o[2] + z]);
-  const high = outline.map(([x, z]) => [o[0] + mix(cx, x, shrink), o[1] + y1, o[2] + mix(cz, z, shrink)]);
+  const pt = xf ? (lx, ly, lz) => xf(lx, ly, lz) : (lx, ly, lz) => [o[0] + lx, o[1] + ly, o[2] + lz];
+  const low = outline.map(([x, z]) => pt(x, y0, z));
+  const high = outline.map(([x, z]) => pt(mix(cx, x, shrink), y1, mix(cz, z, shrink)));
   poly(high, col);
   poly(low, tint(col, 0.4));
   for (let i = 0; i < low.length; i++) {
@@ -20,7 +21,7 @@ export function hull(o, outline, y0, y1, col, shrink = 0.87) {
   }
 }
 
-export function box(o, x, z, w, l, h0, h1, col, k = 1) {
+export function box(o, x, z, w, l, h0, h1, col, k = 1, xf = null) {
   hull(
     o,
     [
@@ -32,20 +33,23 @@ export function box(o, x, z, w, l, h0, h1, col, k = 1) {
     h0,
     h1,
     col,
-    k
+    k,
+    xf
   );
 }
 
-export function orb(o, x, y, z, rx, ry, rz, col) {
+export function orb(o, x, y, z, rx, ry, rz, col, xf = null) {
+  const mapPt = xf ? (lx, ly, lz) => xf(lx, ly, lz) : (lx, ly, lz) => [o[0] + lx, o[1] + ly, o[2] + lz];
   for (let i = 0; i < 5; i++) {
     const a = (i * Math.PI) / 5 - Math.PI / 2;
     const b = a + Math.PI / 5;
     for (let j = 0; j < 10; j++) {
-      const pt = (v, t) => [
-        o[0] + x + rx * Math.cos(v) * Math.cos(t),
-        o[1] + y + ry * Math.sin(v),
-        o[2] + z + rz * Math.cos(v) * Math.sin(t),
-      ];
+      const pt = (v, t) =>
+        mapPt(
+          x + rx * Math.cos(v) * Math.cos(t),
+          y + ry * Math.sin(v),
+          z + rz * Math.cos(v) * Math.sin(t)
+        );
       poly(
         [pt(a, (j * TAU) / 10), pt(a, ((j + 1) * TAU) / 10), pt(b, ((j + 1) * TAU) / 10), pt(b, (j * TAU) / 10)],
         tint(col, 0.58 + 0.38 * (i / 5) + 0.14 * Math.cos(j * 0.63))

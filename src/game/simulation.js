@@ -324,15 +324,32 @@ function advanceRacingBot(bot, cruise, dt) {
   }
 }
 
+function stepBotFree(bot, targetX, targetY, dt, race) {
+  const tx = clamp(targetX ?? bot.x, -1.5, 1.5);
+  const ty = race?.kind === 'fork' && race.branch === 'small' ? 0 : clamp(targetY ?? bot.y, -1.5, 1.5);
+  const sx = clamp((tx - bot.x) * 2.2, -1, 1);
+  const sy = clamp((ty - bot.y) * 2.2, -1, 1);
+  stepFreeMove(bot, sx, sy, dt, race, 0.24, 1);
+  if (race?.kind === 'orbit') {
+    resolveBarrierHit(bot, race);
+  } else {
+    bot.x = clamp(bot.x, -1.65, 1.65);
+    bot.y = race?.kind === 'fork' && race.branch === 'small' ? 0 : clamp(bot.y, -1.65, 1.65);
+  }
+  const bankBlend = 1 - Math.exp(-10 * dt);
+  bot.roll = mix(bot.roll ?? 0, clamp(-(bot.vx ?? 0) * 0.24, -0.32, 0.32), bankBlend);
+  bot.tilt = mix(bot.tilt ?? 0, clamp((bot.vy ?? 0) * 0.14, -0.18, 0.18), bankBlend);
+}
+
 function planBotField(bot, field) {
-  if (!field) return;
+  if (!field) return null;
   const decisions = (bot.fieldDecisions ??= Object.create(null));
   const key = String(field.z) + ':' + String(field.seed);
   const decision = (decisions[key] ??= { hit: Math.random() < 0.20, applied: false });
-  if (decision.applied || bot.move || bot.cool > 0) return;
+  if (decision.applied) return null;
   const targetCol = decision.hit ? field.col : 1 - 2 * (field.col + 1);
   const targetRow = decision.hit ? field.row : bot.row;
-  shift(bot, Math.sign(targetCol - bot.col), Math.sign(targetRow - bot.row), state.race, profile(bot, state.player, state.bots));
+  return { x: targetCol, y: targetRow };
 }
 
 function resolveBotFields(bot, before) {
@@ -371,13 +388,14 @@ function advanceFinishFilm(dt) {
   bots.forEach((bot) => {
     if (bot.destroyedAt != null) return;
     const cruise = rivalCruise(bot, race, player, bots);
+    let fieldTarget = null;
     if (bot.z < race.length) {
       const ahead = race.fields.find((f) => f.z - bot.z >= -15 && f.z - bot.z < 1600);
-      planBotField(bot, ahead);
+      fieldTarget = planBotField(bot, ahead);
     }
     const before = bot.z;
     advanceRacingBot(bot, cruise, dt);
-    stepMove(bot, dt, 0.25);
+    stepBotFree(bot, fieldTarget?.x ?? bot.targetX ?? bot.x, fieldTarget?.y ?? bot.targetY ?? bot.y, dt, race);
     resolveBotFields(bot, before);
   });
   finishFilm.age = Math.min(10, age + step);
@@ -573,48 +591,51 @@ export function tick(dt) {
     if (b.destroyedAt != null) return;
     if (b.z >= race.length) {
       advanceRacingBot(b, 0, dt);
-      stepMove(b, dt, 0.25);
+      stepBotFree(b, b.x, b.y, dt, race);
       return;
     }
     const ahead = race.fields.find((f) => f.z - b.z >= -15 && f.z - b.z < 1600);
-    planBotField(b, ahead);
-    if (!ahead && race.kind === 'orbit' && b.trajectoryIndex != null) {
-      if (!b.move && b.cool <= 0) {
-        const traj = RIVAL_TRAJECTORIES[b.trajectoryIndex % RIVAL_TRAJECTORIES.length];
-        const lapZ = b.z % 15000;
-        let target = null;
-        for (let k = 0; k < traj.length; k++) {
-          if (traj[k][0] <= lapZ) target = traj[k];
-          else break;
-        }
-        if (target && (b.col !== target[1] || b.row !== target[2])) {
-          const dx = Math.sign(target[1] - b.col);
-          const dy = Math.sign(target[2] - b.row);
-          const x = clamp(b.col + dx, -1, 1);
-          const y = clamp(b.row + dy, -1, 1);
-          if (!bots.some((k) => k !== b && k.destroyedAt == null && k.col === x && k.row === y && Math.abs(k.z - b.z) < 90)) {
-            shift(b, dx, dy, race, profile(b, player, bots));
-          }
+    const fieldTarget = planBotField(b, ahead);
+    if (fieldTarget) {
+      b.targetX = fieldTarget.x;
+      b.targetY = fieldTarget.y;
+    } else if (race.kind === 'orbit' && b.trajectoryIndex != null) {
+      const traj = RIVAL_TRAJECTORIES[b.trajectoryIndex % RIVAL_TRAJECTORIES.length];
+      const lapZ = b.z % 15000;
+      let target = null;
+      for (let k = 0; k < traj.length; k++) {
+        if (traj[k][0] <= lapZ) target = traj[k];
+        else break;
+      }
+      if (target) {
+        const blocked = bots.some(
+          (k) => k !== b && k.destroyedAt == null && Math.abs(k.x - target[1]) < 0.7 && Math.abs(k.y - target[2]) < 0.7 && Math.abs(k.z - b.z) < 90
+        );
+        if (!blocked) {
+          b.targetX = target[1];
+          b.targetY = target[2];
         }
       }
     } else {
       b.next -= dt;
-      if (!ahead && b.next <= 0 && !b.move) {
-        const dx = Math.floor(random() * 3) - 1;
-        const dy = Math.floor(random() * 3) - 1;
-        const x = clamp(b.col + dx, -1, 1);
-        const y = clamp(b.row + dy, -1, 1);
-        if (!bots.some((k) => k !== b && k.destroyedAt == null && k.col === x && k.row === y && Math.abs(k.z - b.z) < 90)) {
-          shift(b, dx, dy, race, profile(b, player, bots));
+      if (b.next <= 0) {
+        const tx = clamp((b.targetX ?? b.x) + (random() * 2 - 1) * 1.1, -1.25, 1.25);
+        const ty = clamp((b.targetY ?? b.y) + (random() * 2 - 1) * 1.1, -1.25, 1.25);
+        const blocked = bots.some(
+          (k) => k !== b && k.destroyedAt == null && Math.abs(k.x - tx) < 0.7 && Math.abs(k.y - ty) < 0.7 && Math.abs(k.z - b.z) < 90
+        );
+        if (!blocked) {
+          b.targetX = tx;
+          b.targetY = ty;
         }
-        b.next = 4 + random() * 9;
+        b.next = 3.2 + random() * 6.5;
       }
     }
     const baseCruise = rivalCruise(b, race, player, bots);
     const cruise = baseCruise * (race.kind === 'orbit' ? diffScale : 1 + (diffScale - 1) * 0.45);
     const before = b.z;
     advanceRacingBot(b, cruise, dt);
-    stepMove(b, dt, 0.25);
+    stepBotFree(b, b.targetX ?? b.x, b.targetY ?? b.y, dt, race);
     resolveBotFields(b, before);
     if (b.destroyedAt == null) {
       if (b.z > player.z + 2) {
