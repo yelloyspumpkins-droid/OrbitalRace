@@ -90,6 +90,13 @@ export function hud() {
       g.arc(x + b.x * 13, y, 4, 0, TAU);
       g.fill();
     });
+    for (const m of state.meteors || []) {
+      const [mx, my] = point(clamp(m.z, 0, race.length));
+      g.fillStyle = '#ff9848';
+      g.beginPath();
+      g.arc(mx + clamp(m.x / 8, -2, 2) * 10, my, 3.6, 0, TAU);
+      g.fill();
+    }
     const [x, y] = point(player.z);
     g.fillStyle = '#8afff5';
     g.beginPath();
@@ -102,7 +109,18 @@ export function hud() {
     g.fillStyle = '#fff';
     g.font = 'bold 24px monospace';
     if (!fork) g.fillText('20 км', 215, 155);
-    $('alert').hidden = true;
+    const activeAhead = (state.meteors || []).find((m) => m.z >= player.z - 8 && m.z - player.z < 950);
+    const nextZone = (race.meteorZones || []).find((z) => z.z >= player.z - 20 && z.z - player.z < 950);
+    const meteorCue = activeAhead || nextZone;
+    const alertBox = $('alert');
+    if (meteorCue && state.phase === 'race') {
+      const dirArrow = meteorCue.dirX > 0 ? (meteorCue.dirY > 0 ? '↗' : '↘') : meteorCue.dirY > 0 ? '↖' : '↙';
+      const dist = Math.max(0, Math.round(meteorCue.z - player.z));
+      alertBox.hidden = false;
+      alertBox.textContent = `☄ Метеориты (×3) · диагональ ${dirArrow} · ${dist} м`;
+    } else {
+      alertBox.hidden = true;
+    }
     return;
   }
   const pos = (z, r) => {

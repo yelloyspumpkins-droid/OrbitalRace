@@ -41,6 +41,8 @@ import {
   makeFields,
   insideField,
   traffic,
+  makeMeteorZones,
+  spawnMeteorSalvo,
 } from '../../src/game/physics.js';
 
 test('math helpers clamp, mix, smooth, and deterministic PRNG', () => {
@@ -446,6 +448,33 @@ test('hangar 5x5 sectors, level 5/15/25 hangar keys, and random placeholder unlo
   } finally {
     importSaveData(origJson);
   }
+});
+
+test('makeMeteorZones and spawnMeteorSalvo create diagonal 3-meteor salvos on Star tracks', () => {
+  assert.deepEqual(makeMeteorZones('orbit', 15000), []);
+  setSeed(98765);
+  const hwZones = makeMeteorZones('highway', 20000, random);
+  assert.ok(hwZones.length >= 3);
+  for (const z of hwZones) {
+    assert.ok(z.z >= 1650 && z.z <= 19050);
+    assert.ok(z.dirX === 1 || z.dirX === -1);
+    assert.ok(z.dirY === 1 || z.dirY === -1);
+  }
+  const forkZones = makeMeteorZones('fork', 30000, random);
+  assert.ok(forkZones.length >= 4);
+  for (const z of forkZones) {
+    assert.ok(Math.abs(z.z - FORK_AT) > 260);
+  }
+
+  const salvo = spawnMeteorSalvo(hwZones[0], { kind: 'highway', branch: null }, hwZones[0].z - 600, 200);
+  assert.equal(salvo.length, 3);
+  for (const m of salvo) {
+    assert.equal(Math.sign(m.vx), hwZones[0].dirX);
+    assert.equal(Math.sign(m.vy), hwZones[0].dirY);
+    assert.ok(m.vz < 0);
+  }
+  assert.notEqual(salvo[0].x, salvo[1].x);
+  assert.notEqual(salvo[0].y, salvo[1].y);
 });
 
 

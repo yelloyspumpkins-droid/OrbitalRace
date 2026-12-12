@@ -114,6 +114,12 @@ export function playOffTrackBeep(sec) {
   playTone(freq, 0.15, 'triangle', 0.06, freq * 0.92);
 }
 
+export function playMeteorFlybySfx() {
+  if (!state.sound || !state.ac) return;
+  playFilteredTone(185, 0.38, 'sawtooth', 0.065, 620);
+  playTone(540, 0.24, 'triangle', 0.04, 210);
+}
+
 export function playPurchaseSfx() {
   if (!state.sound || !state.ac) return;
   playTone(587.33, 0.12, 'triangle', 0.065);

@@ -195,3 +195,57 @@ export function traffic() {
     return b;
   });
 }
+
+export function makeMeteorZones(kind, length, rng = Math.random) {
+  if (kind === 'orbit') return [];
+  const zones = [];
+  let cursor = 1650 + rng() * 1100;
+  const maxZ = length - 950;
+  while (cursor < maxZ) {
+    if (kind !== 'fork' || Math.abs(cursor - FORK_AT) > 260) {
+      zones.push({
+        z: Math.round(cursor),
+        dirX: rng() < 0.5 ? 1 : -1,
+        dirY: rng() < 0.5 ? 1 : -1,
+        triggered: false,
+        seed: Math.floor(rng() * 2147483647),
+      });
+    }
+    cursor += 2500 + rng() * 1800;
+  }
+  return zones;
+}
+
+export function spawnMeteorSalvo(zone, race, playerZ, playerV) {
+  const smallBranch = race?.kind === 'fork' && race.branch === 'small';
+  const speed = Math.max(playerV || 0, 165);
+  const tCross = clamp((zone.z - playerZ) / speed, 1.8, 4.4);
+  return [0, 1, 2].map((k) => {
+    const tHit = tCross + (k - 1) * 0.26;
+    const vx = zone.dirX * (13.2 + k * 0.65);
+    const vy = zone.dirY * (smallBranch ? 4.4 + k * 0.25 : 8.2 + k * 0.45);
+    const vz = -46 - k * 4.5;
+    const tx = (k - 1) * 5.2 * zone.dirX;
+    const ty = (k - 1) * (smallBranch ? 1.2 : 3.6) * zone.dirY;
+    const tz = zone.z + (k - 1) * 24;
+    const x = tx - vx * tHit;
+    const y = ty - vy * tHit;
+    const z = tz - vz * tHit;
+    return {
+      x,
+      y,
+      z,
+      vx,
+      vy,
+      vz,
+      dirX: zone.dirX,
+      dirY: zone.dirY,
+      rot: ((zone.seed + k * 97) % 628) / 100,
+      spin: (k % 2 === 0 ? 1 : -1) * (2.2 + k * 0.5),
+      size: 1.45 + (k === 1 ? 0.25 : 0),
+      trail: [[x, y, z]],
+      life: 0,
+      maxLife: tHit + 2.8,
+    };
+  });
+}

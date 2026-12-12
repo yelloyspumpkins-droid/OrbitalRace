@@ -862,6 +862,40 @@ function drawSlipstream() {
   ctx.restore();
 }
 
+function drawMeteors() {
+  const { meteors, player } = state;
+  if (!meteors || !meteors.length) return;
+  for (const m of meteors) {
+    const dz = m.z - player.z;
+    if (dz < -60 || dz > 1400) continue;
+    const s = m.size || 1.5;
+    const o = ringPoint(m.x, m.y, dz);
+    const spinX = Math.cos(m.rot) * 0.35 * s;
+    const spinY = Math.sin(m.rot) * 0.35 * s;
+    box(o, 0, 0, s, s * 0.85, -s * 0.9, s * 0.9, '#4c3940');
+    box([o[0] + spinX, o[1] + spinY, o[2]], 0, 0, s * 0.72, s * 0.65, -s * 0.65, s * 0.65, '#ff7b36');
+    box([o[0] - spinX * 0.5, o[1] - spinY * 0.5, o[2]], 0, 0, s * 0.42, s * 0.42, -s * 0.38, s * 0.38, '#ffe29c');
+
+    const tail = m.trail;
+    if (tail && tail.length > 1) {
+      for (let i = 1; i < tail.length; i++) {
+        const f = i / tail.length;
+        const p0 = ringPoint(tail[i - 1][0], tail[i - 1][1], tail[i - 1][2] - player.z);
+        const p1 = ringPoint(tail[i][0], tail[i][1], tail[i][2] - player.z);
+        line(
+          p0,
+          p1,
+          `rgba(255,${Math.round(90 + 135 * f)},${Math.round(32 + 90 * f)},${(0.2 + 0.75 * f).toFixed(2)})`,
+          1.6 + 4.4 * f
+        );
+      }
+    } else {
+      const tailEnd = ringPoint(m.x - m.vx * 0.35, m.y - m.vy * 0.35, dz - m.vz * 0.35);
+      line(tailEnd, o, 'rgba(255,140,56,.85)', 4.5);
+    }
+  }
+}
+
 export function raceScene() {
   const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
   const px = player.x * LANE;
@@ -894,6 +928,7 @@ export function raceScene() {
   if (race.kind === 'fork') drawForkSigns();
   drawGate();
   drawFields();
+  drawMeteors();
   drawTrails();
   if (race.kind === 'orbit' || phase === 'result') drawFinishProjectors();
   const firstShipFace = state.faces.length;

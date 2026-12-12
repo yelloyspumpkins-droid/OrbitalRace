@@ -21,6 +21,7 @@ import {
   playFinishSfx,
   playBarrierWarningSfx,
   playOffTrackBeep,
+  playMeteorFlybySfx,
 } from '../audio/sound.js';
 import { reactionTicks, newRaceId, playerStats, rivalDifficultyFactor } from './economy.js';
 import {
@@ -36,6 +37,8 @@ import {
   makeFields,
   insideField,
   traffic,
+  makeMeteorZones,
+  spawnMeteorSalvo,
 } from './physics.js';
 import {
   $,
@@ -94,6 +97,7 @@ export function activate() {
   document.body.classList.remove('inGarage');
   hideDialog();
   state.race.fields ??= makeFields(state.race.length);
+  state.race.meteorZones ??= makeMeteorZones(state.race.kind, state.race.length);
   $('garage').hidden = true;
   $('race').hidden = false;
   releaseGas();
@@ -118,6 +122,7 @@ export function activate() {
   if (offNotice) offNotice.hidden = true;
   state.checkpoint = 0;
   state.particles = [];
+  state.meteors = [];
   state.trails = [];
   state.trailTick = 0;
   hud();
@@ -527,6 +532,33 @@ export function tick(dt) {
   if (impact) {
     hitField();
     return;
+  }
+
+  if (race.kind !== 'orbit') {
+    for (const zone of race.meteorZones || []) {
+      if (!zone.triggered && zone.z - player.z <= 850 && zone.z - player.z >= 150) {
+        zone.triggered = true;
+        state.meteors.push(...spawnMeteorSalvo(zone, race, player.z, player.v));
+        playMeteorFlybySfx();
+      }
+    }
+    const px = player.x * LANE;
+    const py = player.y * LEVEL;
+    for (let k = state.meteors.length - 1; k >= 0; k--) {
+      const m = state.meteors[k];
+      m.life += dt;
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.z += m.vz * dt;
+      m.rot += m.spin * dt;
+      m.trail.push([m.x, m.y, m.z]);
+      if (m.trail.length > 9) m.trail.shift();
+      if (Math.abs(m.x - px) < 2.5 && Math.abs(m.y - py) < 1.85 && Math.abs(m.z - player.z) < 4.5) {
+        explode([m.vx * 0.45, m.vy * 0.45, player.v * 0.45 + m.vz * 0.35]);
+        return;
+      }
+      if (m.life >= m.maxLife || m.z < player.z - 120) state.meteors.splice(k, 1);
+    }
   }
 
   const diffScale = rivalDifficultyFactor();

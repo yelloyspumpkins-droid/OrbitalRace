@@ -480,6 +480,30 @@ def run_target_suite(browser, label: str, url: str):
     page.click("#start")
     assert page.evaluate("window.__ORBITAL_RACE__.state.race.kind") == "highway"
     assert page.evaluate("window.__ORBITAL_RACE__.state.bots.length") == 30
+    meteor_spawn = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        const zones = api.state.race.meteorZones || [];
+        if (!zones.length) return { zoneCount: 0 };
+        const z0 = zones[0];
+        api.tick(3.1);
+        api.state.player.z = z0.z - 550;
+        api.state.player.v = 200;
+        api.state.player.driveSpeed = 200;
+        api.tick(1 / 60);
+        return {
+            zoneCount: zones.length,
+            spawned: api.state.meteors.length,
+            dirs: api.state.meteors.map((m) => [m.vx, m.vy, m.vz]),
+        };
+    }""")
+    page.wait_for_timeout(60)
+    meteor_alert = page.evaluate("""() => ({
+        alertHidden: document.getElementById('alert').hidden,
+        alertText: document.getElementById('alert').textContent,
+    })""")
+    assert meteor_spawn["zoneCount"] >= 3 and meteor_spawn["spawned"] == 3, meteor_spawn
+    assert all(vx != 0 and vy != 0 and vz < 0 for vx, vy, vz in meteor_spawn["dirs"]), meteor_spawn
+    assert meteor_alert["alertHidden"] is False and "Метеориты" in meteor_alert["alertText"], meteor_alert
     page.click("#pause")
     page.click("#back")
 

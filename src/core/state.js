@@ -46,6 +46,7 @@ export const state = {
   player: null,
   bots: [],
   particles: [],
+  meteors: [],
   elapsed: 0,
   checkpoint: 0,
   trails: [],
