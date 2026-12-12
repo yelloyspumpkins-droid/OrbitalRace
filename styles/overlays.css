@@ -525,10 +525,9 @@ body.starTheme{
 @keyframes keyPulse{0%,100%{box-shadow:0 0 10px rgba(251,191,36,.22)}50%{box-shadow:0 0 22px rgba(251,191,36,.52)}}
 .hangarViewport{position:relative;flex:1;min-height:0;width:100%;overflow:hidden;background:#040508}
 #hangarMapCanvas{display:block;width:100%;height:100%;touch-action:none}
-.hangarZoomBox{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(54px,calc(env(safe-area-inset-bottom) + 48px));display:flex;flex-direction:column;gap:6px;z-index:2}
+.hangarZoomBox{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;z-index:2}
 .hangarZoomBox button{width:38px;height:38px;padding:0;border-radius:8px;border:1px solid rgba(255,255,255,.22);background:rgba(12,16,26,.85);color:#f1f5f9;font:800 20px/1 monospace;display:grid;place-items:center;cursor:pointer}
 .hangarZoomBox button:hover{border-color:var(--ui-accent);color:#fff}
-.hangarHintBar{position:absolute;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(760px,92vw);padding:7px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(8,11,18,.86);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#cbd5e1;font:700 11.5px/1.35 monospace;text-align:center;pointer-events:none;z-index:2}
 @media(max-width:720px){.hangarSectors{margin-left:0;order:5;width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}.hangarKeyBtn{margin-left:auto}}
 
 

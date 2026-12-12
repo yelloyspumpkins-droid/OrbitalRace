@@ -30,69 +30,121 @@ const SECTOR_BOUNDS = HANGAR_SECTORS.map((s) => {
 });
 
 function buildHangarCrates() {
-  let seed = 1847291;
-  const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-  const crates = [];
-  const overlapsSector = (cx, cy, r) =>
-    SECTOR_BOUNDS.some((b) => cx + r > b.x0 && cx - r < b.x1 && cy + r > b.y0 && cy - r < b.y1);
-  const overlapsCrate = (cx, cy, r) =>
-    crates.some((c) => Math.hypot(cx - c.x, cy - c.y) < r + c.r + 6);
-
-  const tryAdd = (cx, cy, w, h, rot) => {
-    const r = Math.hypot(w, h) * 0.5;
-    if (Math.abs(cx) + r > FLOOR_HALF_X - 24 || Math.abs(cy) + r > FLOOR_HALF_Y - 24) return;
-    if (overlapsSector(cx, cy, r) || overlapsCrate(cx, cy, r)) return;
-    crates.push({
-      x: cx,
-      y: cy,
-      w,
-      h,
-      r,
-      rot,
-      shade: Math.floor(rnd() * 3),
-      hasStripe: rnd() < 0.55,
+  const clusters = [];
+  const addCluster = (cx, cy, items) => {
+    let minX = 1e9;
+    let minY = 1e9;
+    let maxX = -1e9;
+    let maxY = -1e9;
+    const boxes = items.map(([ox, oy, w, h, shade, hasStripe, rot = 0]) => {
+      const bx = cx + ox;
+      const by = cy + oy;
+      minX = Math.min(minX, bx - w * 0.5);
+      minY = Math.min(minY, by - h * 0.5);
+      maxX = Math.max(maxX, bx + w * 0.5);
+      maxY = Math.max(maxY, by + h * 0.5);
+      return { x: bx, y: by, w, h, shade, hasStripe, rot };
+    });
+    clusters.push({
+      pad: { x: minX - 6, y: minY - 6, w: maxX - minX + 12, h: maxY - minY + 12 },
+      boxes,
     });
   };
 
-  // Scatter crates in the vertical & horizontal aisles between sectors
-  for (let i = 0; i < 65; i++) {
-    const verticalAisle = i < 35;
-    const cx = verticalAisle
-      ? (rnd() * 2 - 1) * (AISLE_X * 0.5 - 24)
-      : (rnd() * 2 - 1) * (PACK_W + AISLE_X * 0.5 - 30);
-    const cy = verticalAisle
-      ? (rnd() * 2 - 1) * (PACK_H + AISLE_Y * 0.5 - 30)
-      : (rnd() * 2 - 1) * (AISLE_Y * 0.5 - 26);
-    const w = 22 + rnd() * 28;
-    const h = 18 + rnd() * 24;
-    const rot = (rnd() - 0.5) * 0.34;
-    tryAdd(cx, cy, w, h, rot);
-  }
+  // Central vertical aisle (between Alpha/Gamma and Beta/Delta): neat pallet stacks
+  addCluster(-34, -540, [
+    [-16, -14, 30, 26, 0, true],
+    [16, -12, 26, 28, 1, false],
+    [-14, 16, 32, 24, 2, false],
+    [18, 16, 22, 22, 0, true],
+  ]);
+  addCluster(32, -310, [
+    [-12, -16, 28, 30, 1, true],
+    [18, -14, 24, 26, 0, false],
+    [2, 16, 48, 22, 2, true],
+  ]);
+  addCluster(-34, -140, [
+    [-14, -10, 32, 24, 0, false],
+    [18, -10, 24, 24, 2, true],
+    [-8, 16, 42, 22, 1, false],
+  ]);
+  addCluster(32, 170, [
+    [-14, -14, 28, 26, 2, true],
+    [16, -14, 26, 26, 0, false],
+    [-12, 15, 24, 24, 1, false],
+    [16, 15, 28, 24, 0, true],
+  ]);
+  addCluster(-34, 410, [
+    [0, -16, 52, 24, 1, true],
+    [-15, 13, 24, 24, 0, false],
+    [15, 13, 28, 24, 2, false],
+  ]);
+  addCluster(34, 610, [
+    [-14, -12, 28, 26, 0, true],
+    [16, -10, 24, 22, 1, false],
+    [0, 16, 48, 22, 2, true],
+  ]);
 
-  // Scatter additional crates along the outer floor perimeter
-  for (let i = 0; i < 55; i++) {
-    const side = i % 4;
-    const cx =
-      side === 0
-        ? -FLOOR_HALF_X + 36 + rnd() * 110
-        : side === 1
-          ? FLOOR_HALF_X - 36 - rnd() * 110
-          : (rnd() * 2 - 1) * (FLOOR_HALF_X - 50);
-    const cy =
-      side === 2
-        ? -FLOOR_HALF_Y + 36 + rnd() * 110
-        : side === 3
-          ? FLOOR_HALF_Y - 36 - rnd() * 110
-          : (rnd() * 2 - 1) * (FLOOR_HALF_Y - 50);
-    const w = 24 + rnd() * 32;
-    const h = 20 + rnd() * 28;
-    const rot = (rnd() - 0.5) * 0.28;
-    tryAdd(cx, cy, w, h, rot);
-  }
-  return crates;
+  // Horizontal aisle (between Alpha/Beta and Gamma/Delta): organized rows near sector edges
+  addCluster(-520, -40, [
+    [-26, 0, 34, 26, 0, true],
+    [10, -2, 30, 28, 1, false],
+    [42, 2, 24, 22, 2, true],
+  ]);
+  addCluster(-270, 38, [
+    [-18, -12, 32, 24, 2, false],
+    [18, -12, 30, 24, 0, true],
+    [-2, 15, 56, 20, 1, false],
+  ]);
+  addCluster(260, -42, [
+    [-20, 0, 32, 28, 1, true],
+    [16, -4, 32, 22, 0, false],
+    [18, 20, 28, 18, 2, true],
+  ]);
+  addCluster(510, 38, [
+    [-22, -10, 30, 26, 0, false],
+    [14, -10, 32, 26, 2, true],
+    [-4, 17, 46, 20, 1, false],
+  ]);
+
+  // Outer perimeter depot stacks along hangar walls
+  addCluster(-740, -610, [
+    [-16, -16, 34, 28, 0, true],
+    [20, -16, 30, 28, 1, false],
+    [-14, 18, 38, 28, 2, false],
+    [22, 18, 26, 26, 0, true],
+  ]);
+  addCluster(-745, 520, [
+    [0, -20, 56, 28, 1, true],
+    [-16, 14, 28, 28, 0, false],
+    [18, 14, 30, 28, 2, true],
+  ]);
+  addCluster(740, -540, [
+    [-16, -14, 30, 26, 2, true],
+    [18, -14, 30, 26, 0, false],
+    [0, 16, 58, 24, 1, false],
+  ]);
+  addCluster(740, 560, [
+    [-18, -14, 32, 28, 0, false],
+    [18, -14, 32, 28, 1, true],
+    [-18, 18, 28, 24, 2, true],
+    [16, 18, 32, 24, 0, false],
+  ]);
+  addCluster(-340, -845, [
+    [-34, 0, 36, 26, 0, true],
+    [4, 0, 32, 26, 1, false],
+    [40, 0, 30, 26, 2, true],
+  ]);
+  addCluster(360, 845, [
+    [-36, 0, 34, 26, 1, false],
+    [2, 0, 34, 26, 0, true],
+    [38, 0, 28, 26, 2, false],
+  ]);
+
+  return clusters;
 }
 
-const HANGAR_CRATES = buildHangarCrates();
+const HANGAR_CRATE_CLUSTERS = buildHangarCrates();
 
 export function bayWorldPos(bayOrId) {
   const bay = typeof bayOrId === 'string' ? getHangarBay(bayOrId) : bayOrId;
@@ -350,24 +402,32 @@ export function drawHangarMap() {
     ctx.fillText(`СЕКТОР ${sector.short}  ·  5×5  [01–25]`, ox - 4, oy - 22);
   }
 
-  // Scattered freight crate rectangles between sectors and along hangar floor margins
-  const crateFills = ['#0d1017', '#11141d', '#0b0e14'];
-  for (const c of HANGAR_CRATES) {
-    ctx.save();
-    ctx.translate(c.x, c.y);
-    ctx.rotate(c.rot);
-    ctx.fillStyle = crateFills[c.shade];
-    ctx.fillRect(-c.w * 0.5, -c.h * 0.5, c.w, c.h);
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
-    ctx.lineWidth = 1.1;
-    ctx.strokeRect(-c.w * 0.5, -c.h * 0.5, c.w, c.h);
-    ctx.strokeStyle = 'rgba(71, 85, 105, 0.24)';
-    ctx.strokeRect(-c.w * 0.5 + 3, -c.h * 0.5 + 3, Math.max(2, c.w - 6), Math.max(2, c.h - 6));
-    if (c.hasStripe) {
-      ctx.fillStyle = 'rgba(180, 145, 82, 0.22)';
-      ctx.fillRect(-c.w * 0.34, -c.h * 0.36, 7, 3);
+  // Organized cargo crate clusters between sectors and along hangar walls
+  const crateFills = ['#0e1118', '#121620', '#0b0e15'];
+  for (const cluster of HANGAR_CRATE_CLUSTERS) {
+    const p = cluster.pad;
+    ctx.fillStyle = 'rgba(15, 19, 28, 0.45)';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(p.x, p.y, p.w, p.h);
+    for (const c of cluster.boxes) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      if (c.rot) ctx.rotate(c.rot);
+      ctx.fillStyle = crateFills[c.shade];
+      ctx.fillRect(-c.w * 0.5, -c.h * 0.5, c.w, c.h);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(-c.w * 0.5, -c.h * 0.5, c.w, c.h);
+      ctx.strokeStyle = 'rgba(71, 85, 105, 0.25)';
+      ctx.strokeRect(-c.w * 0.5 + 3, -c.h * 0.5 + 3, Math.max(2, c.w - 6), Math.max(2, c.h - 6));
+      if (c.hasStripe) {
+        ctx.fillStyle = 'rgba(180, 145, 82, 0.24)';
+        ctx.fillRect(-c.w * 0.34, -c.h * 0.36, 7, 3);
+      }
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // 2. Draw all LOCKED bays first: shrouded in darkness, ONLY faint general hull outlines visible

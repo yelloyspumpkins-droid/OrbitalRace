@@ -728,11 +728,6 @@ export function showHangarMap() {
       '<button type="button" id="hangarZoomIn" aria-label="Приблизить">+</button>' +
       '<button type="button" id="hangarZoomOut" aria-label="Отдалить">−</button>' +
       '</div>' +
-      '<div id="hangarHintBar" class="hangarHintBar">' +
-      (keys > 0
-        ? 'Доступен ключ от ангара (' + keys + ')! Нажмите «Открыть лайнлид», чтобы зажечь прожектор над случайным отсеком.'
-        : 'Нажмите на освещённый прожектором лайнлид, чтобы перейти на базу. Ключи выдаются на 5, 15, 25… уровнях.') +
-      '</div>' +
       '</div>' +
       '</div>',
     false
@@ -800,11 +795,6 @@ export function showHangarMap() {
     focusHangarBay(unlocked.id, 0.96);
     syncSectorButtons();
     syncKeyControls();
-    const hint = $('hangarHintBar');
-    if (hint) {
-      hint.textContent =
-        'Прожектор зажжён: открыт отсек ' + unlocked.label + ' (' + unlocked.shipTitle + ')! Нажмите на него, чтобы перейти на базу.';
-    }
   };
 
   $('hangarZoomIn').onclick = () => {
@@ -883,13 +873,6 @@ export function showHangarMap() {
           return;
         }
         playPurchaseSfx();
-        const hint = $('hangarHintBar');
-        if (hint) {
-          hint.textContent =
-            (laintWallet.hangarKeys || 0) > 0
-              ? 'Отсек ' + bay.label + ' скрыт во мраке. Нажмите «🔑 Открыть лайнлид» сверху, чтобы случайно зажечь новый прожектор.'
-              : 'Отсек ' + bay.label + ' скрыт во мраке. Ключи от ангара выдаются на уровнях 5, 15, 25…';
-        }
       }
     }
   };
