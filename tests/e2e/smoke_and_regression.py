@@ -495,6 +495,13 @@ def run_target_suite(browser, label: str, url: str):
     }""")
     assert page.evaluate("window.__ORBITAL_RACE__.state.race.branch") == "small"
     assert page.evaluate("window.__ORBITAL_RACE__.state.race.length") == 15000
+    page.wait_for_timeout(60)
+    small_grid = page.evaluate("""() => {
+        const pg = document.getElementById('posGrid');
+        const vis = [...pg.querySelectorAll('.pgCells i')].filter((el) => getComputedStyle(el).display !== 'none').length;
+        return { single: pg.classList.contains('isSingleRow'), vis, lbl: document.getElementById('posLabel').textContent };
+    }""")
+    assert small_grid["single"] is True and small_grid["vis"] == 3 and small_grid["lbl"].startswith("Я1 · П"), small_grid
     page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
         api.state.player.z = 15000;
@@ -514,6 +521,13 @@ def run_target_suite(browser, label: str, url: str):
     }""")
     assert page.evaluate("window.__ORBITAL_RACE__.state.race.branch") == "large"
     assert page.evaluate("window.__ORBITAL_RACE__.state.race.length") == 30000
+    page.wait_for_timeout(60)
+    large_grid = page.evaluate("""() => {
+        const pg = document.getElementById('posGrid');
+        const vis = [...pg.querySelectorAll('.pgCells i')].filter((el) => getComputedStyle(el).display !== 'none').length;
+        return { single: pg.classList.contains('isSingleRow'), vis };
+    }""")
+    assert large_grid["single"] is False and large_grid["vis"] == 9, large_grid
     page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
         api.state.player.z = 30000;

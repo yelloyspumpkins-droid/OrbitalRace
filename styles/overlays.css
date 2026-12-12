@@ -413,10 +413,11 @@ body.starTheme{
 .shopCardHead h3{margin:0 0 6px;font:900 clamp(16px,2vw,22px)/1.12 Arial,sans-serif;text-transform:uppercase;letter-spacing:.03em;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.75)}
 .shopCardHead p{margin:0;font:600 clamp(11px,1.3vw,13.5px)/1.25 monospace;color:color-mix(in srgb,var(--ui-accent) 68%,#fff)}
 .shopCardArt{flex:0 0 auto;width:78%;max-width:236px;aspect-ratio:4/3;margin:auto;border-radius:10px;background-color:rgba(6,10,18,.68);background-size:contain;background-repeat:no-repeat;background-position:center;border:1px solid var(--ui-border);box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 0 18px rgba(2,6,18,.45)}
-.shopCardArt.art-engine{background-image:url("../assets/images/shop-engine.jpg")}
-.shopCardArt.art-booster{background-image:url("../assets/images/shop-booster.jpg")}
-.shopCardArt.art-thrusters{background-image:url("../assets/images/shop-thrusters.jpg")}
-.shopCardArt.art-guide{width:94%;max-width:296px;aspect-ratio:8/7;background-image:url("../assets/images/shop-guide.png");background-color:transparent;border:0;border-radius:0;box-shadow:none}
+.shopCardArt.art-engine,.shopCardArt.art-booster,.shopCardArt.art-thrusters,.shopCardArt.art-guide{width:94%;max-width:296px;aspect-ratio:8/7;background-color:transparent;border:0;border-radius:0;box-shadow:none}
+.shopCardArt.art-engine{background-image:url("../assets/images/shop-engine.png")}
+.shopCardArt.art-booster{background-image:url("../assets/images/shop-booster.png")}
+.shopCardArt.art-thrusters{background-image:url("../assets/images/shop-thrusters.png")}
+.shopCardArt.art-guide{background-image:url("../assets/images/shop-guide.png")}
 .shopCardFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--ui-border)}
 .shopCardMeta{font:700 12px/1.2 monospace;color:#dbe4ef}
 .shopBuyBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:112px;padding:10px 18px;border-radius:6px;border:1.5px solid var(--asc-contrast-hi);background:linear-gradient(180deg,var(--asc-contrast),color-mix(in srgb,var(--asc-contrast) 55%,#080a12));color:#fff;font:900 15px/1 monospace;letter-spacing:.04em;text-shadow:0 1px 2px rgba(0,0,0,.5);box-shadow:0 4px 14px var(--asc-contrast-soft);cursor:pointer}

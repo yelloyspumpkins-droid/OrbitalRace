@@ -27,8 +27,10 @@ export function hud() {
   }
   const posGrid = $('posGrid');
   if (posGrid) {
+    const singleRow = race.kind === 'fork' && race.branch === 'small';
+    posGrid.classList.toggle('isSingleRow', singleRow);
     const curCol = clamp(Math.round(player.x), -1, 1);
-    const curRow = clamp(Math.round(player.y), -1, 1);
+    const curRow = singleRow ? 0 : clamp(Math.round(player.y), -1, 1);
     const nextDebris = race.kind === 'orbit' ? race.fields.find((f) => f.z >= player.z - 24 && f.z - player.z < 1300) : null;
     for (const cell of posGrid.querySelectorAll('.pgCells i')) {
       const c = Number(cell.dataset.c);
@@ -40,10 +42,10 @@ export function hud() {
     const dot = $('posDot');
     if (dot) {
       dot.style.left = (clamp((player.x + 1.5) / 3, 0.06, 0.94) * 100).toFixed(1) + '%';
-      dot.style.top = (clamp((1.5 - player.y) / 3, 0.06, 0.94) * 100).toFixed(1) + '%';
+      dot.style.top = singleRow ? '50%' : (clamp((1.5 - player.y) / 3, 0.06, 0.94) * 100).toFixed(1) + '%';
     }
     const lbl = $('posLabel');
-    if (lbl) lbl.textContent = 'Я' + (curRow + 2) + ' · П' + (curCol + 2);
+    if (lbl) lbl.textContent = singleRow ? 'Я1 · П' + (curCol + 2) : 'Я' + (curRow + 2) + ' · П' + (curCol + 2);
   }
   const slipEl = $('slipstreamBadge');
   if (slipEl) slipEl.hidden = !(state.phase === 'race' && state.slipstream > 0.2);
