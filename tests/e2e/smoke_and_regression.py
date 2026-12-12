@@ -496,14 +496,30 @@ def run_target_suite(browser, label: str, url: str):
             dirs: api.state.meteors.map((m) => [m.vx, m.vy, m.vz]),
         };
     }""")
-    page.wait_for_timeout(60)
+    page.wait_for_function("() => !document.getElementById('alert').hidden", timeout=2000)
     meteor_alert = page.evaluate("""() => ({
         alertHidden: document.getElementById('alert').hidden,
         alertText: document.getElementById('alert').textContent,
+        hazardCells: document.querySelectorAll('#posGrid .pgCells i.hazard').length,
     })""")
     assert meteor_spawn["zoneCount"] >= 3 and meteor_spawn["spawned"] == 3, meteor_spawn
     assert all(vx != 0 and vy != 0 and vz < 0 for vx, vy, vz in meteor_spawn["dirs"]), meteor_spawn
-    assert meteor_alert["alertHidden"] is False and "Метеориты" in meteor_alert["alertText"], meteor_alert
+    assert meteor_alert["alertHidden"] is False and "Вы вошли в зону метеоритного дождя" in meteor_alert["alertText"], meteor_alert
+    assert meteor_alert["hazardCells"] >= 1, meteor_alert
+
+    meteor_hit = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        const m = api.state.meteors[0];
+        api.state.player.x = m.x / 8;
+        api.state.player.y = m.y / 6;
+        api.state.player.z = m.z;
+        api.tick(1 / 60);
+        return {
+            phase: api.state.phase,
+            sparks: api.state.particles.some((p) => p.spark),
+        };
+    }""")
+    assert meteor_hit["phase"] == "wreck" and meteor_hit["sparks"] is True, meteor_hit
     page.click("#pause")
     page.click("#back")
 

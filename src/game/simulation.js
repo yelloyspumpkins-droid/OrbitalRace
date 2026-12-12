@@ -554,7 +554,7 @@ export function tick(dt) {
       m.trail.push([m.x, m.y, m.z]);
       if (m.trail.length > 9) m.trail.shift();
       if (Math.abs(m.x - px) < 2.5 && Math.abs(m.y - py) < 1.85 && Math.abs(m.z - player.z) < 4.5) {
-        explode([m.vx * 0.45, m.vy * 0.45, player.v * 0.45 + m.vz * 0.35]);
+        hitField();
         return;
       }
       if (m.life >= m.maxLife || m.z < player.z - 120) state.meteors.splice(k, 1);

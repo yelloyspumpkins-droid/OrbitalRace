@@ -1,6 +1,6 @@
 import { TAU, clamp } from '../core/math.js';
 import { state } from '../core/state.js';
-import { FORK_AT, RIVAL_COLORS } from '../data/constants.js';
+import { LANE, LEVEL, FORK_AT, RIVAL_COLORS } from '../data/constants.js';
 import { $ } from './dom.js';
 
 export function hud() {
@@ -32,12 +32,21 @@ export function hud() {
     const curCol = clamp(Math.round(player.x), -1, 1);
     const curRow = singleRow ? 0 : clamp(Math.round(player.y), -1, 1);
     const nextDebris = race.kind === 'orbit' ? race.fields.find((f) => f.z >= player.z - 24 && f.z - player.z < 1300) : null;
+    const aheadMeteors =
+      race.kind !== 'orbit'
+        ? (state.meteors || []).filter((m) => m.z >= player.z - 24 && m.z - player.z < 1300)
+        : [];
     for (const cell of posGrid.querySelectorAll('.pgCells i')) {
       const c = Number(cell.dataset.c);
       const r = Number(cell.dataset.r);
       cell.classList.toggle('active', c === curCol && r === curRow);
-      const haz = Boolean(nextDebris && (c === nextDebris.col || c === nextDebris.col + 1) && (r === nextDebris.row || r === nextDebris.row + 1));
-      cell.classList.toggle('hazard', haz);
+      const debrisHaz = Boolean(nextDebris && (c === nextDebris.col || c === nextDebris.col + 1) && (r === nextDebris.row || r === nextDebris.row + 1));
+      const meteorHaz = aheadMeteors.some((m) => {
+        const mc = clamp(Math.round(m.x / LANE), -1, 1);
+        const mr = singleRow ? 0 : clamp(Math.round(m.y / LEVEL), -1, 1);
+        return mc === c && mr === r;
+      });
+      cell.classList.toggle('hazard', debrisHaz || meteorHaz);
     }
     const dot = $('posDot');
     if (dot) {
@@ -114,10 +123,8 @@ export function hud() {
     const meteorCue = activeAhead || nextZone;
     const alertBox = $('alert');
     if (meteorCue && state.phase === 'race') {
-      const dirArrow = meteorCue.dirX > 0 ? (meteorCue.dirY > 0 ? '↗' : '↘') : meteorCue.dirY > 0 ? '↖' : '↙';
-      const dist = Math.max(0, Math.round(meteorCue.z - player.z));
       alertBox.hidden = false;
-      alertBox.textContent = `☄ Метеориты (×3) · диагональ ${dirArrow} · ${dist} м`;
+      alertBox.textContent = 'Вы вошли в зону метеоритного дождя';
     } else {
       alertBox.hidden = true;
     }

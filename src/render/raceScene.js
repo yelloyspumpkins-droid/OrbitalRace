@@ -863,7 +863,7 @@ function drawSlipstream() {
 }
 
 function drawMeteors() {
-  const { meteors, player } = state;
+  const { meteors, player, ctx, focal } = state;
   if (!meteors || !meteors.length) return;
   for (const m of meteors) {
     const dz = m.z - player.z;
@@ -893,6 +893,48 @@ function drawMeteors() {
       const tailEnd = ringPoint(m.x - m.vx * 0.35, m.y - m.vy * 0.35, dz - m.vz * 0.35);
       line(tailEnd, o, 'rgba(255,140,56,.85)', 4.5);
     }
+
+    const halfX = s * 1.55;
+    const halfY = s * 1.35;
+    const urgent = dz < 600;
+    const pulse = 0.62 + 0.38 * Math.sin(state.clock * (urgent ? 11 : 5) + m.rot);
+    const at = (u, v) => ringPoint(m.x + u, m.y + v, dz);
+    ctx.save();
+    ctx.shadowBlur = urgent ? 13 : 9;
+    ctx.shadowColor = '#ff4d1f';
+    for (let side = 0; side < 4; side++) {
+      for (let j = 0; j < 5; j++) {
+        const t = j / 5;
+        const u = side === 0 ? -halfX + 2 * halfX * t : side === 1 ? halfX : side === 2 ? halfX - 2 * halfX * t : -halfX;
+        const v = side === 0 ? -halfY : side === 1 ? -halfY + 2 * halfY * t : side === 2 ? halfY : halfY - 2 * halfY * t;
+        const q = project(at(u, v));
+        if (!q) continue;
+        ctx.beginPath();
+        ctx.arc(q[0], q[1], clamp((0.095 * focal) / q[2], 1.2, 5.5), 0, TAU);
+        ctx.fillStyle = `rgba(255,${Math.round(112 + 68 * pulse)},64,${(0.55 + 0.45 * pulse).toFixed(2)})`;
+        ctx.fill();
+      }
+    }
+    const corners = [
+      [-halfX, -halfY],
+      [halfX, -halfY],
+      [halfX, halfY],
+      [-halfX, halfY],
+    ];
+    ctx.strokeStyle = `rgba(255,118,66,${(0.45 + 0.4 * pulse).toFixed(2)})`;
+    ctx.lineWidth = urgent ? 2.2 : 1.5;
+    for (const [cu, cv] of corners) {
+      const p0 = project(at(cu, cv));
+      const px1 = project(at(cu - Math.sign(cu) * 0.85, cv));
+      const py1 = project(at(cu, cv - Math.sign(cv) * 0.85));
+      if (!p0 || !px1 || !py1) continue;
+      ctx.beginPath();
+      ctx.moveTo(px1[0], px1[1]);
+      ctx.lineTo(p0[0], p0[1]);
+      ctx.lineTo(py1[0], py1[1]);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 }
 
