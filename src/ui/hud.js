@@ -1,6 +1,7 @@
 import { TAU, clamp } from '../core/math.js';
 import { state } from '../core/state.js';
 import { LANE, LEVEL, FORK_AT, RIVAL_COLORS } from '../data/constants.js';
+import { laintWallet } from '../game/economy.js';
 import { $ } from './dom.js';
 
 export function hud() {
@@ -60,8 +61,14 @@ export function hud() {
   if (slipEl) slipEl.hidden = !(state.phase === 'race' && state.slipstream > 0.2);
   const kmh = Math.round(player.v * 3.6);
   const m = Math.floor(Math.min(player.z, race.length));
+  const hasEngineUpgrade = (laintWallet.upgrades?.engine ?? 0) > 0;
+  const speedMax = hasEngineUpgrade ? 1000 : 900;
+  const scaleLabels = hasEngineUpgrade ? ['160', '330', '500', '660', '830', '1000'] : ['150', '300', '450', '600', '750', '900'];
+  document.querySelectorAll('.speedScaleLabel').forEach((el, idx) => {
+    if (scaleLabels[idx] && el.textContent !== scaleLabels[idx]) el.textContent = scaleLabels[idx];
+  });
   $('speed').textContent = kmh;
-  $('needle').setAttribute('transform', 'rotate(' + (150 + (240 * clamp(kmh, 0, 1000)) / 1000) + ' 80 78)');
+  $('needle').setAttribute('transform', 'rotate(' + (150 + (240 * clamp(kmh, 0, speedMax)) / speedMax) + ' 80 78)');
   $('odo').textContent = String(Math.floor(m / 1000)).padStart(3, '0') + '.' + String(m % 1000).padStart(3, '0') + ' км';
   $('progress').textContent = (race.kind === 'orbit' ? 'Круг 1/1 · ' : 'Путь · ') + ((m / race.length) * 100).toFixed(1) + '%';
   const g = $('trackmap').getContext('2d');

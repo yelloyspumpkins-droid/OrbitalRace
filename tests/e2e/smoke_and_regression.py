@@ -403,6 +403,16 @@ def run_target_suite(browser, label: str, url: str):
 
     # Barrier collision -> 20% speed slowdown, stays in race (no explosion)
     page.click("#again")
+    scale_default = page.evaluate("[...document.querySelectorAll('.speedScaleLabel')].map(e => e.textContent)")
+    assert scale_default == ["150", "300", "450", "600", "750", "900"], scale_default
+    page.evaluate("""() => {
+        window.__ORBITAL_RACE__.laintWallet.upgrades.engine = 1;
+    }""")
+    page.wait_for_function("() => document.querySelectorAll('.speedScaleLabel')[5]?.textContent === '1000'", timeout=2000)
+    page.evaluate("""() => {
+        window.__ORBITAL_RACE__.laintWallet.upgrades.engine = 0;
+    }""")
+    page.wait_for_function("() => document.querySelectorAll('.speedScaleLabel')[5]?.textContent === '900'", timeout=2000)
     barrier_res = page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
         api.tick(3.1);
