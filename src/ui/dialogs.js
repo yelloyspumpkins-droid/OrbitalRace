@@ -879,6 +879,7 @@ export function showHangarMap() {
 
   surface.onpointerup = (e) => endPointer(e, true);
   surface.onpointercancel = (e) => endPointer(e, false);
+  surface.onlostpointercapture = (e) => endPointer(e, false);
   surface.onpointerleave = () => {
     if (!pointers.size) {
       view.hoverBayId = null;
@@ -894,6 +895,20 @@ export function showHangarMap() {
     },
     { passive: false }
   );
+
+  const shell = $('content').querySelector('.hangarShell');
+  if (shell) {
+    const stopSafariZoom = (e) => e.preventDefault();
+    shell.addEventListener('gesturestart', stopSafariZoom, { passive: false });
+    shell.addEventListener('gesturechange', stopSafariZoom, { passive: false });
+    shell.addEventListener(
+      'touchmove',
+      (e) => {
+        if (e.touches.length > 1) e.preventDefault();
+      },
+      { passive: false }
+    );
+  }
 
   requestAnimationFrame(drawHangarMap);
 }
