@@ -29,7 +29,7 @@ export function hud() {
   if (posGrid) {
     const curCol = clamp(Math.round(player.x), -1, 1);
     const curRow = clamp(Math.round(player.y), -1, 1);
-    const nextDebris = race.kind === 'orbit' ? race.fields.find((f) => f.z >= player.z - 10 && f.z - player.z < 1300) : null;
+    const nextDebris = race.kind === 'orbit' ? race.fields.find((f) => f.z >= player.z - 24 && f.z - player.z < 1300) : null;
     for (const cell of posGrid.querySelectorAll('.pgCells i')) {
       const c = Number(cell.dataset.c);
       const r = Number(cell.dataset.r);
@@ -161,7 +161,7 @@ export function hud() {
   g.fillText(1 + aheadBots + ' / 4', 160, 164);
   g.font = '18px monospace';
   g.fillText(race.length / 1000 + ' км', 160, 191);
-  const next = race.fields.find((f) => f.z >= player.z - 10 && f.z - player.z < 1300);
+  const next = race.fields.find((f) => f.z >= player.z - 24 && f.z - player.z < 1300);
   $('alert').hidden = !next;
   if (next) {
     $('alert').textContent =

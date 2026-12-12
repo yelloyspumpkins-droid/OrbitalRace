@@ -169,6 +169,10 @@ test('makeFields (15km -> 4 fields) and insideField debris detection', () => {
   assert.equal(insideField({ x: 0, y: 1 }, f), true);
   assert.equal(insideField({ x: 1, y: 0 }, f), false);
   assert.equal(insideField({ x: -1, y: -1 }, f), false);
+  const fLow = { col: -1, row: -1 };
+  assert.equal(insideField({ x: 0, y: 0.85 }, fLow), false);
+  assert.equal(insideField({ x: 0.52, y: 0 }, fLow), false);
+  assert.equal(insideField({ x: 0, y: 0.45 }, fLow), true);
 });
 
 test('traffic generates 30 highway vehicles with profileIndex within bounds', () => {

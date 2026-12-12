@@ -392,7 +392,7 @@ export function drawFields() {
     const x = (field.col + 0.5) * LANE;
     const y = (field.row + 0.5) * LEVEL;
     const halfX = LANE;
-    const halfY = LANE;
+    const halfY = LEVEL;
     let parts = wreckageCache.get(field);
     if (!parts) {
       let s = field.seed;

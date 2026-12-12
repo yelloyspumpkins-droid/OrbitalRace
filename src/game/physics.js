@@ -180,7 +180,7 @@ export function makeFields(length, rng = Math.random) {
 }
 
 export function insideField(v, f) {
-  return Math.abs(v.x - f.col - 0.5) < 1.04 && Math.abs((v.y - f.row - 0.5) * LEVEL) < LANE + 0.35;
+  return Math.abs(v.x - f.col - 0.5) < 1 && Math.abs(v.y - f.row - 0.5) < 1;
 }
 
 export function traffic() {
