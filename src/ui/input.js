@@ -203,6 +203,9 @@ export function bindInputs() {
     setCleanScreen(!document.body.classList.contains('cleanRaceUI'));
     closeSettings();
   };
+  $('exitCleanBtn').onclick = () => {
+    setCleanScreen(false);
+  };
 
   const keys = state.keys;
   const steerKeys = new Set(['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown']);

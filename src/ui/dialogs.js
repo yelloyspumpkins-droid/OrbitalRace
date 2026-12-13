@@ -1014,7 +1014,7 @@ export function pause() {
   modal(
     '<small>' +
       (state.race.kind === 'orbit' ? 'ОРБИТА КЮГИАНУН' : 'ЗВЕЗДНАЯ ТРАССА 435-4-3') +
-      '</small><h2>Пауза</h2><p>Позиции и скорость сохранены на этом устройстве.</p><div class="row"><button class="primary" id="cont">Продолжить</button><button id="pauseSettings">Настройки</button><button id="restart">Начать заново</button><button id="back">На базу</button></div>',
+      '</small><h2>Пауза</h2><p>Позиции и скорость сохранены на этом устройстве.</p><div class="row" style="flex-direction:column;align-items:stretch;gap:10px"><button class="primary" id="cont">Продолжить</button><button id="pauseSettings">Настройки</button><button id="restart">Начать заново</button><button id="back">На базу</button></div>',
     false
   );
   $('cont').onclick = () => {

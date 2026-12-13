@@ -292,18 +292,25 @@ def run_target_suite(browser, label: str, url: str):
 
     # Settings icon hidden in race; settings accessible via Pause -> Настройки (sound + clean screen)
     assert page.locator("#settingsToggle").is_hidden()
+    assert page.locator("#exitCleanBtn").is_hidden()
     page.click("#pause")
+    pause_boxes = [page.locator(s).bounding_box() for s in ["#cont", "#pauseSettings", "#restart", "#back"]]
+    assert all(b is not None for b in pause_boxes), pause_boxes
+    assert all(abs(b["width"] - pause_boxes[0]["width"]) <= 2 for b in pause_boxes), pause_boxes
+    assert all(pause_boxes[i]["y"] < pause_boxes[i + 1]["y"] for i in range(3)), pause_boxes
     page.click("#pauseSettings")
     page.click("#pauseCleanBtn")
     assert page.locator("body").evaluate("b => b.classList.contains('cleanRaceUI')")
-    page.click("#pauseCleanBtn")
-    assert not page.locator("body").evaluate("b => b.classList.contains('cleanRaceUI')")
     page.click("#pauseSoundBtn")
     assert page.locator("#pauseSoundBtn").get_attribute("aria-pressed") == "true"
     page.click("#pauseSoundBtn")
     assert page.locator("#pauseSoundBtn").get_attribute("aria-pressed") == "false"
     page.click("#pauseSettingsBack")
     page.click("#cont")
+    assert not page.locator("#exitCleanBtn").is_hidden()
+    page.click("#exitCleanBtn")
+    assert not page.locator("body").evaluate("b => b.classList.contains('cleanRaceUI')")
+    assert page.locator("#exitCleanBtn").is_hidden()
 
     # Fast-forward countdown -> race
     page.evaluate("window.__ORBITAL_RACE__.tick(3.1)")
@@ -447,7 +454,7 @@ def run_target_suite(browser, label: str, url: str):
         const api = window.__ORBITAL_RACE__;
         const b = api.state.bots[0];
         b.destroyedAt = null;
-        b.z = 500;
+        b.z = 50;
         b.x = 0;
         b.y = 0;
         b.vx = 0;

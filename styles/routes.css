@@ -220,6 +220,10 @@ body.cleanRaceUI #race #count{opacity:0;visibility:hidden;pointer-events:none}
 body.cleanRaceUI #race #stick,
 body.cleanRaceUI #race #gas,
 body.cleanRaceUI #race #brake{opacity:0}
+#exitCleanBtn{display:none;position:fixed;top:12px;right:3%;width:34px;height:34px;padding:0;place-items:center;border-radius:50%;background:rgba(16,25,35,.55);border:1px solid rgba(255,255,255,.26);color:#eef6fa;z-index:30;pointer-events:auto;opacity:.72;transition:opacity .15s,background .15s}
+#exitCleanBtn svg{width:18px;height:18px}
+#exitCleanBtn:hover,#exitCleanBtn:focus-visible{opacity:1;background:rgba(24,38,54,.82)}
+body.raceDisplay.cleanRaceUI #exitCleanBtn{display:grid}
 
 #pickorbit {
   --race-preview: url("../assets/images/preview-orbit.jpg");
