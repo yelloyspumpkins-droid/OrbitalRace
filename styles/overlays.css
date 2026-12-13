@@ -292,6 +292,7 @@ body.cleanRaceUI header .laint-wallet{visibility:hidden}
 body:not(.inGarage) header .laint-wallet{display:none}
 header .tools{position:relative}
 #settingsToggle{display:grid;place-items:center;width:38px;height:38px;padding:0;background:#13172077;border:0;border-radius:50%;color:white}
+body.raceDisplay #settingsToggle{display:none}
 #settingsToggle svg{width:22px;height:22px}
 #settingsToggle[aria-expanded="true"]{background:#25313de6}
 #settingsMenu{position:absolute;top:calc(100% + 8px);right:0;width:230px;max-width:90vw;padding:12px;display:grid;gap:8px;background:#101923f5;border:1px solid #ffffff35;border-radius:8px;box-shadow:0 8px 30px #0009;z-index:100;pointer-events:auto;color:white}

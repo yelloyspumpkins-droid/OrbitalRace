@@ -290,21 +290,20 @@ def run_target_suite(browser, label: str, url: str):
     assert page.evaluate("window.__ORBITAL_RACE__.state.race.fields.length") == 4
     assert page.evaluate("window.__ORBITAL_RACE__.state.phase") == "countdown"
 
-    # Settings menu: clean screen + sound toggles
-    page.click("#settingsToggle")
-    assert not page.locator("#settingsMenu").is_hidden()
-    page.click("#cleanScreen")
+    # Settings icon hidden in race; settings accessible via Pause -> Настройки (sound + clean screen)
+    assert page.locator("#settingsToggle").is_hidden()
+    page.click("#pause")
+    page.click("#pauseSettings")
+    page.click("#pauseCleanBtn")
     assert page.locator("body").evaluate("b => b.classList.contains('cleanRaceUI')")
-    page.click("#settingsToggle")
-    page.click("#cleanScreen")
+    page.click("#pauseCleanBtn")
     assert not page.locator("body").evaluate("b => b.classList.contains('cleanRaceUI')")
-
-    page.click("#settingsToggle")
-    page.click("#sound")
-    assert page.locator("#sound").get_attribute("aria-pressed") == "true"
-    page.click("#sound")
-    assert page.locator("#sound").get_attribute("aria-pressed") == "false"
-    page.click("#settingsToggle")
+    page.click("#pauseSoundBtn")
+    assert page.locator("#pauseSoundBtn").get_attribute("aria-pressed") == "true"
+    page.click("#pauseSoundBtn")
+    assert page.locator("#pauseSoundBtn").get_attribute("aria-pressed") == "false"
+    page.click("#pauseSettingsBack")
+    page.click("#cont")
 
     # Fast-forward countdown -> race
     page.evaluate("window.__ORBITAL_RACE__.tick(3.1)")
@@ -451,6 +450,10 @@ def run_target_suite(browser, label: str, url: str):
         b.z = 500;
         b.x = 0;
         b.y = 0;
+        b.vx = 0;
+        b.vy = 0;
+        b.roll = 0;
+        b.tilt = 0;
         b.targetX = 1.0;
         b.targetY = 0.8;
         b.trajectoryIndex = null;

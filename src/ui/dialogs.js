@@ -973,6 +973,38 @@ export function tuning(tab = 'ship') {
   $('pt').onclick = () => tuning('pilot');
 }
 
+function pauseSettings(prev) {
+  const cleanActive = document.body.classList.contains('cleanRaceUI');
+  const soundOn = Boolean(state.sound);
+  modal(
+    '<small>' +
+      (state.race.kind === 'orbit' ? 'ОРБИТА КЮГИАНУН' : 'ЗВЕЗДНАЯ ТРАССА 435-4-3') +
+      '</small><h2>Настройки</h2>' +
+      '<div class="row" style="flex-direction:column;align-items:stretch">' +
+      `<button id="pauseSoundBtn" aria-pressed="${soundOn}">Звук: ${soundOn ? 'Вкл' : 'Выкл'}</button>` +
+      `<button id="pauseCleanBtn" aria-pressed="${cleanActive}">Чистый экран: ${cleanActive ? 'Вкл' : 'Выкл'}</button>` +
+      '</div>' +
+      '<div class="row" style="margin-top:14px"><button class="primary" id="pauseSettingsBack">Назад</button></div>',
+    false
+  );
+  $('pauseSoundBtn').onclick = () => {
+    $('sound')?.click();
+    const on = Boolean(state.sound);
+    $('pauseSoundBtn').setAttribute('aria-pressed', String(on));
+    $('pauseSoundBtn').textContent = 'Звук: ' + (on ? 'Вкл' : 'Выкл');
+  };
+  $('pauseCleanBtn').onclick = () => {
+    const next = !document.body.classList.contains('cleanRaceUI');
+    setCleanScreen(next);
+    $('pauseCleanBtn').setAttribute('aria-pressed', String(next));
+    $('pauseCleanBtn').textContent = 'Чистый экран: ' + (next ? 'Вкл' : 'Выкл');
+  };
+  $('pauseSettingsBack').onclick = () => {
+    state.phase = prev;
+    pause();
+  };
+}
+
 export function pause() {
   if (!['race', 'countdown'].includes(state.phase)) return;
   const prev = state.phase;
@@ -982,13 +1014,14 @@ export function pause() {
   modal(
     '<small>' +
       (state.race.kind === 'orbit' ? 'ОРБИТА КЮГИАНУН' : 'ЗВЕЗДНАЯ ТРАССА 435-4-3') +
-      '</small><h2>Пауза</h2><p>Позиции и скорость сохранены на этом устройстве.</p><div class="row"><button class="primary" id="cont">Продолжить</button><button id="restart">Начать заново</button><button id="back">На базу</button></div>',
+      '</small><h2>Пауза</h2><p>Позиции и скорость сохранены на этом устройстве.</p><div class="row"><button class="primary" id="cont">Продолжить</button><button id="pauseSettings">Настройки</button><button id="restart">Начать заново</button><button id="back">На базу</button></div>',
     false
   );
   $('cont').onclick = () => {
     hideDialog();
     state.phase = prev;
   };
+  $('pauseSettings').onclick = () => pauseSettings(prev);
   $('restart').onclick = restartRace;
   $('back').onclick = garage;
 }
