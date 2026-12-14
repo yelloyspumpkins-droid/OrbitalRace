@@ -7,7 +7,7 @@ import { $ } from '../ui/dom.js';
 import { cameraAt, project, viewPoint, clipFace, poly, paint, line } from './engine3d.js';
 import { hull, box } from './primitives.js';
 import { equippedShipSkin } from '../game/economy.js';
-import { ship, rivalShip } from './models.js';
+import { ship, rivalShip, drawWireSparks } from './models.js';
 
 const wreckageCache = new WeakMap();
 
@@ -528,37 +528,100 @@ export function drawDebrisBlast(x, y) {
   const { elapsed, particles, focal, ctx } = state;
   const t = elapsed;
   const origin = project([x, y, 0]);
-  if (!origin || !particles[0]?.spark || t > 1.45) return;
-  const unit = focal / origin[2];
-  const r = unit * (0.4 + 4 * Math.sqrt(t));
+  if (!origin || !particles[0]?.spark || t > 2.1) return;
+  const unit = focal / Math.max(origin[2], 1.5);
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const fire = ctx.createRadialGradient(origin[0], origin[1], 0, origin[0], origin[1], r);
-  fire.addColorStop(0, '#fff6c0');
-  fire.addColorStop(0.28, '#ffb125');
-  fire.addColorStop(0.68, '#f84b1644');
-  fire.addColorStop(1, '#ff300000');
-  ctx.globalAlpha = Math.max(0, 1 - t / 0.82);
-  ctx.fillStyle = fire;
-  ctx.fillRect(origin[0] - r, origin[1] - r, 2 * r, 2 * r);
-  ctx.globalAlpha = Math.max(0, 1 - t / 0.58);
-  ctx.strokeStyle = '#ffaf68';
-  ctx.lineWidth = Math.max(1, unit * 0.065);
-  ctx.beginPath();
-  ctx.arc(origin[0], origin[1], (0.4 + t * 9) * unit, 0, TAU);
-  ctx.stroke();
-  ctx.globalAlpha = Math.max(0, 1 - t / 1.45);
-  ctx.lineWidth = 2;
-  for (const p of particles) {
-    const a = project([x + p.vx * t, y + p.vy * t, p.vz * t]);
-    const u = Math.max(0, t - 0.06);
-    const b = project([x + p.vx * u, y + p.vy * u, p.vz * u]);
-    if (a && b) {
-      ctx.strokeStyle = p.c;
+
+  // 1. Expanding warm/dark smoke billows behind the fireball.
+  if (t > 0.08) {
+    const smokeAlpha = clamp((1 - (t - 0.08) / 1.95) * 0.56, 0, 0.56);
+    const smokeR = unit * (0.9 + 5.2 * Math.pow(t, 0.62));
+    for (const [ox, oy, scale] of [
+      [0, -0.05, 1],
+      [-0.38, 0.16, 0.78],
+      [0.42, -0.14, 0.82],
+      [0.12, 0.28, 0.7],
+    ]) {
+      const sx = origin[0] + ox * smokeR * 0.52;
+      const sy = origin[1] + oy * smokeR * 0.52;
+      const sr = smokeR * scale;
+      const sm = ctx.createRadialGradient(sx, sy, sr * 0.08, sx, sy, sr);
+      sm.addColorStop(0, `rgba(42,28,24,${(smokeAlpha * 0.88).toFixed(3)})`);
+      sm.addColorStop(0.55, `rgba(26,20,22,${(smokeAlpha * 0.52).toFixed(3)})`);
+      sm.addColorStop(1, 'rgba(18,14,16,0)');
+      ctx.fillStyle = sm;
       ctx.beginPath();
-      ctx.moveTo(...b.slice(0, 2));
-      ctx.lineTo(...a.slice(0, 2));
-      ctx.stroke();
+      ctx.arc(sx, sy, sr, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  // 2. Multi-lobe turbulent fireball + double shockwave.
+  ctx.globalCompositeOperation = 'lighter';
+  const r = unit * (0.45 + 4.3 * Math.sqrt(t));
+  const fireFade = Math.max(0, 1 - t / 0.95);
+  if (fireFade > 0) {
+    for (const [ox, oy, sc] of [
+      [0, 0, 1],
+      [-0.26, 0.14, 0.72],
+      [0.28, -0.1, 0.76],
+    ]) {
+      const fx = origin[0] + ox * r * 0.45;
+      const fy = origin[1] + oy * r * 0.45;
+      const fr = r * sc;
+      const fire = ctx.createRadialGradient(fx, fy, 0, fx, fy, fr);
+      fire.addColorStop(0, '#fff9d8');
+      fire.addColorStop(0.24, '#ffb938');
+      fire.addColorStop(0.58, '#ee461466');
+      fire.addColorStop(1, '#ff260000');
+      ctx.globalAlpha = fireFade * (sc === 1 ? 0.95 : 0.65);
+      ctx.fillStyle = fire;
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  // Double shockwave rings.
+  if (t < 0.65) {
+    ctx.globalAlpha = Math.max(0, 1 - t / 0.65);
+    ctx.strokeStyle = '#ffbe78';
+    ctx.lineWidth = Math.max(1.2, unit * 0.075 * (1 - t / 0.65));
+    ctx.beginPath();
+    ctx.arc(origin[0], origin[1], (0.45 + t * 10.5) * unit, 0, TAU);
+    ctx.stroke();
+  }
+  if (t < 0.42) {
+    ctx.globalAlpha = Math.max(0, 1 - t / 0.42) * 0.7;
+    ctx.strokeStyle = '#fff3c8';
+    ctx.lineWidth = Math.max(1, unit * 0.045);
+    ctx.beginPath();
+    ctx.arc(origin[0], origin[1], (0.25 + t * 14.5) * unit, 0, TAU);
+    ctx.stroke();
+  }
+
+  // 3. Ballistic spark trails with exponential drag & slight gravity sag.
+  const sparkFade = Math.max(0, 1 - t / 1.65);
+  if (sparkFade > 0) {
+    ctx.globalAlpha = sparkFade;
+    ctx.lineCap = 'round';
+    const posAt = (p, tt) => {
+      const d = p.drag || 1.2;
+      const k = (1 - Math.exp(-d * tt)) / d;
+      return [x + p.vx * k, y + p.vy * k - 2.4 * tt * tt, p.vz * k];
+    };
+    for (const p of particles) {
+      const a = project(posAt(p, t));
+      const u = Math.max(0, t - 0.065);
+      const b = project(posAt(p, u));
+      if (a && b) {
+        ctx.strokeStyle = p.c;
+        ctx.lineWidth = clamp((p.size || 0.2) * 7 * sparkFade, 1.2, 3.6);
+        ctx.beginPath();
+        ctx.moveTo(b[0], b[1]);
+        ctx.lineTo(a[0], a[1]);
+        ctx.stroke();
+      }
     }
   }
   ctx.restore();
@@ -1070,6 +1133,56 @@ function drawStarDust() {
   ctx.restore();
 }
 
+function drawRivalBlasts() {
+  const { bots, player, race, focal, ctx } = state;
+  for (let i = 0; i < bots.length; i++) {
+    const b = bots[i];
+    if (b.destroyedAt == null) continue;
+    const t = race.time - b.destroyedAt;
+    const z = b.z - player.z;
+    if (t < 0 || t > 1.8 || Math.abs(z) >= 800) continue;
+    const origin = project(ringPoint(b.x * LANE, b.y * LEVEL, z));
+    if (!origin) continue;
+    const unit = focal / Math.max(origin[2], 2);
+    ctx.save();
+    if (t > 0.06) {
+      const sAlpha = clamp((1 - (t - 0.06) / 1.7) * 0.46, 0, 0.46);
+      const sr = unit * (0.7 + 3.8 * Math.pow(t, 0.65));
+      const sm = ctx.createRadialGradient(origin[0], origin[1], sr * 0.1, origin[0], origin[1], sr);
+      sm.addColorStop(0, `rgba(42,28,24,${sAlpha.toFixed(3)})`);
+      sm.addColorStop(1, 'rgba(18,14,16,0)');
+      ctx.fillStyle = sm;
+      ctx.beginPath();
+      ctx.arc(origin[0], origin[1], sr, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    const fireFade = Math.max(0, 1 - t / 0.85);
+    if (fireFade > 0) {
+      const r = unit * (0.4 + 3.4 * Math.sqrt(t));
+      const fire = ctx.createRadialGradient(origin[0], origin[1], 0, origin[0], origin[1], r);
+      fire.addColorStop(0, '#fff7cf');
+      fire.addColorStop(0.28, '#ffae34');
+      fire.addColorStop(0.65, '#f0441255');
+      fire.addColorStop(1, '#ff260000');
+      ctx.globalAlpha = fireFade;
+      ctx.fillStyle = fire;
+      ctx.beginPath();
+      ctx.arc(origin[0], origin[1], r, 0, TAU);
+      ctx.fill();
+    }
+    if (t < 0.55) {
+      ctx.globalAlpha = Math.max(0, 1 - t / 0.55);
+      ctx.strokeStyle = '#ffbe78';
+      ctx.lineWidth = Math.max(1, unit * 0.055 * (1 - t / 0.55));
+      ctx.beginPath();
+      ctx.arc(origin[0], origin[1], (0.35 + t * 8.5) * unit, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
 export function raceScene() {
   const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
   const px = player.x * LANE;
@@ -1084,6 +1197,10 @@ export function raceScene() {
     const amp = (speedRatio - 0.35) * 0.15;
     shakeX = Math.sin(state.clock * 47) * amp;
     shakeY = Math.cos(state.clock * 59) * amp * 0.7;
+  } else if (phase === 'wreck' && elapsed < 0.45 && !reducedMotionQuery?.matches) {
+    const amp = (1 - elapsed / 0.45) * 0.45;
+    shakeX = Math.sin(elapsed * 95) * amp;
+    shakeY = Math.cos(elapsed * 113) * amp * 0.8;
   }
   let camX = px * followX;
   let camY = py * 0.73 + 0.9;
@@ -1116,10 +1233,6 @@ export function raceScene() {
           const size = q.size * (1 - t / 2.4);
           box(track(b.x * LANE + q.vx * t, b.y * LEVEL + q.vy * t, z + q.vz * t), 0, 0, size, size * 0.7, 0, size * 0.4, q.c);
         }
-        if (t < 0.28) {
-          const p = track(b.x * LANE, b.y * LEVEL, z);
-          box(p, 0, 0, 2 * (1 - t / 0.28), 1.5 * (1 - t / 0.28), 0, 2 * (1 - t / 0.28), '#fff3a0');
-        }
       }
       continue;
     }
@@ -1135,13 +1248,19 @@ export function raceScene() {
   } else {
     for (const q of particles) {
       const t = elapsed;
-      const pos = [px + q.vx * t, py + q.vy * t, q.vz * t];
+      const d = q.drag || 1.2;
+      const k = (1 - Math.exp(-d * t)) / d;
+      const pos = [px + q.vx * k, py + q.vy * k - 2.4 * t * t, q.vz * k];
       box(pos, 0, 0, q.size, q.size * 0.7, 0, q.size * 0.4, q.c);
     }
   }
   const shipFaces = phase === 'result' ? state.faces.slice(firstShipFace) : null;
   paint();
-  if (phase !== 'wreck') drawEngineBloom(px, py);
+  drawRivalBlasts();
+  if (phase !== 'wreck') {
+    drawEngineBloom(px, py);
+    drawWireSparks();
+  }
   if (phase === 'race') {
     drawBrakeAndRcsFlares(px, py);
     drawBarrierSparks();

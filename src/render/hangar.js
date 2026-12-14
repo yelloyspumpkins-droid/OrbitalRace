@@ -5,7 +5,7 @@ import { hullOutlets } from '../data/hullMesh.js';
 import { $, baseBaySlots, currentBaseBayId } from '../ui/dom.js';
 import { cameraAt, project, clipFace, poly, paint, line } from './engine3d.js';
 import { laintWallet, equippedShipSkin } from '../game/economy.js';
-import { ship, pilot, cover } from './models.js';
+import { ship, pilot, cover, drawWireSparks } from './models.js';
 
 const roomSurfaces = [];
 const freightSurfaces = [];
@@ -259,6 +259,7 @@ export function showroom() {
   }
   state.displayOffset = [0, 0, 0];
   paint();
+  if (crewVisible) drawWireSparks();
   // Ambient floating hangar dust motes / sparks and upgrade-reactive thruster glow.
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';

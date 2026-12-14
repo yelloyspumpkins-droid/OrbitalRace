@@ -70,6 +70,7 @@ export const state = {
   barrierProximity: 0,
   barrierFlash: 0,
   barrierSparks: [],
+  wireTips: [],
   barrierDir: { x: 0, y: 0 },
   offTrackTimer: 0,
   lastOffBeep: 0,

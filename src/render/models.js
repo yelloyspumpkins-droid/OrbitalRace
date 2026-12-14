@@ -4,7 +4,7 @@ import { HANGAR_FLOOR, RIVAL_COLORS, getHangarBay } from '../data/constants.js';
 import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../data/hullMesh.js';
 import { pilotCoords, pilotFaces } from '../data/pilotMesh.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
-import { clipFace, poly, lamp, tint } from './engine3d.js';
+import { clipFace, poly, lamp, tint, project } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
 
 function blendHex(baseHex, tintHex, amt) {
@@ -35,9 +35,11 @@ export function lowerWires(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0
     const [rx, ry, rz] = rotateLocal(lx, ly, lz, cr, sr, ct, st);
     return [o[0] + rx, o[1] + ry, o[2] + rz];
   };
+  const tips = [];
   for (let n = 0; n < lowerSockets.length; n++) {
     const [x, y, z] = lowerSockets[n];
     let previous;
+    let tipPoint = null;
     if (!roll && !tilt) {
       box(o, x, z, 0.11, 0.13, y - 0.035, y + 0.045, '#343035');
     }
@@ -47,6 +49,7 @@ export function lowerWires(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0
       const cx = x + (n - 1) * 0.20 * t + sway;
       const cy = y - (0.18 + n * 0.035) * Math.sin(t * Math.PI * 0.74);
       const cz = z - (0.67 + 0.14 * n) * t;
+      if (i === 10) tipPoint = xf(cx, cy, cz);
       const ring = Array.from({ length: 6 }, (_, j) =>
         xf(cx + 0.027 * Math.cos((TAU * j) / 6), cy + 0.027 * Math.sin((TAU * j) / 6), cz)
       );
@@ -62,10 +65,69 @@ export function lowerWires(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0
       previous = ring;
     }
     poly(previous, '#d3a075');
+    if (tipPoint) tips.push(tipPoint);
   }
+  state.wireTips = tips;
   if (underLight) {
     for (let i = first; i < state.faces.length; i++) state.faces[i].glow = 0.15 * underLight;
   }
+}
+
+export function drawWireSparks() {
+  const tips = state.wireTips;
+  if (!tips || !tips.length) return;
+  const { ctx, clock, focal, phase } = state;
+  const activeRace = phase === 'race';
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (let n = 0; n < tips.length; n++) {
+    const tip = tips[n];
+    const p0 = project(tip);
+    if (!p0) continue;
+    // Periodic crackling bursts per wire tip so sparks flicker naturally.
+    const burst = Math.sin(clock * (19 + n * 5.3) + n * 2.1) * Math.sin(clock * (7.4 + n * 2.7) + 1.3);
+    const threshold = activeRace ? 0.12 : 0.34;
+    if (burst < threshold) continue;
+    const intensity = clamp((burst - threshold) / (1 - threshold), 0.25, 1);
+    const unit = clamp(focal / Math.max(p0[2], 1.5), 14, 160);
+    const glowR = clamp(unit * (0.045 + 0.055 * intensity), 3, 18);
+    const g = ctx.createRadialGradient(p0[0], p0[1], 0, p0[0], p0[1], glowR);
+    g.addColorStop(0, `rgba(255,250,220,${(0.92 * intensity).toFixed(2)})`);
+    g.addColorStop(0.35, `rgba(128,244,255,${(0.65 * intensity).toFixed(2)})`);
+    g.addColorStop(1, 'rgba(255,176,72,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(p0[0], p0[1], glowR, 0, TAU);
+    ctx.fill();
+
+    const sparkCount = activeRace ? 3 : 2;
+    for (let s = 0; s < sparkCount; s++) {
+      const seed = clock * 27 + n * 13.7 + s * 4.9;
+      const a1 = Math.sin(seed * 3.1) * 1.35 + (n - 1) * 0.45;
+      const a2 = Math.cos(seed * 4.3) * 0.9 - 0.35;
+      const len = (0.08 + 0.14 * ((Math.sin(seed * 5.7) + 1) * 0.5)) * intensity;
+      const mid = project([
+        tip[0] + Math.sin(a1) * len * 0.55,
+        tip[1] + a2 * len * 0.45,
+        tip[2] - len * 0.55,
+      ]);
+      const end = project([
+        tip[0] + Math.sin(a1 + 0.55 * Math.cos(seed * 7.1)) * len,
+        tip[1] + (a2 - 0.35) * len,
+        tip[2] - len * (activeRace ? 1.75 : 1.0),
+      ]);
+      if (!mid || !end) continue;
+      ctx.strokeStyle = s === 0 ? `rgba(255,244,200,${(0.95 * intensity).toFixed(2)})` : `rgba(120,242,255,${(0.85 * intensity).toFixed(2)})`;
+      ctx.lineWidth = clamp(unit * 0.011, 0.9, 2.2);
+      ctx.beginPath();
+      ctx.moveTo(p0[0], p0[1]);
+      ctx.lineTo(mid[0], mid[1]);
+      ctx.lineTo(end[0], end[1]);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 const HULL_PANEL_COUNT = hullPanels.byteLength / 9;

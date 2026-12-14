@@ -260,12 +260,14 @@ export function loseRace() {
 
 export function explode(bulk) {
   playExplosionSfx();
-  state.particles = Array.from({ length: 70 }, (_, n) => ({
-    vx: bulk[0] + (random() - 0.5) * 18,
-    vy: bulk[1] + (random() - 0.5) * 13,
-    vz: bulk[2] - state.player.v + (random() - 0.5) * 16,
-    size: 0.08 + random() * 0.4,
-    c: n % 3 ? '#ff9956' : '#d4e6c3',
+  state.particles = Array.from({ length: 85 }, (_, n) => ({
+    vx: bulk[0] + (random() - 0.5) * 22,
+    vy: bulk[1] + (random() - 0.5) * 16,
+    vz: bulk[2] - state.player.v + (random() - 0.5) * 20,
+    size: 0.07 + random() * 0.42,
+    drag: 0.8 + random() * 1.4,
+    spark: true,
+    c: n % 5 === 0 ? '#fff2be' : n % 4 === 0 ? '#5c4d47' : n % 2 ? '#ff9442' : '#ff5226',
   }));
   finish(true);
 }
