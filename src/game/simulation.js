@@ -345,11 +345,13 @@ function stepBotFree(bot, targetX, targetY, dt, race) {
   bot.tilt = mix(bot.tilt ?? 0, clamp((bot.vy ?? 0) * 0.14, -0.18, 0.18), bankBlend);
 }
 
+const RIVAL_FIELD_HIT_CHANCE = 0.05;
+
 function planBotField(bot, field) {
   if (!field) return null;
   const decisions = (bot.fieldDecisions ??= Object.create(null));
   const key = String(field.z) + ':' + String(field.seed);
-  const decision = (decisions[key] ??= { hit: Math.random() < 0.20, applied: false });
+  const decision = (decisions[key] ??= { hit: Math.random() < RIVAL_FIELD_HIT_CHANCE, applied: false });
   if (decision.applied) return null;
   const targetCol = decision.hit ? field.col : 1 - 2 * (field.col + 1);
   const targetRow = decision.hit ? field.row : bot.row;
@@ -361,7 +363,7 @@ function resolveBotFields(bot, before) {
     if (before > field.z + 24 || bot.z < field.z - 24) continue;
     const decisions = (bot.fieldDecisions ??= Object.create(null));
     const key = String(field.z) + ':' + String(field.seed);
-    const decision = (decisions[key] ??= { hit: Math.random() < 0.20, applied: false });
+    const decision = (decisions[key] ??= { hit: Math.random() < RIVAL_FIELD_HIT_CHANCE, applied: false });
     if (decision.applied) continue;
     decision.applied = true;
     if (decision.hit) {
