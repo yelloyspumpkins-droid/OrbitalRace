@@ -26,6 +26,13 @@ bindInputs();
 focusBaseOnBay(laintWallet.activeBay || 'alpha-1');
 updateResume();
 
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+}
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
 let lastTime = 0;
 let bank = 0;
 let hudTime = 0;

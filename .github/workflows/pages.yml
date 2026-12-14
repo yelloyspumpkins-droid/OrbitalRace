@@ -30,6 +30,9 @@ jobs:
           node scripts/build-standalone.mjs
           mkdir -p _site
           cp dist/orbital-race.html _site/index.html
+          cp dist/manifest.webmanifest _site/manifest.webmanifest
+          cp dist/sw.js _site/sw.js
+          cp -r dist/assets _site/assets
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

@@ -36,6 +36,9 @@ async function verifyAssets() {
     ['assets/images/rival-atlas-2.jpg', Buffer.from([0xff, 0xd8, 0xff])],
     ['assets/images/preview-orbit.jpg', Buffer.from([0xff, 0xd8, 0xff])],
     ['assets/images/preview-star.jpg', Buffer.from([0xff, 0xd8, 0xff])],
+    ['assets/icons/apple-touch-icon-180.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+    ['assets/icons/icon-192.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+    ['assets/icons/icon-512.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
   ];
   for (const [rel, magic] of checks) {
     const full = path.join(rootDir, rel);

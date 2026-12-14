@@ -241,6 +241,16 @@ export async function buildStandalone() {
   const bundledJs = await bundleScripts(entryPath);
   outHtml = outHtml.replace(scriptRe, () => `<script>\n${bundledJs}\n</script>`);
 
+  // Inline PWA / iOS icon links as base64 data URIs so standalone HTML remains self-contained
+  const iconLinkRe = /(<link\b[^>]*href=["'])(\.\/assets\/icons\/[^"']+)(["'][^>]*>)/gi;
+  for (const m of [...outHtml.matchAll(iconLinkRe)]) {
+    const relIcon = m[2];
+    const iconPath = path.resolve(rootDir, relIcon);
+    const bytes = await fs.readFile(iconPath);
+    const dataUri = `data:image/png;base64,${bytes.toString('base64')}`;
+    outHtml = outHtml.replace(m[0], `${m[1]}${dataUri}${m[3]}`);
+  }
+
   // Verify no unresolved relative asset/style/script references remain
   for (const forbidden of ['./styles/', './src/', '../assets/', './assets/']) {
     if (outHtml.includes(forbidden)) {
@@ -250,6 +260,9 @@ export async function buildStandalone() {
 
   await fs.mkdir(distDir, { recursive: true });
   await fs.writeFile(outHtmlPath, outHtml, 'utf8');
+  await fs.copyFile(path.join(rootDir, 'manifest.webmanifest'), path.join(distDir, 'manifest.webmanifest'));
+  await fs.copyFile(path.join(rootDir, 'sw.js'), path.join(distDir, 'sw.js'));
+  await fs.cp(path.join(rootDir, 'assets', 'icons'), path.join(distDir, 'assets', 'icons'), { recursive: true });
   const stat = await fs.stat(outHtmlPath);
   console.log(`Built ${path.relative(rootDir, outHtmlPath)} (${stat.size} bytes)`);
   return { outHtmlPath, size: stat.size };

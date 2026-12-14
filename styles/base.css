@@ -24,3 +24,16 @@ button:hover,button:focus-visible,select:focus-visible{color:var(--ink-ffb2c6,#f
 #brake{position:absolute;bottom:24px;right:calc(4% + clamp(72px,10.5vw,104px));width:clamp(50px,7vw,72px);height:clamp(66px,13.5vh,106px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:15px 15px 9px 9px;border:2px solid var(--flare);color:white;background:linear-gradient(130deg,#36414b,#131820);font:bold clamp(10px,1.15vw,12px) monospace;user-select:none;touch-action:none;cursor:pointer}#brake i{width:58%;height:38%;background:repeating-linear-gradient(-15deg,transparent 0 5px,#a5b4bd 6px 8.5px,transparent 9.5px 13px)}#brake[aria-pressed=true]{transform:translateY(3px);background:var(--neon);box-shadow:0 0 18px var(--flare)}
 #offTrackNotice{position:fixed;left:50%;top:22%;transform:translateX(-50%);padding:12px 24px;border-radius:10px;background:rgba(8,20,34,.88);border:1.5px solid #53e2ff;color:#eefcff;text-align:center;box-shadow:0 0 26px rgba(34,207,255,.32);pointer-events:none;z-index:21;display:flex;flex-direction:column;gap:4px}#offTrackNotice[hidden]{display:none}#offTrackNotice strong{font:800 clamp(16px,2.5vw,24px)/1.15 monospace;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 0 10px rgba(83,226,255,.65)}#offTrackNotice small{font:600 clamp(11px,1.5vw,14px)/1.25 monospace;color:#9ee8f8}
 #settingsMenu .menuOpt{display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 11px;margin-top:6px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#eef4f8;font:600 12px/1.2 monospace;text-align:left;cursor:pointer}#settingsMenu .menuOpt:hover{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.35)}#settingsMenu .menuOpt[aria-pressed=true]{border-color:var(--flare,#ff4874);background:color-mix(in srgb,var(--flare,#ff4874) 22%,rgba(14,16,24,.85))}
+html,body{height:100dvh;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+header{height:calc(72px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(4.5vw,env(safe-area-inset-right)) 0 max(4.5vw,env(safe-area-inset-left))}
+main,#race{top:calc(72px + env(safe-area-inset-top))}
+@media(max-width:620px){header{height:calc(54px + env(safe-area-inset-top))}main,#race{top:calc(54px + env(safe-area-inset-top))}}
+@media(max-height:520px){header{height:calc(40px + env(safe-area-inset-top))}main,#race{top:calc(40px + env(safe-area-inset-top))}}
+.inGarage header{inset:max(10px,env(safe-area-inset-top)) max(4%,env(safe-area-inset-right)) auto auto;height:auto;padding:0}
+.inGarage main{top:0}
+.launch{bottom:max(3.5%,env(safe-area-inset-bottom));left:max(4.5%,env(safe-area-inset-left));right:max(4.5%,env(safe-area-inset-right))}
+.hud{left:max(4%,env(safe-area-inset-left))}
+#radar,#pause,#resetCam{right:max(3%,env(safe-area-inset-right))}
+#stick{left:max(4%,env(safe-area-inset-left));bottom:max(4%,calc(15px + env(safe-area-inset-bottom)))}
+.throttle{right:max(4%,env(safe-area-inset-right));bottom:max(4%,calc(15px + env(safe-area-inset-bottom)))}
+#brake{right:calc(max(4%,env(safe-area-inset-right)) + clamp(72px,10.5vw,104px));bottom:max(24px,calc(15px + env(safe-area-inset-bottom)))}

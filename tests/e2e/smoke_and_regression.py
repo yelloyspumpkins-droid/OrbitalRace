@@ -100,7 +100,22 @@ def run_target_suite(browser, label: str, url: str):
         };
     }""")
     assert no_zoom["dblPrevented"] and no_zoom["bodyTA"] == "manipulation" and no_zoom["btnTA"] == "manipulation" and no_zoom["canvasTA"] == "none", no_zoom
-    print(f"  [PASS] {label}: initial garage + textured ship atlas + wallet + global no-copy")
+    ios_pwa = page.evaluate("""async () => {
+        const meta = (n) => document.querySelector(`meta[name="${n}"]`)?.getAttribute('content') || '';
+        const touchIcon = document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') || '';
+        const manifestHref = document.querySelector('link[rel="manifest"]')?.getAttribute('href') || '';
+        const res = await fetch(manifestHref);
+        const manifest = res.ok ? await res.json() : null;
+        return {
+            capable: meta('apple-mobile-web-app-capable'),
+            statusStyle: meta('apple-mobile-web-app-status-bar-style'),
+            title: meta('apple-mobile-web-app-title'),
+            hasTouchIcon: Boolean(touchIcon),
+            manifestOk: res.ok && manifest?.display === 'standalone',
+        };
+    }""")
+    assert ios_pwa["capable"] == "yes" and ios_pwa["statusStyle"] == "black-translucent" and ios_pwa["hasTouchIcon"] and ios_pwa["manifestOk"], ios_pwa
+    print(f"  [PASS] {label}: initial garage + textured ship atlas + wallet + global no-copy + iOS PWA")
 
     # 2. Fleet menu: Shop, Ascension (cyberpunk УРОВЕНЬ emblem + track), Missions, Pilot 3D portrait & ship specs
     assert page.locator("#pilotBadge").count() == 0
