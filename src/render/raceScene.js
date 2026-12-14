@@ -369,16 +369,16 @@ export function drawGate() {
   if (Math.abs(dz) > 800) return;
   const point = (x, y) => ringPoint(x, y, dz);
   for (const x of [-13.2, 13.2]) {
-    line(point(x, -9), point(x, 9), '#adff8a', 3);
-    for (let y = -9; y < 9; y += 1.5) line(point(x, y), point(x - 0.45 * Math.sign(x), y), '#f2ffdd', 2);
+    line(point(x, -9), point(x, 9), '#54e8ff', 3);
+    for (let y = -9; y < 9; y += 1.5) line(point(x, y), point(x - 0.45 * Math.sign(x), y), '#d8fbff', 2);
   }
-  for (let k = -13; k < 13; k++) line(point(k, 9), point(k + 1, 9), k % 2 ? '#baff80' : '#384853', 4);
+  for (let k = -13; k < 13; k++) line(point(k, 9), point(k + 1, 9), k % 2 ? '#72f2ff' : '#384853', 4);
   const label = project(point(0, 10));
   if (label && label[2] < 170) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = 'bold ' + clamp((focal / label[2]) * 0.8, 12, 26) + 'px monospace';
-    ctx.fillStyle = '#d9ffc0';
+    ctx.fillStyle = '#b8f8ff';
     ctx.fillText(race.kind === 'orbit' ? 'СТАРТ / ФИНИШ' : dz <= 0 ? 'СТАРТ' : 'ФИНИШ', label[0], label[1]);
     ctx.restore();
   }
