@@ -294,7 +294,13 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
   // Painterly luminous nebula filaments distributed across zenith, horizon, and nadir.
   const nebRand = makeRand(warmStars ? 7309 : 9157);
   const wispColors = warmStars
-    ? ['rgba(220, 18, 32, 0.34)', 'rgba(255, 62, 68, 0.28)', 'rgba(255, 198, 200, 0.24)', 'rgba(138, 8, 20, 0.32)']
+    ? [
+        'rgba(220, 18, 32, 0.32)',
+        'rgba(48, 165, 255, 0.30)',
+        'rgba(255, 62, 68, 0.26)',
+        'rgba(84, 228, 255, 0.26)',
+        'rgba(255, 198, 200, 0.22)',
+      ]
     : ['rgba(0, 224, 255, 0.30)', 'rgba(42, 112, 255, 0.30)', 'rgba(255, 24, 152, 0.28)', 'rgba(164, 58, 255, 0.28)'];
   for (let i = 0; i < 48; i++) {
     const ux = nebRand() * W;
@@ -370,7 +376,7 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
       const by = (band.y0 + Math.sin(u * TAU + band.phase) * band.amp) * H;
       const br = (0.04 + dustRand() * 0.04) * Math.min(W, H);
       const ribbonCol = warmStars
-        ? k % 3 === 0 ? 'rgba(255, 42, 54, 0.15)' : k % 3 === 1 ? 'rgba(255, 168, 172, 0.11)' : 'rgba(176, 14, 28, 0.14)'
+        ? k % 3 === 0 ? 'rgba(255, 42, 54, 0.15)' : k % 3 === 1 ? 'rgba(64, 185, 255, 0.16)' : 'rgba(176, 14, 28, 0.14)'
         : k % 3 === 0 ? 'rgba(56, 232, 255, 0.14)' : k % 3 === 1 ? 'rgba(255, 72, 178, 0.12)' : 'rgba(138, 92, 255, 0.12)';
       for (const dx of [-W, 0, W]) {
         const g = ctx.createRadialGradient(bx + dx, by, 0, bx + dx, by, br);
@@ -392,7 +398,7 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
       const sz = 0.5 + bright * 1.75;
       const tone = dustRand();
       ctx.fillStyle = warmStars
-        ? tone > 0.72 ? '#ff8e96' : tone > 0.45 ? '#ffd6d4' : tone > 0.22 ? '#ff4a56' : '#ffffff'
+        ? tone > 0.72 ? '#7de8ff' : tone > 0.45 ? '#60b8ff' : tone > 0.22 ? '#ff6b74' : '#ffffff'
         : tone > 0.72 ? '#38f6ff' : tone > 0.48 ? '#ff54b8' : tone > 0.24 ? '#a78bfa' : '#f0fdff';
       ctx.globalAlpha = 0.24 + bright * 0.72;
       ctx.fillRect(sx, sy, sz, sz);
@@ -405,7 +411,7 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
     const sx = x * W;
     const sy = y * H;
     if (warmStars) {
-      ctx.fillStyle = tint > 0.78 ? '#ffb8bc' : tint > 0.56 ? '#ffe2dc' : tint > 0.36 ? '#ff7d85' : '#ffffff';
+      ctx.fillStyle = tint > 0.78 ? '#7de8ff' : tint > 0.56 ? '#60b8ff' : tint > 0.36 ? '#ffb8bc' : '#ffffff';
     } else {
       ctx.fillStyle = tint > 0.76 ? '#67f4ff' : tint > 0.56 ? '#ff7ac8' : tint > 0.38 ? '#fde68a' : '#ffffff';
     }
@@ -414,7 +420,7 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
     ctx.fillRect(sx, sy, size, size);
     if (v > 0.978) {
       const flareCol = warmStars
-        ? tint > 0.5 ? '#ff7a84' : '#ffffff'
+        ? tint > 0.5 ? '#68d8ff' : '#ff7a84'
         : tint > 0.5 ? '#2ef2ff' : '#ff4db8';
       drawFlare(ctx, sx, sy, 8 + v * 10, flareCol, 0.72);
     }
@@ -449,17 +455,8 @@ function syncRoutePreviews() {
   if (pickOrbit && state.sky) {
     const sh = state.sky.height;
     const sliceH = Math.round(sh / 2.6);
-    const sy = Math.round((sh - sliceH) * 0.5);
+    const sy = Math.round((sh - sliceH) * 0.44);
     g.drawImage(state.sky, 0, sy, state.sky.width, sliceH, 0, 0, pw, ph);
-    if (state.secondaryPlanetSprite) {
-      g.save();
-      g.globalAlpha = 0.5;
-      g.drawImage(state.secondaryPlanetSprite, pw * 0.74, ph * 0.14, 58, 58);
-      g.restore();
-    }
-    if (state.planetSprite) {
-      g.drawImage(state.planetSprite, pw * 0.36, -ph * 0.22, 260, 260);
-    }
     pickOrbit.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.86)}")`);
   }
   if (pickStar && state.starSky) {
@@ -525,29 +522,50 @@ export function background() {
       [1, '#040001'],
     ],
     [
-      // Upper zenith zone (blazing scarlet, incandescent rose-white core & subtle turquoise accent)
-      [0.26, 0.14, 0.42, 0.12, -0.22, 'rgba(196, 14, 24, 0.52)'],
-      [0.70, 0.18, 0.44, 0.11, 0.26, 'rgba(255, 42, 52, 0.46)'],
-      [0.48, 0.26, 0.34, 0.09, 0.10, 'rgba(255, 192, 194, 0.28)'],
-      [0.14, 0.22, 0.18, 0.07, -0.35, 'rgba(84, 228, 255, 0.20)'],
-      // Middle equatorial horizon zone (deep blood-crimson, scarlet-white wisps & turquoise nebula spot)
-      [0.22, 0.44, 0.46, 0.12, -0.26, 'rgba(235, 22, 34, 0.54)'],
-      [0.74, 0.48, 0.42, 0.12, 0.30, 'rgba(165, 10, 20, 0.48)'],
-      [0.46, 0.56, 0.36, 0.09, -0.18, 'rgba(255, 210, 212, 0.26)'],
-      [0.82, 0.40, 0.20, 0.07, 0.28, 'rgba(84, 228, 255, 0.22)'],
-      // Lower nadir zone (deepest crimson shadow, glowing scarlet mist & subtle turquoise spot)
-      [0.24, 0.78, 0.44, 0.12, 0.20, 'rgba(182, 12, 24, 0.48)'],
-      [0.76, 0.82, 0.42, 0.11, -0.26, 'rgba(255, 48, 56, 0.42)'],
-      [0.50, 0.90, 0.38, 0.10, 0.14, 'rgba(130, 6, 16, 0.44)'],
-      [0.34, 0.72, 0.18, 0.06, -0.24, 'rgba(84, 228, 255, 0.18)'],
+      // Upper zenith zone (blazing scarlet, blue-cyan nebulae & rose-white core)
+      [0.26, 0.14, 0.42, 0.12, -0.22, 'rgba(196, 14, 24, 0.48)'],
+      [0.70, 0.18, 0.44, 0.11, 0.26, 'rgba(255, 42, 52, 0.42)'],
+      [0.48, 0.26, 0.34, 0.09, 0.10, 'rgba(255, 192, 194, 0.24)'],
+      [0.14, 0.22, 0.28, 0.10, -0.35, 'rgba(42, 156, 255, 0.40)'],
+      [0.82, 0.24, 0.24, 0.09, 0.24, 'rgba(84, 228, 255, 0.32)'],
+      // Middle equatorial horizon zone (crimson, rich cobalt-blue & cyan nebula clouds)
+      [0.22, 0.44, 0.46, 0.12, -0.26, 'rgba(235, 22, 34, 0.48)'],
+      [0.74, 0.48, 0.42, 0.12, 0.30, 'rgba(165, 10, 20, 0.44)'],
+      [0.46, 0.56, 0.36, 0.09, -0.18, 'rgba(255, 210, 212, 0.22)'],
+      [0.82, 0.40, 0.30, 0.10, 0.28, 'rgba(36, 148, 255, 0.42)'],
+      [0.18, 0.52, 0.26, 0.09, -0.22, 'rgba(84, 228, 255, 0.34)'],
+      // Lower nadir zone (deep crimson, sapphire-blue & turquoise nebula spots)
+      [0.24, 0.78, 0.44, 0.12, 0.20, 'rgba(182, 12, 24, 0.44)'],
+      [0.76, 0.82, 0.42, 0.11, -0.26, 'rgba(255, 48, 56, 0.38)'],
+      [0.50, 0.90, 0.38, 0.10, 0.14, 'rgba(130, 6, 16, 0.42)'],
+      [0.34, 0.72, 0.28, 0.10, -0.24, 'rgba(48, 164, 255, 0.38)'],
+      [0.72, 0.74, 0.24, 0.08, 0.18, 'rgba(84, 228, 255, 0.30)'],
     ],
     true
   );
-  state.sky = sky;
 
-  // Only 2 planets: large burgundy hero planet + smaller secondary planet.
+  // Only 2 planets: large crimson hero planet + smaller secondary planet, anchored directly onto the background sky dome.
   state.planetSprite = buildBurgundyPlanet();
   state.secondaryPlanetSprite = buildSecondaryPlanet();
+  const skyCtx = sky.getContext('2d');
+  const sz2 = Math.min(W, H) * 0.16;
+  const p2x = W * 0.78;
+  const p2y = skyH * 0.40;
+  skyCtx.save();
+  skyCtx.globalAlpha = 0.54;
+  for (const dx of [-W, 0, W]) {
+    skyCtx.drawImage(state.secondaryPlanetSprite, p2x + dx - sz2 / 2, p2y - sz2 / 2, sz2, sz2);
+  }
+  skyCtx.restore();
+
+  const heroSize = Math.min(W * 0.62, H * 1.02);
+  const hx = W * 0.30;
+  const hy = skyH * 0.45;
+  for (const dx of [-W, 0, W]) {
+    skyCtx.drawImage(state.planetSprite, hx + dx - heroSize / 2, hy - heroSize / 2, heroSize, heroSize);
+  }
+
+  state.sky = sky;
   syncRoutePreviews();
 }
 
@@ -570,7 +588,7 @@ export function initCanvas() {
 
 export function drawSky() {
   if (state.phase === 'garage') return;
-  const { ctx, W, H, player, race, yaw, pitch, sky, planetSprite, secondaryPlanetSprite, starSky } = state;
+  const { ctx, W, H, player, race, yaw, pitch, sky, starSky } = state;
   const angle = (TAU * player.z) / race.length;
 
   if (race.kind === 'orbit') {
@@ -581,25 +599,6 @@ export function drawSky() {
     const yOff = -maxShift - clamp(pitch / 1.23, -1, 1) * maxShift;
     ctx.drawImage(sky, offset - W, yOff, W, skyH);
     ctx.drawImage(sky, offset, yOff, W, skyH);
-
-    // 1. Secondary smaller distant planet anchored to a fixed point on the background.
-    if (secondaryPlanetSprite) {
-      const sz2 = Math.min(W, H) * 0.16;
-      const p2x = W * 0.78;
-      const p2y = H * 0.25;
-      ctx.save();
-      ctx.globalAlpha = 0.52;
-      ctx.drawImage(secondaryPlanetSprite, p2x - sz2 / 2, p2y - sz2 / 2, sz2, sz2);
-      ctx.restore();
-    }
-
-    // 2. Large crimson hero planet (Kyugianun) anchored to a fixed point regardless of camera rotation.
-    if (planetSprite) {
-      const size = Math.min(W * 0.88, H * 1.42);
-      const hx = W * 0.22;
-      const hy = H * 0.46;
-      ctx.drawImage(planetSprite, hx - size / 2, hy - size / 2, size, size);
-    }
     return;
   }
 
