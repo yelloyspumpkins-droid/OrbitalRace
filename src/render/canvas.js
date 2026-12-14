@@ -525,18 +525,21 @@ export function background() {
       [1, '#040001'],
     ],
     [
-      // Upper zenith zone (blazing scarlet & incandescent rose-white core)
+      // Upper zenith zone (blazing scarlet, incandescent rose-white core & subtle turquoise accent)
       [0.26, 0.14, 0.42, 0.12, -0.22, 'rgba(196, 14, 24, 0.52)'],
       [0.70, 0.18, 0.44, 0.11, 0.26, 'rgba(255, 42, 52, 0.46)'],
       [0.48, 0.26, 0.34, 0.09, 0.10, 'rgba(255, 192, 194, 0.28)'],
-      // Middle equatorial horizon zone (deep blood-crimson & luminous scarlet-white wisps)
+      [0.14, 0.22, 0.18, 0.07, -0.35, 'rgba(84, 228, 255, 0.20)'],
+      // Middle equatorial horizon zone (deep blood-crimson, scarlet-white wisps & turquoise nebula spot)
       [0.22, 0.44, 0.46, 0.12, -0.26, 'rgba(235, 22, 34, 0.54)'],
       [0.74, 0.48, 0.42, 0.12, 0.30, 'rgba(165, 10, 20, 0.48)'],
       [0.46, 0.56, 0.36, 0.09, -0.18, 'rgba(255, 210, 212, 0.26)'],
-      // Lower nadir zone (deepest crimson shadow & glowing scarlet mist)
+      [0.82, 0.40, 0.20, 0.07, 0.28, 'rgba(84, 228, 255, 0.22)'],
+      // Lower nadir zone (deepest crimson shadow, glowing scarlet mist & subtle turquoise spot)
       [0.24, 0.78, 0.44, 0.12, 0.20, 'rgba(182, 12, 24, 0.48)'],
       [0.76, 0.82, 0.42, 0.11, -0.26, 'rgba(255, 48, 56, 0.42)'],
       [0.50, 0.90, 0.38, 0.10, 0.14, 'rgba(130, 6, 16, 0.44)'],
+      [0.34, 0.72, 0.18, 0.06, -0.24, 'rgba(84, 228, 255, 0.18)'],
     ],
     true
   );
@@ -579,23 +582,23 @@ export function drawSky() {
     ctx.drawImage(sky, offset - W, yOff, W, skyH);
     ctx.drawImage(sky, offset, yOff, W, skyH);
 
-    // 1. Secondary smaller distant planet (stationary in world sky dome so camera rotation looks around it).
+    // 1. Secondary smaller distant planet anchored to a fixed point on the background.
     if (secondaryPlanetSprite) {
-      const p2 = projectSkyBody(turn + 1.9, 0.26, pitch, W, H);
       const sz2 = Math.min(W, H) * 0.16;
-      if (p2.x + sz2 / 2 > 0 && p2.x - sz2 / 2 < W) {
-        ctx.save();
-        ctx.globalAlpha = 0.46;
-        ctx.drawImage(secondaryPlanetSprite, p2.x - sz2 / 2, p2.y - sz2 / 2, sz2, sz2);
-        ctx.restore();
-      }
+      const p2x = W * 0.78;
+      const p2y = H * 0.25;
+      ctx.save();
+      ctx.globalAlpha = 0.52;
+      ctx.drawImage(secondaryPlanetSprite, p2x - sz2 / 2, p2y - sz2 / 2, sz2, sz2);
+      ctx.restore();
     }
 
-    // 2. Large burgundy hero planet (Kyugianun) — stationary in world sky dome so rotating camera lets you look at it directly.
-    const hero = projectSkyBody(turn - Math.PI / 2, 0.19, pitch, W, H);
-    const size = Math.min(W * 0.94, H * 1.5);
-    if (hero.x + size / 2 > 0 && hero.x - size / 2 < W) {
-      ctx.drawImage(planetSprite, hero.x - size / 2, hero.y - size / 2, size, size);
+    // 2. Large crimson hero planet (Kyugianun) anchored to a fixed point regardless of camera rotation.
+    if (planetSprite) {
+      const size = Math.min(W * 0.88, H * 1.42);
+      const hx = W * 0.22;
+      const hy = H * 0.46;
+      ctx.drawImage(planetSprite, hx - size / 2, hy - size / 2, size, size);
     }
     return;
   }
