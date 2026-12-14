@@ -1,4 +1,4 @@
-import { random, clamp, mix } from '../core/math.js';
+import { TAU, random, clamp, mix } from '../core/math.js';
 import { save, savedRace } from '../core/storage.js';
 import { state } from '../core/state.js';
 import {
@@ -116,6 +116,8 @@ export function activate() {
   state.barrierProximity = 0;
   state.barrierFlash = 0;
   state.barrierSparks = [];
+  state.wreckInertia = 0;
+  state.scatteredDebris = [];
   state.offTrackTimer = 0;
   state.returnPoint = null;
   const notice = $('collisionNotice');
@@ -258,8 +260,34 @@ export function loseRace() {
   playFinishSfx(false);
 }
 
+export function spawnScatteredDebris(field, ox, oy) {
+  if (!field) return;
+  for (let i = 0; i < 8; i++) {
+    const ang = (TAU * i) / 8 + (random() - 0.5) * 0.5;
+    const latSpeed = 5 + random() * 11;
+    state.scatteredDebris.push({
+      x: ox + (random() - 0.5) * 3.5,
+      y: oy + (random() - 0.5) * 2.5,
+      z: field.z + (random() - 0.5) * 10,
+      vx: Math.cos(ang) * latSpeed,
+      vy: Math.sin(ang) * latSpeed * 0.72,
+      vz: (random() - 0.2) * 26,
+      w: 0.75 + random() * 0.7,
+      h: 0.45 + random() * 0.45,
+      rot: random() * TAU,
+      vrot: (random() - 0.5) * 6,
+      life: 8.5,
+      hit: false,
+    });
+  }
+  if (state.scatteredDebris.length > 40) {
+    state.scatteredDebris.splice(0, state.scatteredDebris.length - 40);
+  }
+}
+
 export function explode(bulk) {
   playExplosionSfx();
+  state.wreckInertia = clamp(state.player.v * 0.42, 0, 110);
   state.particles = Array.from({ length: 85 }, (_, n) => ({
     vx: bulk[0] + (random() - 0.5) * 22,
     vy: bulk[1] + (random() - 0.5) * 16,
@@ -272,12 +300,13 @@ export function explode(bulk) {
   finish(true);
 }
 
-export function hitField() {
-  explode([0, 0, state.player.v * 0.70]);
+export function hitField(field = null) {
+  explode([0, 0, state.player.v * 0.90]);
   for (const p of state.particles) {
-    p.vz = (p.vz + state.player.v * 0.30) * 0.8;
+    p.vz = (p.vz + state.player.v * 0.36) * 0.9;
     p.spark = true;
   }
+  if (field) spawnScatteredDebris(field, state.player.x * LANE, state.player.y * LEVEL);
 }
 
 export function hitBarrier() {
@@ -394,6 +423,7 @@ function resolveBotFields(bot, before) {
       bot.z = clamp(bot.z, field.z - 24, field.z + 24);
       bot.v = 0;
       bot.driveSpeed = 0;
+      spawnScatteredDebris(field, bot.x * LANE, bot.y * LEVEL);
       bot.move = null;
       if (state.phase === 'race') {
         state.rivalElimNoticeText = 'Соперник ' + (bot.alias || 'RIVAL') + ' выбыл!';
@@ -499,8 +529,66 @@ export function tick(dt) {
     if (state.elapsed >= 0.65 && !$('panel').open) state.hooks.onResult?.();
     return;
   }
+function stepScatteredDebris(dt, checkHit) {
+  const { scatteredDebris, player } = state;
+  if (!scatteredDebris || !scatteredDebris.length) return;
+  const damp = Math.exp(-0.9 * dt);
+  for (let i = scatteredDebris.length - 1; i >= 0; i--) {
+    const f = scatteredDebris[i];
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    f.z += f.vz * dt;
+    f.vx *= damp;
+    f.vy *= damp;
+    f.vz *= damp;
+    if (f.x > 13.5 || f.x < -13.5) {
+      f.x = clamp(f.x, -13.5, 13.5);
+      f.vx *= -0.7;
+    }
+    if (f.y > 9 || f.y < -9) {
+      f.y = clamp(f.y, -9, 9);
+      f.vy *= -0.7;
+    }
+    f.rot += f.vrot * dt;
+    f.life -= dt;
+    if (
+      checkHit &&
+      !f.hit &&
+      Math.abs(f.z - player.z) < 4.5 &&
+      Math.abs(f.x - player.x * LANE) < f.w + 1.35 &&
+      Math.abs(f.y - player.y * LEVEL) < f.h + 0.85
+    ) {
+      f.hit = true;
+      f.life = Math.min(f.life, 0.22);
+      player.v *= 0.95;
+      player.driveSpeed = (player.driveSpeed ?? player.v) * 0.95;
+      for (let s = 0; s < 14; s++) {
+        state.barrierSparks.push({
+          x: f.x + (random() - 0.5) * 0.8,
+          y: f.y + (random() - 0.5) * 0.6,
+          z: (random() - 0.5) * 1.2,
+          vx: (random() - 0.5) * 14,
+          vy: (random() - 0.5) * 10,
+          vz: -(6 + random() * 14),
+          life: 0.36,
+          maxLife: 0.36,
+          c: s % 3 === 0 ? '#fff0b8' : s % 2 === 0 ? '#ffaa44' : '#74f2ff',
+        });
+      }
+      if (state.barrierSparks.length > 60) state.barrierSparks.splice(0, state.barrierSparks.length - 60);
+      playBarrierWarningSfx();
+    }
+    if (f.life <= 0) scatteredDebris.splice(i, 1);
+  }
+}
+
   if (state.phase === 'wreck') {
     state.elapsed += dt;
+    if (state.wreckInertia > 0.2) {
+      state.player.z += state.wreckInertia * dt;
+      state.wreckInertia *= Math.exp(-3.4 * dt);
+    }
+    stepScatteredDebris(dt, false);
     if (state.elapsed > (state.race.kind === 'orbit' ? 2.4 : 1.45) && !$('panel').open) state.hooks.onResult?.();
     return;
   }
@@ -594,9 +682,11 @@ export function tick(dt) {
     }
   }
 
+  stepScatteredDebris(dt, true);
+
   const impact = race.fields.find((f) => old[0][2] <= f.z + 24 && player.z >= f.z - 24 && insideField(player, f));
   if (impact) {
-    hitField();
+    hitField(impact);
     return;
   }
 

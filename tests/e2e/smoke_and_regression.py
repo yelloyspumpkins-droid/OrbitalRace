@@ -516,6 +516,26 @@ def run_target_suite(browser, label: str, url: str):
     page.wait_for_function("() => !document.getElementById('rivalElimNotice').hidden", timeout=2000)
     assert elim_res["destroyed"] and elim_res["timer"] > 0 and "выбыл" in elim_res["text"] and elim_res["activeTotal"] == 3, elim_res
     assert "ВЫБЫЛ" in page.locator("#rivalElimNotice").inner_text().upper()
+    scattered_res = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        const count = api.state.scatteredDebris.length;
+        const frag = api.state.scatteredDebris[0];
+        frag.z = 500;
+        api.state.player.x = frag.x / 8;
+        api.state.player.y = frag.y / 6;
+        api.state.player.z = 500;
+        api.state.player.v = 200;
+        api.state.player.driveSpeed = 200;
+        api.state.barrierSparks = [];
+        api.tick(1 / 60);
+        const vAfter = api.state.player.v;
+        const sparks = api.state.barrierSparks.length;
+        const phase = api.state.phase;
+        api.state.scatteredDebris = [];
+        api.state.barrierSparks = [];
+        return { count, vAfter, sparks, phase };
+    }""")
+    assert scattered_res["count"] >= 8 and scattered_res["phase"] == "race" and scattered_res["sparks"] > 0 and 188 <= scattered_res["vAfter"] <= 192, scattered_res
 
     # All rivals finish ahead -> player slows down in place + Вы проиграли modal
     lost_res = page.evaluate("""() => {

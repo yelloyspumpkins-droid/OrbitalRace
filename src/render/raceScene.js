@@ -480,6 +480,63 @@ export function drawFields() {
   }
 }
 
+function drawScatteredDebris() {
+  const { scatteredDebris, player, ctx, focal } = state;
+  if (!scatteredDebris || !scatteredDebris.length) return;
+  for (const f of scatteredDebris) {
+    if (f.hit) continue;
+    const dz = f.z - player.z;
+    if (dz < -20 || dz > 650) continue;
+    const o = ringPoint(f.x, f.y, dz);
+    const w = f.w;
+    const h = f.h;
+    box(o, 0, 0, w, h, -h * 0.55, h * 0.55, '#8f695c');
+    box([o[0] + Math.cos(f.rot) * 0.28, o[1] + Math.sin(f.rot) * 0.2, o[2]], 0, 0, w * 0.55, h * 0.45, -h * 0.35, h * 0.35, '#596b7c');
+
+    const halfX = w * 1.45;
+    const halfY = h * 1.45;
+    const urgent = dz < 280;
+    const pulse = 0.62 + 0.38 * Math.sin(state.clock * (urgent ? 10 : 5) + f.rot);
+    const at = (u, v) => ringPoint(f.x + u, f.y + v, dz);
+    ctx.save();
+    ctx.shadowBlur = urgent ? 11 : 7;
+    ctx.shadowColor = '#ff8c2e';
+    for (let side = 0; side < 4; side++) {
+      for (let j = 0; j < 4; j++) {
+        const t = j / 4;
+        const u = side === 0 ? -halfX + 2 * halfX * t : side === 1 ? halfX : side === 2 ? halfX - 2 * halfX * t : -halfX;
+        const v = side === 0 ? -halfY : side === 1 ? -halfY + 2 * halfY * t : side === 2 ? halfY : halfY - 2 * halfY * t;
+        const q = project(at(u, v));
+        if (!q) continue;
+        ctx.beginPath();
+        ctx.arc(q[0], q[1], clamp((0.08 * focal) / q[2], 1.1, 4.4), 0, TAU);
+        ctx.fillStyle = `rgba(255,${Math.round(165 + 55 * pulse)},72,${(0.5 + 0.45 * pulse).toFixed(2)})`;
+        ctx.fill();
+      }
+    }
+    const corners = [
+      [-halfX, -halfY],
+      [halfX, -halfY],
+      [halfX, halfY],
+      [-halfX, halfY],
+    ];
+    ctx.strokeStyle = `rgba(255,175,78,${(0.45 + 0.4 * pulse).toFixed(2)})`;
+    ctx.lineWidth = urgent ? 1.9 : 1.3;
+    for (const [cu, cv] of corners) {
+      const p0 = project(at(cu, cv));
+      const px1 = project(at(cu - Math.sign(cu) * 0.65, cv));
+      const py1 = project(at(cu, cv - Math.sign(cv) * 0.65));
+      if (!p0 || !px1 || !py1) continue;
+      ctx.beginPath();
+      ctx.moveTo(px1[0], px1[1]);
+      ctx.lineTo(p0[0], p0[1]);
+      ctx.lineTo(py1[0], py1[1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
 const RIVAL_TRAIL_COLORS = [
   { glow: '245,168,36', core: '255,228,136' },
   { glow: '52,156,255', core: '165,226,255' },
@@ -1219,6 +1276,7 @@ export function raceScene() {
   if (race.kind === 'fork') drawForkSigns();
   drawGate();
   drawFields();
+  drawScatteredDebris();
   drawMeteors();
   drawTrails();
   if (race.kind === 'orbit' || phase === 'result') drawFinishProjectors();
