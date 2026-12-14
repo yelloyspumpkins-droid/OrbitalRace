@@ -36,23 +36,32 @@ function drawFlare(g, x, y, len, color, alpha = 0.75) {
   g.restore();
 }
 
-// Large hero planet: deep burgundy / maroon world with glowing crimson rim and subtle asteroid silhouettes.
+// Large hero planet: deep scarlet-crimson world with crisp white cloud swirls, electric cyan/crimson sunlit limb, and golden city lights on the night side.
 function buildBurgundyPlanet() {
   const c = document.createElement('canvas');
   c.width = c.height = 1024;
   const g = c.getContext('2d');
   const cx = 512;
   const cy = 512;
-  const r = 270;
+  const r = 278;
   const rand = makeRand(119);
 
-  // Vivid burgundy-crimson atmospheric halo.
-  const halo = g.createRadialGradient(cx, cy, r * 0.80, cx, cy, r * 1.82);
-  halo.addColorStop(0, 'rgba(255, 38, 92, 0.86)');
-  halo.addColorStop(0.28, 'rgba(196, 22, 74, 0.50)');
-  halo.addColorStop(0.60, 'rgba(110, 14, 48, 0.22)');
-  halo.addColorStop(1, 'rgba(20, 4, 10, 0)');
+  // Outer scarlet-crimson atmospheric bloom.
+  const halo = g.createRadialGradient(cx - r * 0.14, cy - r * 0.1, r * 0.78, cx, cy, r * 1.78);
+  halo.addColorStop(0, 'rgba(235, 24, 38, 0.78)');
+  halo.addColorStop(0.28, 'rgba(155, 10, 22, 0.44)');
+  halo.addColorStop(0.62, 'rgba(68, 4, 10, 0.18)');
+  halo.addColorStop(1, 'rgba(8, 0, 2, 0)');
   g.fillStyle = halo;
+  g.fillRect(0, 0, 1024, 1024);
+
+  // Electric cyan outer limb glow on the sunlit left/upper-left arc (IMG_9787).
+  const cyanLimb = g.createRadialGradient(cx - r * 0.38, cy - r * 0.24, r * 0.72, cx - r * 0.18, cy - r * 0.12, r * 1.12);
+  cyanLimb.addColorStop(0, 'rgba(90, 232, 255, 0)');
+  cyanLimb.addColorStop(0.76, 'rgba(84, 228, 255, 0.52)');
+  cyanLimb.addColorStop(0.88, 'rgba(255, 62, 54, 0.42)');
+  cyanLimb.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  g.fillStyle = cyanLimb;
   g.fillRect(0, 0, 1024, 1024);
 
   // Planet sphere.
@@ -61,79 +70,120 @@ function buildBurgundyPlanet() {
   g.arc(cx, cy, r, 0, TAU);
   g.clip();
 
-  const grad = g.createRadialGradient(cx - r * 0.36, cy - r * 0.34, r * 0.06, cx + r * 0.2, cy + r * 0.22, r * 1.25);
-  grad.addColorStop(0, '#ffd4c2');
-  grad.addColorStop(0.16, '#f04672');
-  grad.addColorStop(0.42, '#a31b46');
-  grad.addColorStop(0.72, '#590c29');
-  grad.addColorStop(1, '#1d030e');
+  const grad = g.createRadialGradient(cx - r * 0.42, cy - r * 0.30, r * 0.06, cx + r * 0.18, cy + r * 0.18, r * 1.25);
+  grad.addColorStop(0, '#ff8e88');
+  grad.addColorStop(0.18, '#e81c28');
+  grad.addColorStop(0.46, '#9e0a16');
+  grad.addColorStop(0.74, '#47040b');
+  grad.addColorStop(1, '#120105');
   g.fillStyle = grad;
   g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
 
-  // Luminous burgundy-magenta storm bands & glowing surface veins.
-  g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 42; i++) {
+  // Crimson oceanic / volcanic relief bands.
+  for (let i = 0; i < 48; i++) {
     const a = rand() * TAU;
-    const dist = Math.sqrt(rand()) * r * 0.88;
+    const dist = Math.sqrt(rand()) * r * 0.9;
     const px = cx + Math.cos(a) * dist;
     const py = cy + Math.sin(a) * dist;
-    const rx = (0.04 + rand() * 0.15) * r;
-    const ry = (0.014 + rand() * 0.045) * r;
-    const glow = g.createRadialGradient(px, py, 0, px, py, rx);
-    glow.addColorStop(0, rand() > 0.35 ? 'rgba(255, 64, 118, 0.34)' : 'rgba(255, 160, 112, 0.24)');
-    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    const rx = (0.05 + rand() * 0.18) * r;
+    const ry = (0.015 + rand() * 0.05) * r;
+    const patch = g.createRadialGradient(px, py, 0, px, py, rx);
+    patch.addColorStop(0, rand() > 0.42 ? 'rgba(255, 48, 52, 0.30)' : 'rgba(28, 2, 8, 0.36)');
+    patch.addColorStop(1, 'rgba(0, 0, 0, 0)');
     g.save();
     g.translate(px, py);
-    g.rotate(-0.24 + (rand() - 0.5) * 0.45);
+    g.rotate(-0.22 + (rand() - 0.5) * 0.5);
     g.scale(1, ry / rx);
-    g.fillStyle = glow;
+    g.fillStyle = patch;
     g.beginPath();
     g.arc(0, 0, rx, 0, TAU);
+    g.fill();
+    g.restore();
+  }
+
+  // Crisp white-rose atmospheric cloud wisps on the sunlit side (IMG_9785 & IMG_9787).
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 65; i++) {
+    const x = cx - r * 0.85 + rand() * r * 1.35;
+    const y = cy + (rand() * 2 - 1) * r * 0.85;
+    const w = (0.03 + rand() * 0.14) * r;
+    const h = (0.005 + rand() * 0.018) * r;
+    g.save();
+    g.translate(x, y);
+    g.rotate(-0.18 + (rand() - 0.5) * 0.35);
+    g.beginPath();
+    g.ellipse(0, 0, w, h, 0, 0, TAU);
+    g.fillStyle = rand() > 0.35 ? 'rgba(255, 232, 234, 0.24)' : 'rgba(255, 168, 174, 0.18)';
     g.fill();
     g.restore();
   }
   g.globalCompositeOperation = 'source-over';
 
   // Fine surface relief texture.
-  for (let i = 0; i < 1800; i++) {
+  for (let i = 0; i < 1200; i++) {
     const x = cx + (rand() * 2 - 1) * r;
     const y = cy + (rand() * 2 - 1) * r;
     g.beginPath();
-    g.ellipse(x, y, (0.004 + rand() * 0.055) * r, (0.002 + rand() * 0.012) * r, -0.23, 0, TAU);
-    g.fillStyle = rand() > 0.5 ? 'rgba(255, 185, 175, 0.11)' : 'rgba(12, 2, 8, 0.16)';
+    g.ellipse(x, y, (0.004 + rand() * 0.045) * r, (0.002 + rand() * 0.01) * r, -0.2, 0, TAU);
+    g.fillStyle = rand() > 0.5 ? 'rgba(255, 200, 198, 0.09)' : 'rgba(10, 1, 4, 0.18)';
     g.fill();
   }
 
-  // Deep shadow terminator on the lower-right side & blazing warm rim arc on upper-left.
-  const shadow = g.createRadialGradient(cx + r * 0.44, cy + r * 0.38, r * 0.18, cx + r * 0.24, cy + r * 0.24, r * 1.12);
-  shadow.addColorStop(0, 'rgba(10, 2, 6, 0.85)');
-  shadow.addColorStop(0.55, 'rgba(24, 4, 12, 0.48)');
+  // Dramatic dark terminator across the right/lower-right hemisphere.
+  const shadow = g.createRadialGradient(cx + r * 0.52, cy + r * 0.28, r * 0.15, cx + r * 0.28, cy + r * 0.16, r * 1.12);
+  shadow.addColorStop(0, 'rgba(6, 1, 5, 0.94)');
+  shadow.addColorStop(0.54, 'rgba(16, 2, 8, 0.72)');
+  shadow.addColorStop(0.78, 'rgba(60, 4, 12, 0.24)');
   shadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   g.fillStyle = shadow;
   g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
 
-  g.strokeStyle = 'rgba(255, 198, 182, 0.78)';
-  g.lineWidth = 5.5;
+  // Tiny golden-amber city light clusters on the dark night side (IMG_9787).
+  const clusters = [
+    [cx + r * 0.34, cy - r * 0.10, 42],
+    [cx + r * 0.52, cy + r * 0.08, 36],
+    [cx + r * 0.24, cy + r * 0.28, 28],
+    [cx + r * 0.44, cy - r * 0.34, 24],
+  ];
+  for (const [kx, ky, count] of clusters) {
+    for (let i = 0; i < count; i++) {
+      const lx = kx + (rand() - 0.5) * r * 0.26;
+      const ly = ky + (rand() - 0.5) * r * 0.22;
+      const sz = 0.8 + rand() * 1.9;
+      g.fillStyle = rand() > 0.35 ? 'rgba(255, 212, 122, 0.85)' : 'rgba(255, 148, 64, 0.75)';
+      g.fillRect(lx, ly, sz, sz);
+    }
+  }
+
+  // Crisp sunlit rim arc: bright white-rose inner edge + subtle cyan outer edge.
+  g.strokeStyle = 'rgba(168, 244, 255, 0.72)';
+  g.lineWidth = 6.5;
   g.beginPath();
-  g.arc(cx, cy, r - 2.5, Math.PI * 0.82, Math.PI * 1.68);
+  g.arc(cx, cy, r - 2, Math.PI * 0.72, Math.PI * 1.48);
+  g.stroke();
+
+  g.strokeStyle = 'rgba(255, 232, 232, 0.86)';
+  g.lineWidth = 3.2;
+  g.beginPath();
+  g.arc(cx, cy, r - 4, Math.PI * 0.74, Math.PI * 1.46);
   g.stroke();
   g.restore();
 
-  // Dark craggy orbital rocks framing the planet.
-  for (let i = 0; i < 36; i++) {
-    const a = rand() * TAU;
-    const dist = r * (1.02 + 0.65 * rand());
+  // Subtle dark craggy asteroid silhouettes near the lower/outer rim (IMG_9786).
+  for (let i = 0; i < 12; i++) {
+    const a = (i < 6 ? 0.15 : 0.85) * Math.PI + (rand() - 0.5) * 0.9;
+    const dist = r * (1.06 + 0.44 * rand());
     const ax = cx + Math.cos(a) * dist;
-    const ay = cy + Math.sin(a) * dist * (0.72 + 0.26 * rand());
-    const rad = i < 5 ? 14 + rand() * 20 : 3.5 + rand() * 9;
-    const verts = 7 + Math.floor(rand() * 4);
+    const ay = cy + Math.sin(a) * dist * 0.86;
+    const rad = i < 3 ? 11 + rand() * 14 : 3.5 + rand() * 6.5;
+    const verts = 7 + Math.floor(rand() * 3);
     g.save();
     g.translate(ax, ay);
     g.rotate(rand() * TAU);
     g.beginPath();
     for (let k = 0; k < verts; k++) {
       const va = (k / verts) * TAU;
-      const vr = rad * (0.64 + rand() * 0.44);
+      const vr = rad * (0.64 + rand() * 0.42);
       const vx = Math.cos(va) * vr;
       const vy = Math.sin(va) * vr;
       if (k === 0) g.moveTo(vx, vy);
@@ -141,12 +191,12 @@ function buildBurgundyPlanet() {
     }
     g.closePath();
     const rock = g.createLinearGradient(-rad, -rad, rad, rad);
-    rock.addColorStop(0, '#854056');
-    rock.addColorStop(0.4, '#2d121d');
-    rock.addColorStop(1, '#0d0408');
+    rock.addColorStop(0, '#78222a');
+    rock.addColorStop(0.45, '#24080d');
+    rock.addColorStop(1, '#080103');
     g.fillStyle = rock;
     g.fill();
-    g.strokeStyle = 'rgba(255, 120, 152, 0.34)';
+    g.strokeStyle = 'rgba(255, 84, 92, 0.28)';
     g.lineWidth = 1;
     g.stroke();
     g.restore();
@@ -154,19 +204,19 @@ function buildBurgundyPlanet() {
   return c;
 }
 
-// Second distant planet: smaller luminous blue-violet world for depth and contrast.
+// Second distant planet: smaller pale crimson-rose moon with sharp sunlit crescent (IMG_9785).
 function buildSecondaryPlanet() {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
   const g = c.getContext('2d');
   const cx = 256;
   const cy = 256;
-  const r = 118;
+  const r = 108;
   const rand = makeRand(313);
 
-  const halo = g.createRadialGradient(cx, cy, r * 0.82, cx, cy, r * 1.75);
-  halo.addColorStop(0, 'rgba(96, 165, 250, 0.56)');
-  halo.addColorStop(0.42, 'rgba(99, 102, 241, 0.24)');
+  const halo = g.createRadialGradient(cx, cy, r * 0.78, cx, cy, r * 1.68);
+  halo.addColorStop(0, 'rgba(220, 62, 74, 0.42)');
+  halo.addColorStop(0.46, 'rgba(130, 18, 28, 0.18)');
   halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
   g.fillStyle = halo;
   g.fillRect(0, 0, 512, 512);
@@ -175,21 +225,21 @@ function buildSecondaryPlanet() {
   g.beginPath();
   g.arc(cx, cy, r, 0, TAU);
   g.clip();
-  const base = g.createRadialGradient(cx - r * 0.35, cy - r * 0.32, r * 0.08, cx + r * 0.2, cy + r * 0.25, r * 1.25);
-  base.addColorStop(0, '#bae6fd');
-  base.addColorStop(0.28, '#3b82f6');
-  base.addColorStop(0.62, '#1e295e');
-  base.addColorStop(1, '#090b1d');
+  const base = g.createRadialGradient(cx + r * 0.35, cy - r * 0.28, r * 0.08, cx - r * 0.15, cy + r * 0.2, r * 1.25);
+  base.addColorStop(0, '#f4c6c4');
+  base.addColorStop(0.26, '#b53a44');
+  base.addColorStop(0.62, '#4a1017');
+  base.addColorStop(1, '#120306');
   g.fillStyle = base;
   g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
 
   g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 20; i++) {
-    const px = cx + (rand() * 2 - 1) * r * 0.8;
-    const py = cy + (rand() * 2 - 1) * r * 0.8;
-    const gr = 14 + rand() * 32;
+  for (let i = 0; i < 16; i++) {
+    const px = cx + (rand() * 2 - 1) * r * 0.78;
+    const py = cy + (rand() * 2 - 1) * r * 0.78;
+    const gr = 12 + rand() * 26;
     const patch = g.createRadialGradient(px, py, 0, px, py, gr);
-    patch.addColorStop(0, 'rgba(125, 211, 252, 0.28)');
+    patch.addColorStop(0, 'rgba(255, 164, 168, 0.22)');
     patch.addColorStop(1, 'rgba(0, 0, 0, 0)');
     g.fillStyle = patch;
     g.beginPath();
@@ -198,17 +248,17 @@ function buildSecondaryPlanet() {
   }
   g.globalCompositeOperation = 'source-over';
 
-  const shadow = g.createRadialGradient(cx + r * 0.45, cy + r * 0.38, r * 0.16, cx + r * 0.24, cy + r * 0.24, r * 1.1);
-  shadow.addColorStop(0, 'rgba(4, 6, 18, 0.88)');
-  shadow.addColorStop(0.55, 'rgba(10, 14, 34, 0.48)');
+  const shadow = g.createRadialGradient(cx - r * 0.42, cy + r * 0.22, r * 0.18, cx - r * 0.22, cy + r * 0.16, r * 1.1);
+  shadow.addColorStop(0, 'rgba(8, 1, 4, 0.92)');
+  shadow.addColorStop(0.55, 'rgba(20, 4, 8, 0.58)');
   shadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   g.fillStyle = shadow;
   g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
 
-  g.strokeStyle = 'rgba(186, 230, 253, 0.58)';
+  g.strokeStyle = 'rgba(255, 206, 204, 0.74)';
   g.lineWidth = 3;
   g.beginPath();
-  g.arc(cx, cy, r - 1.5, Math.PI * 0.82, Math.PI * 1.66);
+  g.arc(cx, cy, r - 1.5, -Math.PI * 0.36, Math.PI * 0.44);
   g.stroke();
   g.restore();
   return c;
@@ -244,9 +294,9 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
   // Painterly luminous nebula filaments distributed across zenith, horizon, and nadir.
   const nebRand = makeRand(warmStars ? 7309 : 9157);
   const wispColors = warmStars
-    ? ['rgba(255, 36, 88, 0.30)', 'rgba(255, 118, 28, 0.24)', 'rgba(255, 30, 172, 0.26)', 'rgba(32, 132, 255, 0.26)']
+    ? ['rgba(220, 18, 32, 0.34)', 'rgba(255, 62, 68, 0.28)', 'rgba(255, 198, 200, 0.24)', 'rgba(138, 8, 20, 0.32)']
     : ['rgba(0, 224, 255, 0.30)', 'rgba(42, 112, 255, 0.30)', 'rgba(255, 24, 152, 0.28)', 'rgba(164, 58, 255, 0.28)'];
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 48; i++) {
     const ux = nebRand() * W;
     const uy = (0.04 + nebRand() * 0.92) * H;
     const rx = (0.08 + nebRand() * 0.17) * W;
@@ -270,7 +320,37 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
     }
   }
 
-  // Sweeping luminous stardust clusters & neon cosmic splatters across upper, middle, and lower sky bands.
+  // Dark cosmic dust rifts silhouetted against the scarlet nebulae (IMG_9784).
+  if (warmStars) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    const riftRand = makeRand(4409);
+    for (let i = 0; i < 18; i++) {
+      const ux = riftRand() * W;
+      const uy = (0.08 + riftRand() * 0.84) * H;
+      const rx = (0.09 + riftRand() * 0.16) * W;
+      const ry = (0.025 + riftRand() * 0.055) * H;
+      const rot = (riftRand() - 0.5) * 1.1;
+      for (const dx of [-W, 0, W]) {
+        ctx.save();
+        ctx.translate(ux + dx, uy);
+        ctx.rotate(rot);
+        ctx.scale(1, ry / rx);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        g.addColorStop(0, 'rgba(4, 0, 2, 0.78)');
+        g.addColorStop(0.55, 'rgba(10, 1, 4, 0.36)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Sweeping luminous stardust clusters & cosmic splatters across upper, middle, and lower sky bands.
   const dustRand = makeRand(warmStars ? 5201 : 8403);
   const dustBands = warmStars
     ? [
@@ -290,7 +370,7 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
       const by = (band.y0 + Math.sin(u * TAU + band.phase) * band.amp) * H;
       const br = (0.04 + dustRand() * 0.04) * Math.min(W, H);
       const ribbonCol = warmStars
-        ? k % 3 === 0 ? 'rgba(255, 92, 138, 0.14)' : k % 3 === 1 ? 'rgba(255, 152, 74, 0.11)' : 'rgba(92, 178, 255, 0.11)'
+        ? k % 3 === 0 ? 'rgba(255, 42, 54, 0.15)' : k % 3 === 1 ? 'rgba(255, 168, 172, 0.11)' : 'rgba(176, 14, 28, 0.14)'
         : k % 3 === 0 ? 'rgba(56, 232, 255, 0.14)' : k % 3 === 1 ? 'rgba(255, 72, 178, 0.12)' : 'rgba(138, 92, 255, 0.12)';
       for (const dx of [-W, 0, W]) {
         const g = ctx.createRadialGradient(bx + dx, by, 0, bx + dx, by, br);
@@ -309,10 +389,10 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
       const sy = (band.y0 + Math.sin(u * TAU + band.phase) * band.amp + gauss * band.spread) * H;
       if (sy < 0 || sy > H) continue;
       const bright = Math.pow(dustRand(), 1.9);
-      const sz = 0.5 + bright * 1.85;
+      const sz = 0.5 + bright * 1.75;
       const tone = dustRand();
       ctx.fillStyle = warmStars
-        ? tone > 0.72 ? '#ff6ea8' : tone > 0.48 ? '#ffb36b' : tone > 0.24 ? '#7dd3fc' : '#fff4e8'
+        ? tone > 0.72 ? '#ff8e96' : tone > 0.45 ? '#ffd6d4' : tone > 0.22 ? '#ff4a56' : '#ffffff'
         : tone > 0.72 ? '#38f6ff' : tone > 0.48 ? '#ff54b8' : tone > 0.24 ? '#a78bfa' : '#f0fdff';
       ctx.globalAlpha = 0.24 + bright * 0.72;
       ctx.fillRect(sx, sy, sz, sz);
@@ -325,18 +405,18 @@ function paintCosmosSky(ctx, W, H, baseStops, palette, warmStars) {
     const sx = x * W;
     const sy = y * H;
     if (warmStars) {
-      ctx.fillStyle = tint > 0.76 ? '#ff9ebb' : tint > 0.56 ? '#ffd27d' : tint > 0.36 ? '#7dd3fc' : '#ffffff';
+      ctx.fillStyle = tint > 0.78 ? '#ffb8bc' : tint > 0.56 ? '#ffe2dc' : tint > 0.36 ? '#ff7d85' : '#ffffff';
     } else {
       ctx.fillStyle = tint > 0.76 ? '#67f4ff' : tint > 0.56 ? '#ff7ac8' : tint > 0.38 ? '#fde68a' : '#ffffff';
     }
     ctx.globalAlpha = 0.34 + 0.66 * v;
-    const size = 0.55 + v * v * 1.95;
+    const size = 0.55 + v * v * 1.85;
     ctx.fillRect(sx, sy, size, size);
     if (v > 0.978) {
       const flareCol = warmStars
-        ? tint > 0.5 ? '#ff5e9c' : '#66d9ff'
+        ? tint > 0.5 ? '#ff7a84' : '#ffffff'
         : tint > 0.5 ? '#2ef2ff' : '#ff4db8';
-      drawFlare(ctx, sx, sy, 8 + v * 11, flareCol, 0.72);
+      drawFlare(ctx, sx, sy, 8 + v * 10, flareCol, 0.72);
     }
   }
   ctx.globalAlpha = 1;
@@ -429,7 +509,7 @@ export function background() {
   );
   state.starSky = starSky;
 
-  // Kyugianun Orbit sky: full vertical dome with distinct zenith, horizon, and nadir nebulae.
+  // Kyugianun Orbit sky: deep obsidian-crimson cosmos with blazing scarlet & rose-white nebulae (IMG_9784-IMG_9785).
   const sky = document.createElement('canvas');
   sky.width = W;
   sky.height = skyH;
@@ -438,25 +518,25 @@ export function background() {
     W,
     skyH,
     [
-      [0, '#160318'],
-      [0.25, '#2b061d'],
-      [0.5, '#38081e'],
-      [0.75, '#220624'],
-      [1, '#0b0822'],
+      [0, '#040001'],
+      [0.25, '#130104'],
+      [0.5, '#260208'],
+      [0.75, '#140104'],
+      [1, '#040001'],
     ],
     [
-      // Upper zenith zone (blazing solar orange, crimson & rose)
-      [0.26, 0.14, 0.42, 0.12, -0.22, 'rgba(255, 118, 24, 0.44)'],
-      [0.70, 0.18, 0.44, 0.11, 0.26, 'rgba(255, 32, 92, 0.50)'],
-      [0.48, 0.26, 0.36, 0.10, 0.10, 'rgba(255, 58, 168, 0.38)'],
-      // Middle equatorial horizon zone (scarlet, magenta & cobalt accent)
-      [0.22, 0.44, 0.46, 0.12, -0.26, 'rgba(255, 28, 72, 0.52)'],
-      [0.74, 0.48, 0.42, 0.12, 0.30, 'rgba(255, 22, 146, 0.44)'],
-      [0.46, 0.56, 0.38, 0.10, -0.18, 'rgba(255, 102, 28, 0.36)'],
-      // Lower nadir zone (electric cobalt blue, violet & deep crimson contrast)
-      [0.24, 0.78, 0.44, 0.12, 0.20, 'rgba(32, 124, 255, 0.48)'],
-      [0.76, 0.82, 0.42, 0.11, -0.26, 'rgba(182, 34, 255, 0.42)'],
-      [0.50, 0.90, 0.38, 0.10, 0.14, 'rgba(220, 26, 86, 0.42)'],
+      // Upper zenith zone (blazing scarlet & incandescent rose-white core)
+      [0.26, 0.14, 0.42, 0.12, -0.22, 'rgba(196, 14, 24, 0.52)'],
+      [0.70, 0.18, 0.44, 0.11, 0.26, 'rgba(255, 42, 52, 0.46)'],
+      [0.48, 0.26, 0.34, 0.09, 0.10, 'rgba(255, 192, 194, 0.28)'],
+      // Middle equatorial horizon zone (deep blood-crimson & luminous scarlet-white wisps)
+      [0.22, 0.44, 0.46, 0.12, -0.26, 'rgba(235, 22, 34, 0.54)'],
+      [0.74, 0.48, 0.42, 0.12, 0.30, 'rgba(165, 10, 20, 0.48)'],
+      [0.46, 0.56, 0.36, 0.09, -0.18, 'rgba(255, 210, 212, 0.26)'],
+      // Lower nadir zone (deepest crimson shadow & glowing scarlet mist)
+      [0.24, 0.78, 0.44, 0.12, 0.20, 'rgba(182, 12, 24, 0.48)'],
+      [0.76, 0.82, 0.42, 0.11, -0.26, 'rgba(255, 48, 56, 0.42)'],
+      [0.50, 0.90, 0.38, 0.10, 0.14, 'rgba(130, 6, 16, 0.44)'],
     ],
     true
   );
