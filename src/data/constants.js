@@ -1,6 +1,6 @@
 export const FILE_KEY = 'orbital-races-v2';
 
-export const VALID_RACE_LENGTHS = [10000, 60000, 20000, 30000, 15000];
+export const VALID_RACE_LENGTHS = [10000, 60000, 20000, 40000, 30000, 15000];
 
 export const LANE = 8;
 export const LEVEL = 6;
@@ -9,9 +9,9 @@ export const FORK_AT = 2000;
 export const GUARD_RADIUS = 19.5;
 export const GUARD_AXIS_Y = 0;
 export const BARRIER_MARGIN = 1.8;
-export const CORRIDOR_HALF_X = 17.2;
-export const CORRIDOR_HALF_Y = 13.5;
-export const SMALL_CORRIDOR_HALF_Y = 5.5;
+export const CORRIDOR_HALF_X = 13.0;
+export const CORRIDOR_HALF_Y = 9.8;
+export const SMALL_CORRIDOR_HALF_Y = 4.0;
 
 export const HANGAR_FLOOR = -0.48;
 export const ROOM_HALF = 27;

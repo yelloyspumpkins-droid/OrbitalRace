@@ -583,7 +583,7 @@ export function showAscension() {
   const recEntries = [
     ['orbit-15000', 'Орбита · 15 км'],
     ['orbit-60000', 'Орбита · 60 км'],
-    ['highway-20000', 'Шоссе · 20 км'],
+    ['highway-40000', 'Шоссе · 40 км'],
     ['fork-small', 'Развилка · малая'],
     ['fork-large', 'Развилка · большая'],
   ];
@@ -1138,16 +1138,22 @@ export function result() {
       '</div>'
     );
   };
-  if (race.kind === 'fork') {
+  if (race.kind === 'fork' || race.kind === 'highway') {
+    const isHighway = race.kind === 'highway';
     const small = race.branch === 'small';
-    const destination = small ? 'Космические палисадники' : 'Ньевинские колонии';
-    const earned = awardLaints(race, 1, 1);
+    const destination = isHighway ? 'Звездное шоссе · 40 км' : small ? 'Космические палисадники' : 'Ньевинские колонии';
+    const heading = isHighway
+      ? '<h2 style="font-size:clamp(26px,5vw,62px)">Вы прибыли в пункт назначения</h2>'
+      : '<h2>Добро<br>пожаловать!</h2>';
+    const earned = awardLaints(race, 1, isHighway ? 31 : 1);
     const xpInfo = awardRaceXp(race, 1, record.isNew);
     if (xpInfo.leveledUp) playLevelUpSfx();
     $('panel').classList.remove('spamFinish');
     $('panel').classList.add('arrivalFinish');
     modal(
-      '<small>ИТОГ ЗАЕЗДА</small><h2>Добро<br>пожаловать!</h2><p class="destination ' +
+      '<small>ИТОГ ЗАЕЗДА</small>' +
+        heading +
+        '<p class="destination ' +
         (small ? '' : 'colonies') +
         '">' +
         destination +

@@ -156,7 +156,7 @@ export function startGame(resume = false) {
     if (state.race.kind === 'highway' && state.bots.some((b) => b.cruise == null)) state.bots = traffic();
   } else {
     const mode = $('mode').value;
-    const kind = mode === 'fork' ? 'fork' : Number(mode) === 20 ? 'highway' : 'orbit';
+    const kind = mode === 'fork' ? 'fork' : Number(mode) === 40 || Number(mode) === 20 ? 'highway' : 'orbit';
     state.race = {
       kind,
       length: kind === 'fork' ? 30000 : Number(mode) * 1000,

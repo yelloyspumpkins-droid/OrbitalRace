@@ -186,7 +186,7 @@ export function insideField(v, f) {
 export function traffic() {
   return Array.from({ length: 30 }, (_, i) => {
     const cell = i % 9;
-    const z = 100 + (i + random() * 0.7) * 650;
+    const z = 100 + (i + random() * 0.7) * 1300;
     const b = vehicle((cell % 3) - 1, Math.floor(cell / 3) - 1, z);
     b.profileIndex = i % 3;
     b.cruise = 50 + random() * 125;

@@ -284,7 +284,7 @@ def run_target_suite(browser, label: str, url: str):
     })""")
     assert orbit_ui["bg"] != star_ui["bg"] and "rgba(" in orbit_ui["bg"] and "rgba(" in star_ui["bg"], (orbit_ui, star_ui)
     assert orbit_ui["contrast"] == "#2b82ff" and star_ui["contrast"] == "#ff176b", (orbit_ui, star_ui)
-    assert page.locator("#mode option").all_text_contents() == ["Шоссе · 20 км", "Развилка 32"]
+    assert page.locator("#mode option").all_text_contents() == ["Шоссе · 40 км", "Развилка 32"]
 
     page.click("#routeCard")
     page.click("#pickorbit")
@@ -541,13 +541,26 @@ def run_target_suite(browser, label: str, url: str):
     page.click("#back")
     print(f"  [PASS] {label}: Orbit 60km mode")
 
-    # 7. Star Highway 20 km & Fork 32 (arrivalFinish on both branches)
+    # 7. Star Highway 40 km & Fork 32 (arrivalFinish on both branches)
     page.click("#routeCard")
     page.click("#pickstar")
-    page.select_option("#mode", "20")
+    page.select_option("#mode", "40")
     page.click("#start")
     assert page.evaluate("window.__ORBITAL_RACE__.state.race.kind") == "highway"
+    assert page.evaluate("window.__ORBITAL_RACE__.state.race.length") == 40000
     assert page.evaluate("window.__ORBITAL_RACE__.state.bots.length") == 30
+    narrow_corridor = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        api.state.phase = 'race';
+        api.state.player.x = 1.7;
+        api.state.player.y = 1;
+        api.tick(1 / 60);
+        const triggered = api.state.offTrackTimer > 0;
+        api.state.player.x = 0;
+        api.state.offTrackTimer = 0;
+        return triggered;
+    }""")
+    assert narrow_corridor is True
     meteor_spawn = page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
         const zones = api.state.race.meteorZones || [];
@@ -598,7 +611,23 @@ def run_target_suite(browser, label: str, url: str):
         };
     }""")
     assert meteor_hit["phase"] == "wreck" and meteor_hit["sparks"] is True, meteor_hit
-    page.click("#pause")
+    highway_finish = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        api.state.phase = 'race';
+        api.state.player.x = 0;
+        api.state.player.y = 1;
+        api.state.player.z = 40000;
+        api.state.player.v = 150;
+        api.tick(1 / 60);
+        const panel = document.getElementById('panel');
+        return {
+            phase: api.state.phase,
+            hasArrival: panel.classList.contains('arrivalFinish'),
+            text: panel.textContent || '',
+        };
+    }""")
+    assert highway_finish["phase"] == "result" and highway_finish["hasArrival"] is True, highway_finish
+    assert "Вы прибыли в пункт назначения" in highway_finish["text"], highway_finish
     page.click("#back")
 
     page.select_option("#mode", "fork")

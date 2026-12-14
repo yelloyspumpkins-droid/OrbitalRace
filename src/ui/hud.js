@@ -133,7 +133,7 @@ export function hud() {
     g.textAlign = 'center';
     g.fillStyle = '#fff';
     g.font = 'bold 24px monospace';
-    if (!fork) g.fillText('20 км', 215, 155);
+    if (!fork) g.fillText(race.length / 1000 + ' км', 215, 155);
     const alertBox = $('alert');
     if (state.meteorNoticeTimer > 0 && state.phase === 'race') {
       alertBox.hidden = false;
