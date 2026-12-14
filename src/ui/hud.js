@@ -21,6 +21,15 @@ export function hud() {
       elimNotice.style.opacity = clamp(state.rivalElimNoticeTimer / 0.4, 0, 1).toFixed(2);
     }
   }
+  const banner = $('raceModeBanner');
+  if (banner) {
+    const showBanner = state.phase === 'race' && state.raceBannerTimer > 0 && state.raceBannerText && !state.cleanRaceUI;
+    banner.hidden = !showBanner;
+    if (showBanner) {
+      banner.textContent = state.raceBannerText;
+      banner.style.opacity = clamp(state.raceBannerTimer / 0.45, 0, 1).toFixed(2);
+    }
+  }
   const offNotice = $('offTrackNotice');
   if (offNotice) {
     const showOff = state.phase === 'race' && state.offTrackTimer > 0;

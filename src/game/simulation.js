@@ -42,6 +42,7 @@ import {
 } from './physics.js';
 import {
   $,
+  haptic,
   modal,
   hideDialog,
   closeFleet,
@@ -190,6 +191,16 @@ export function startGame(resume = false) {
   });
   state.race.rewardId ??= newRaceId();
   assignRivalNames();
+  const routeLabel = state.race.kind === 'orbit' ? 'Орбита Кюгианун' : 'Звездная трасса';
+  const modeLabel =
+    state.race.kind === 'fork'
+      ? 'Развилка 32'
+      : state.race.kind === 'highway'
+        ? `Шоссе ${Math.round(state.race.length / 1000)} км`
+        : `${Math.round(state.race.length / 1000)} км`;
+  const diffMult = rivalDifficultyFactor();
+  state.raceBannerText = `${routeLabel} · ${modeLabel} · Сложность ×${diffMult.toFixed(2)}`;
+  state.raceBannerTimer = 2.8;
   activate();
 }
 
@@ -287,6 +298,7 @@ export function spawnScatteredDebris(field, ox, oy) {
 
 export function explode(bulk) {
   playExplosionSfx();
+  haptic([45, 30, 65]);
   state.wreckInertia = clamp(state.player.v * 0.42, 0, 110);
   state.particles = Array.from({ length: 85 }, (_, n) => ({
     vx: bulk[0] + (random() - 0.5) * 22,
@@ -317,6 +329,7 @@ export function hitBarrier() {
   state.player.driveSpeed = (state.player.driveSpeed ?? state.player.v) * 0.8;
   state.barrierHitCool = 0.45;
   state.barrierFlash = 0.45;
+  haptic([18, 24, 14]);
   const px = state.player.x * LANE;
   const py = state.player.y * LEVEL;
   const dx = state.barrierDir?.x || Math.sign(px) || 1;
@@ -577,6 +590,7 @@ function stepScatteredDebris(dt, checkHit) {
       }
       if (state.barrierSparks.length > 60) state.barrierSparks.splice(0, state.barrierSparks.length - 60);
       playBarrierWarningSfx();
+      haptic(14);
     }
     if (f.life <= 0) scatteredDebris.splice(i, 1);
   }
@@ -597,6 +611,7 @@ function stepScatteredDebris(dt, checkHit) {
   const { race, player, bots } = state;
   const stats = playerStats();
   race.time += dt;
+  if (state.raceBannerTimer > 0) state.raceBannerTimer = Math.max(0, state.raceBannerTimer - dt);
   const braking = state.braking;
   const inDraft =
     !braking &&
@@ -606,7 +621,9 @@ function stepScatteredDebris(dt, checkHit) {
       const dz = b.z - player.z;
       return dz >= 15 && dz <= 75 && Math.abs(b.x - player.x) <= 0.65 && Math.abs(b.y - player.y) <= 0.65;
     });
+  const prevSlip = state.slipstream;
   state.slipstream = inDraft ? clamp(state.slipstream + dt * 2.6, 0, 1) : Math.max(0, state.slipstream - dt * 2.2);
+  if (prevSlip <= 0.25 && state.slipstream > 0.25) haptic(10);
   const slipMult = 1 + 0.10 * state.slipstream;
   const target = braking ? 0 : ((stats.maxSpeed * race.gas) / 100) * slipMult;
   const acc = (stats.maxSpeed / stats.accelerationTime) * (1 + 0.18 * state.slipstream);

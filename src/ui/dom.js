@@ -54,15 +54,29 @@ export function setCleanScreen(enabled) {
   $('cleanLabel').textContent = active ? 'Вернуть интерфейс' : 'Очистить экран';
 }
 
+export function haptic(pattern = 12) {
+  try {
+    globalThis.navigator?.vibrate?.(pattern);
+  } catch {}
+}
+
 export function refreshGas() {
-  if (state.race) state.race.gas = state.gasInputs.size ? 100 : 0;
-  $('gas').setAttribute('aria-pressed', String(state.gasInputs.size > 0));
+  const pressed = state.gasInputs.size > 0;
+  const gasEl = $('gas');
+  const wasPressed = gasEl.getAttribute('aria-pressed') === 'true';
+  if (state.race) state.race.gas = pressed ? 100 : 0;
+  gasEl.setAttribute('aria-pressed', String(pressed));
+  if (pressed && !wasPressed) haptic(8);
 }
 
 export function refreshBrake() {
+  const wasBraking = state.braking;
   state.braking = state.brakeInputs.size > 0;
   const el = $('brake');
-  if (el) el.setAttribute('aria-pressed', String(state.braking));
+  if (el) {
+    el.setAttribute('aria-pressed', String(state.braking));
+    if (state.braking && !wasBraking) haptic(10);
+  }
 }
 
 export function releaseBrake() {

@@ -201,17 +201,20 @@
         <span id="posLabel">Я2 · П2</span>
       </div>
     </div>
-    <button id="pause">Ⅱ Пауза</button>
+    <div class="raceActions">
+      <button id="resetCam" hidden aria-label="Сбросить камеру" title="Вернуть исходный вид камеры">↺ Вид</button>
+      <button id="pause">Ⅱ Пауза</button>
+    </div>
     <button id="exitCleanBtn" aria-label="Вернуть интерфейс" title="Вернуть интерфейс">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M8 10h8M8 14h5"/>
       </svg>
     </button>
-    <button id="resetCam" hidden aria-label="Сбросить камеру" title="Вернуть исходный вид камеры">↺ Вид</button>
     <div id="radar">
       <canvas id="trackmap" width="320" height="320" aria-label="Карта орбиты с позициями кораблей и завалами"></canvas>
       <span>▲ Вы<b id="botLegend">　● Соперники</b></span>
     </div>
+    <div id="raceModeBanner" hidden></div>
     <div id="alert" hidden></div>
     <div id="slipstreamBadge" hidden>⚡ СЛИПСТРИМ +10%</div>
     <div id="collisionNotice" hidden>Столкновение!</div>
