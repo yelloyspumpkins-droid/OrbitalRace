@@ -457,6 +457,15 @@ function syncRoutePreviews() {
     const sliceH = Math.round(sh / 2.6);
     const sy = Math.round((sh - sliceH) * 0.44);
     g.drawImage(state.sky, 0, sy, state.sky.width, sliceH, 0, 0, pw, ph);
+    if (state.secondaryPlanetSprite) {
+      g.save();
+      g.globalAlpha = 0.54;
+      g.drawImage(state.secondaryPlanetSprite, pw * 0.76, ph * 0.14, 58, 58);
+      g.restore();
+    }
+    if (state.planetSprite) {
+      g.drawImage(state.planetSprite, pw * 0.04, -ph * 0.16, 250, 250);
+    }
     pickOrbit.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.86)}")`);
   }
   if (pickStar && state.starSky) {
@@ -544,27 +553,9 @@ export function background() {
     true
   );
 
-  // Only 2 planets: large crimson hero planet + smaller secondary planet, anchored directly onto the background sky dome.
+  // Only 2 planets: large crimson hero planet + smaller secondary planet, projected once per 360° world dome.
   state.planetSprite = buildBurgundyPlanet();
   state.secondaryPlanetSprite = buildSecondaryPlanet();
-  const skyCtx = sky.getContext('2d');
-  const sz2 = Math.min(W, H) * 0.16;
-  const p2x = W * 0.78;
-  const p2y = skyH * 0.40;
-  skyCtx.save();
-  skyCtx.globalAlpha = 0.54;
-  for (const dx of [-W, 0, W]) {
-    skyCtx.drawImage(state.secondaryPlanetSprite, p2x + dx - sz2 / 2, p2y - sz2 / 2, sz2, sz2);
-  }
-  skyCtx.restore();
-
-  const heroSize = Math.min(W * 0.62, H * 1.02);
-  const hx = W * 0.30;
-  const hy = skyH * 0.45;
-  for (const dx of [-W, 0, W]) {
-    skyCtx.drawImage(state.planetSprite, hx + dx - heroSize / 2, hy - heroSize / 2, heroSize, heroSize);
-  }
-
   state.sky = sky;
   syncRoutePreviews();
 }
@@ -588,7 +579,7 @@ export function initCanvas() {
 
 export function drawSky() {
   if (state.phase === 'garage') return;
-  const { ctx, W, H, player, race, yaw, pitch, sky, starSky } = state;
+  const { ctx, W, H, player, race, yaw, pitch, sky, planetSprite, secondaryPlanetSprite, starSky } = state;
   const angle = (TAU * player.z) / race.length;
 
   if (race.kind === 'orbit') {
@@ -599,6 +590,27 @@ export function drawSky() {
     const yOff = -maxShift - clamp(pitch / 1.23, -1, 1) * maxShift;
     ctx.drawImage(sky, offset - W, yOff, W, skyH);
     ctx.drawImage(sky, offset, yOff, W, skyH);
+
+    // 1. Secondary smaller distant planet anchored in 360° world space.
+    if (secondaryPlanetSprite) {
+      const p2 = projectSkyBody(turn + 2.1, 0.24, pitch, W, H);
+      const sz2 = Math.min(W, H) * 0.16;
+      if (p2.x + sz2 / 2 > 0 && p2.x - sz2 / 2 < W) {
+        ctx.save();
+        ctx.globalAlpha = 0.54;
+        ctx.drawImage(secondaryPlanetSprite, p2.x - sz2 / 2, p2.y - sz2 / 2, sz2, sz2);
+        ctx.restore();
+      }
+    }
+
+    // 2. Large crimson hero planet anchored in 360° world space: Left at 0/4, Behind at 1/4-2/4, Right at 3/4, Left at 4/4.
+    if (planetSprite) {
+      const hero = projectSkyBody(turn - 0.95, 0.18, pitch, W, H);
+      const size = Math.min(W * 0.92, H * 1.46);
+      if (hero.x + size / 2 > 0 && hero.x - size / 2 < W) {
+        ctx.drawImage(planetSprite, hero.x - size / 2, hero.y - size / 2, size, size);
+      }
+    }
     return;
   }
 
