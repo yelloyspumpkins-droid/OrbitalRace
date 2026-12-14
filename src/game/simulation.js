@@ -118,6 +118,10 @@ export function activate() {
   state.returnPoint = null;
   const notice = $('collisionNotice');
   if (notice) notice.hidden = true;
+  state.rivalElimNoticeText = '';
+  state.rivalElimNoticeTimer = 0;
+  const elimNotice = $('rivalElimNotice');
+  if (elimNotice) elimNotice.hidden = true;
   const offNotice = $('offTrackNotice');
   if (offNotice) offNotice.hidden = true;
   state.checkpoint = 0;
@@ -366,6 +370,10 @@ function resolveBotFields(bot, before) {
       bot.v = 0;
       bot.driveSpeed = 0;
       bot.move = null;
+      if (state.phase === 'race') {
+        state.rivalElimNoticeText = 'Соперник ' + (bot.alias || 'RIVAL') + ' выбыл!';
+        state.rivalElimNoticeTimer = 2.4;
+      }
       bot.blast = Array.from({ length: 48 }, (_, i) => ({
         vx: (Math.random() - 0.5) * 22,
         vy: (Math.random() - 0.5) * 18,
@@ -507,6 +515,7 @@ export function tick(dt) {
 
   if (state.barrierHitCool > 0) state.barrierHitCool = Math.max(0, state.barrierHitCool - dt);
   if (state.collisionNoticeTimer > 0) state.collisionNoticeTimer = Math.max(0, state.collisionNoticeTimer - dt);
+  if (state.rivalElimNoticeTimer > 0) state.rivalElimNoticeTimer = Math.max(0, state.rivalElimNoticeTimer - dt);
   if (race.kind === 'orbit') {
     state.offTrackTimer = 0;
     if (resolveBarrierHit(player, race)) {

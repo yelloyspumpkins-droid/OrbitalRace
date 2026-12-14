@@ -75,6 +75,8 @@ export const state = {
   slipstream: 0,
   meteorNoticeShown: false,
   meteorNoticeTimer: 0,
+  rivalElimNoticeText: '',
+  rivalElimNoticeTimer: 0,
   prefs: {
     invertY: Boolean(read('pref_invertY', false)),
     sensitivity: Number(read('pref_sensitivity', 1)) || 1,

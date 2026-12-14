@@ -12,6 +12,15 @@ export function hud() {
     notice.hidden = !showNotice;
     if (showNotice) notice.style.opacity = clamp(state.collisionNoticeTimer / 0.35, 0, 1).toFixed(2);
   }
+  const elimNotice = $('rivalElimNotice');
+  if (elimNotice) {
+    const showElim = state.phase === 'race' && state.rivalElimNoticeTimer > 0 && state.rivalElimNoticeText;
+    elimNotice.hidden = !showElim;
+    if (showElim) {
+      elimNotice.textContent = state.rivalElimNoticeText;
+      elimNotice.style.opacity = clamp(state.rivalElimNoticeTimer / 0.4, 0, 1).toFixed(2);
+    }
+  }
   const offNotice = $('offTrackNotice');
   if (offNotice) {
     const showOff = state.phase === 'race' && state.offTrackTimer > 0;
@@ -189,7 +198,8 @@ export function hud() {
         (b.z === player.z && b.v > player.v) ||
         (state.phase === 'race' && race.time > 0 && player.z === 0 && player.v === 0))
   ).length;
-  g.fillText(1 + aheadBots + ' / 4', 160, 164);
+  const activeTotal = 1 + bots.filter((b) => b.destroyedAt == null).length;
+  g.fillText(1 + aheadBots + ' / ' + activeTotal, 160, 164);
   g.font = '18px monospace';
   g.fillText(race.length / 1000 + ' км', 160, 191);
   const next = race.fields.find((f) => f.z >= player.z - 24 && f.z - player.z < 1300);

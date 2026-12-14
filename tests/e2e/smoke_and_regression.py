@@ -481,6 +481,27 @@ def run_target_suite(browser, label: str, url: str):
     }""")
     assert rival_bank["vx"] > 0 and rival_bank["vy"] > 0 and rival_bank["roll"] < 0 and rival_bank["tilt"] > 0, rival_bank
 
+    elim_res = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        const f0 = api.state.race.fields[0];
+        const b = api.state.bots[0];
+        b.destroyedAt = null;
+        b.fieldDecisions = { [f0.z + ':' + f0.seed]: { hit: true, applied: false } };
+        b.z = f0.z - 5;
+        b.v = 240;
+        b.driveSpeed = 240;
+        for (let i = 0; i < 6; i++) api.tick(1 / 60);
+        return {
+            destroyed: b.destroyedAt != null,
+            timer: api.state.rivalElimNoticeTimer,
+            text: api.state.rivalElimNoticeText,
+            activeTotal: 1 + api.state.bots.filter(x => x.destroyedAt == null).length,
+        };
+    }""")
+    page.wait_for_function("() => !document.getElementById('rivalElimNotice').hidden", timeout=2000)
+    assert elim_res["destroyed"] and elim_res["timer"] > 0 and "выбыл" in elim_res["text"] and elim_res["activeTotal"] == 3, elim_res
+    assert "ВЫБЫЛ" in page.locator("#rivalElimNotice").inner_text().upper()
+
     # All rivals finish ahead -> player slows down in place + Вы проиграли modal
     lost_res = page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
