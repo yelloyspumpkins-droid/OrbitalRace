@@ -493,6 +493,10 @@ export function bindInputs() {
     state.zoom = clamp(state.zoom * Math.exp(e.deltaY * 0.001), 0.72, 1.55);
   };
 
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) {
+    document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       clearSteer();

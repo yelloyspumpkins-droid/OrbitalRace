@@ -89,6 +89,17 @@ def run_target_suite(browser, label: str, url: str):
     }""")
     assert all(u == "none" for u in no_copy["userSelects"]), no_copy
     assert no_copy["selPrevented"] and no_copy["copyPrevented"], no_copy
+    no_zoom = page.evaluate("""() => {
+        const dblEv = new MouseEvent('dblclick', { cancelable: true });
+        document.dispatchEvent(dblEv);
+        return {
+            dblPrevented: dblEv.defaultPrevented,
+            bodyTA: getComputedStyle(document.body).touchAction,
+            btnTA: getComputedStyle(document.getElementById('start')).touchAction,
+            canvasTA: getComputedStyle(document.getElementById('world')).touchAction,
+        };
+    }""")
+    assert no_zoom["dblPrevented"] and no_zoom["bodyTA"] == "manipulation" and no_zoom["btnTA"] == "manipulation" and no_zoom["canvasTA"] == "none", no_zoom
     print(f"  [PASS] {label}: initial garage + textured ship atlas + wallet + global no-copy")
 
     # 2. Fleet menu: Shop, Ascension (cyberpunk УРОВЕНЬ emblem + track), Missions, Pilot 3D portrait & ship specs
