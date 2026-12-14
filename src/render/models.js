@@ -4,7 +4,7 @@ import { HANGAR_FLOOR, RIVAL_COLORS, getHangarBay } from '../data/constants.js';
 import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../data/hullMesh.js';
 import { pilotCoords, pilotFaces } from '../data/pilotMesh.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
-import { clipFace, poly, lamp, tint, project } from './engine3d.js';
+import { clipFace, poly, lamp, tint, project, isOccluded } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
 
 function blendHex(baseHex, tintHex, amt) {
@@ -84,7 +84,7 @@ export function drawWireSparks() {
   for (let n = 0; n < tips.length; n++) {
     const tip = tips[n];
     const p0 = project(tip);
-    if (!p0) continue;
+    if (!p0 || isOccluded(p0[0], p0[1], p0[2], 0.14)) continue;
     // Periodic crackling bursts per wire tip so sparks flicker naturally.
     const burst = Math.sin(clock * (19 + n * 5.3) + n * 2.1) * Math.sin(clock * (7.4 + n * 2.7) + 1.3);
     const threshold = activeRace ? 0.12 : 0.34;

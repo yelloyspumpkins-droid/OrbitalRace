@@ -4,7 +4,7 @@ import { LANE, LEVEL, FORK_AT, GUARD_RADIUS, GUARD_AXIS_Y } from '../data/consta
 import { hullOutlets } from '../data/hullMesh.js';
 import { forkOffset } from '../game/physics.js';
 import { $ } from '../ui/dom.js';
-import { cameraAt, project, viewPoint, clipFace, poly, paint, line } from './engine3d.js';
+import { cameraAt, project, viewPoint, clipFace, poly, paint, line, isOccluded } from './engine3d.js';
 import { hull, box } from './primitives.js';
 import { equippedShipSkin } from '../game/economy.js';
 import { ship, rivalShip, drawWireSparks } from './models.js';
@@ -1074,7 +1074,7 @@ function drawEngineBloom(px, py) {
   ctx.globalCompositeOperation = 'lighter';
   for (const out of hullOutlets) {
     const p = project([px + out[0], py + out[1], out[2] - 0.18]);
-    if (!p) continue;
+    if (!p || isOccluded(p[0], p[1], p[2], 0.18)) continue;
     const rad = clamp((focal * 0.72 * speedFrac * boost * pulse) / Math.max(p[2], 1.5), 10, 86);
     const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], rad);
     g.addColorStop(0, `rgba(255,255,255,${clamp(0.68 * boost, 0, 0.9).toFixed(2)})`);
@@ -1101,7 +1101,7 @@ function drawBrakeAndRcsFlares(px, py) {
     for (const side of [-1, 1]) {
       const a = project([px + side * 1.38, py + 0.08, 0.95]);
       const b = project([px + side * 1.78, py + 0.16, 2.25 + 0.7 * flick]);
-      if (!a || !b) continue;
+      if (!a || !b || isOccluded(a[0], a[1], a[2], 0.18)) continue;
       const w = clamp((focal * 0.11) / Math.max(a[2], 2), 1.5, 6);
       ctx.strokeStyle = `rgba(255,112,56,${(0.52 * flick).toFixed(2)})`;
       ctx.lineWidth = w * 2.2;
@@ -1122,7 +1122,7 @@ function drawBrakeAndRcsFlares(px, py) {
     const strength = clamp((Math.abs(lat) - 0.35) / 1.4, 0.25, 1);
     const a = project([px + side * 1.45, py + 0.05, 0.3]);
     const b = project([px + side * (2.35 + strength * 0.9), py + 0.05, 0.15]);
-    if (a && b) {
+    if (a && b && !isOccluded(a[0], a[1], a[2], 0.18)) {
       const w = clamp((focal * 0.085) / Math.max(a[2], 2), 1.2, 4.5);
       ctx.strokeStyle = `rgba(130,244,255,${(0.72 * strength).toFixed(2)})`;
       ctx.lineWidth = w;

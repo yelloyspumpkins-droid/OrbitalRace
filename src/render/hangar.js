@@ -3,7 +3,7 @@ import { state, bayPosition } from '../core/state.js';
 import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, WALL_PAINT } from '../data/constants.js';
 import { hullOutlets } from '../data/hullMesh.js';
 import { $, baseBaySlots, currentBaseBayId } from '../ui/dom.js';
-import { cameraAt, project, clipFace, poly, paint, line } from './engine3d.js';
+import { cameraAt, project, clipFace, poly, paint, line, isOccluded } from './engine3d.js';
 import { laintWallet, equippedShipSkin } from '../game/economy.js';
 import { ship, pilot, cover, drawWireSparks } from './models.js';
 
@@ -273,7 +273,7 @@ export function showroom() {
     const hoverY = Math.sin(state.clock * 1.9) * 0.04;
     for (const out of hullOutlets) {
       const p = project([out[0] * 1.28, HANGAR_FLOOR + 0.42 * 1.28 + hoverY + out[1] * 1.28, out[2] * 1.28]);
-      if (!p) continue;
+      if (!p || isOccluded(p[0], p[1], p[2], 0.18)) continue;
       const rad = clamp((16 + upSum * 2.8) * pulse, 10, 48);
       const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], rad);
       g.addColorStop(0, `rgba(255,255,255,${(0.28 + upSum * 0.025).toFixed(3)})`);

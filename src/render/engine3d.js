@@ -7,6 +7,11 @@ const palette = new Map();
 let pixels;
 let depth;
 let drawHardware = null;
+let lastFaces = [];
+let lastHardware = false;
+let lastScale = 1;
+let lastW = 0;
+let lastH = 0;
 
 export function cameraAt(target, d, a, e, x, y, f) {
   const c = Math.cos(e);
@@ -282,8 +287,8 @@ export function initMeshRenderer() {
   return drawHardware;
 }
 
-export function lampVisible(x, y, z) {
-  for (const { p } of state.faces) {
+export function lampVisible(x, y, z, faces = state.faces, bias = 0.08) {
+  for (const { p } of faces) {
     for (let j = 1; j < p.length - 1; j++) {
       const a = p[0];
       const b = p[j];
@@ -296,12 +301,22 @@ export function lampVisible(x, y, z) {
       if (Math.abs(det) < 1e-8) continue;
       const u = ((x - a[0]) * cy - (y - a[1]) * cx) / det;
       const v = (bx * (y - a[1]) - by * (x - a[0])) / det;
-      if (u >= 0 && v >= 0 && u + v <= 1 && a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2]) > 1 / (z - 0.08)) {
+      if (u >= 0 && v >= 0 && u + v <= 1 && a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2]) > 1 / Math.max(0.1, z - bias)) {
         return false;
       }
     }
   }
   return true;
+}
+
+export function isOccluded(x, y, z, bias = 0.12) {
+  if (z <= 0.22) return true;
+  if (lastHardware) return !lampVisible(x, y, z, lastFaces, bias);
+  if (!depth || !lastW || !lastH) return false;
+  const ix = Math.floor(x * lastScale);
+  const iy = Math.floor(y * lastScale);
+  if (ix < 0 || iy < 0 || ix >= lastW || iy >= lastH) return false;
+  return depth[iy * lastW + ix] > 1 / Math.max(0.1, z - bias);
 }
 
 const LAMP_PALETTES = [
@@ -361,6 +376,11 @@ export function paint() {
     ctx.fillStyle = light;
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   }
+  lastHardware = Boolean(hardware);
+  lastScale = scale;
+  lastW = w;
+  lastH = h;
+  lastFaces = lastHardware ? state.faces : [];
   state.glints = [];
   state.faces = [];
 }
