@@ -635,9 +635,10 @@ function drawOrbitGuard() {
     }
     stroke(false);
     if (wave && Math.abs(d) < elapsed * 38 + 12) stroke(true);
-    if (phase === 'race' && state.barrierProximity > 0.05 && Math.abs(d) < 46) {
+    const hitBoost = state.barrierFlash > 0 ? clamp(state.barrierFlash / 0.45, 0, 1) : 0;
+    if (phase === 'race' && (state.barrierProximity > 0.05 || hitBoost > 0.05) && Math.abs(d) < 46) {
       const pulse = 0.72 + 0.28 * Math.sin(state.clock * 14);
-      const proxFade = state.barrierProximity * (1 - Math.abs(d) / 46) * pulse;
+      const proxFade = Math.max(state.barrierProximity * pulse, hitBoost * 1.15) * (1 - Math.abs(d) / 46);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.beginPath();
@@ -647,12 +648,15 @@ function drawOrbitGuard() {
         if (!p || !q) continue;
         let dAng = guardNodes[a].angle - sourceAngle;
         dAng = (((dAng + Math.PI) % TAU) + TAU) % TAU - Math.PI;
-        if (Math.abs(dAng) > 0.72) continue;
+        if (Math.abs(dAng) > (hitBoost > 0.1 ? 0.92 : 0.72)) continue;
         ctx.moveTo(p[0], p[1]);
         ctx.lineTo(q[0], q[1]);
       }
-      ctx.lineWidth = clamp((focal * 0.048) / Math.max(Math.abs(d), 6), 1.0, 3.0);
-      ctx.strokeStyle = 'rgba(255,84,42,' + clamp(proxFade * 0.88, 0, 0.88).toFixed(3) + ')';
+      ctx.lineWidth = clamp((focal * (0.048 + 0.03 * hitBoost)) / Math.max(Math.abs(d), 6), 1.0, 4.2);
+      ctx.strokeStyle =
+        hitBoost > 0.2
+          ? 'rgba(255,152,72,' + clamp(proxFade * 0.96, 0, 0.96).toFixed(3) + ')'
+          : 'rgba(255,84,42,' + clamp(proxFade * 0.88, 0, 0.88).toFixed(3) + ')';
       ctx.stroke();
       ctx.restore();
     }
@@ -938,6 +942,134 @@ function drawMeteors() {
   }
 }
 
+function drawEngineBloom(px, py) {
+  const { ctx, player, race, clock, focal, slipstream } = state;
+  const skin = equippedShipSkin();
+  const coreCol = skin.trailCore || '134,255,240';
+  const glowCol = skin.trailGlow || '34,235,213';
+  const speedFrac = clamp(player.v / 250, 0.18, 1.15);
+  const boost = (race.gas > 0 ? 1 : 0.45) + (slipstream > 0.1 ? 0.35 : 0);
+  const pulse = 0.9 + 0.1 * Math.sin(clock * 38);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const out of hullOutlets) {
+    const p = project([px + out[0], py + out[1], out[2] - 0.18]);
+    if (!p) continue;
+    const rad = clamp((focal * 0.72 * speedFrac * boost * pulse) / Math.max(p[2], 1.5), 10, 86);
+    const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], rad);
+    g.addColorStop(0, `rgba(255,255,255,${clamp(0.68 * boost, 0, 0.9).toFixed(2)})`);
+    g.addColorStop(0.24, `rgba(${coreCol},${clamp(0.56 * boost, 0, 0.85).toFixed(2)})`);
+    g.addColorStop(0.58, `rgba(${glowCol},${clamp(0.26 * boost, 0, 0.45).toFixed(2)})`);
+    g.addColorStop(1, `rgba(${glowCol},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], rad, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBrakeAndRcsFlares(px, py) {
+  const { ctx, player, clock, focal, braking } = state;
+  const lat = player.vx ?? 0;
+  if (!braking && Math.abs(lat) <= 0.35) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  if (braking) {
+    const flick = 0.82 + 0.18 * Math.sin(clock * 48);
+    for (const side of [-1, 1]) {
+      const a = project([px + side * 1.38, py + 0.08, 0.95]);
+      const b = project([px + side * 1.78, py + 0.16, 2.25 + 0.7 * flick]);
+      if (!a || !b) continue;
+      const w = clamp((focal * 0.11) / Math.max(a[2], 2), 1.5, 6);
+      ctx.strokeStyle = `rgba(255,112,56,${(0.52 * flick).toFixed(2)})`;
+      ctx.lineWidth = w * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255,232,175,${(0.88 * flick).toFixed(2)})`;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.stroke();
+    }
+  }
+  if (Math.abs(lat) > 0.35) {
+    const side = -Math.sign(lat);
+    const strength = clamp((Math.abs(lat) - 0.35) / 1.4, 0.25, 1);
+    const a = project([px + side * 1.45, py + 0.05, 0.3]);
+    const b = project([px + side * (2.35 + strength * 0.9), py + 0.05, 0.15]);
+    if (a && b) {
+      const w = clamp((focal * 0.085) / Math.max(a[2], 2), 1.2, 4.5);
+      ctx.strokeStyle = `rgba(130,244,255,${(0.72 * strength).toFixed(2)})`;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawBarrierSparks() {
+  const { barrierSparks, ctx, focal } = state;
+  if (!barrierSparks || !barrierSparks.length) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (const sp of barrierSparks) {
+    const a = project([sp.x, sp.y, sp.z]);
+    const b = project([sp.x - sp.vx * 0.045, sp.y - sp.vy * 0.045, sp.z - sp.vz * 0.045]);
+    if (!a || !b) continue;
+    const alpha = clamp(sp.life / sp.maxLife, 0, 1);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = sp.c;
+    ctx.lineWidth = clamp((focal * 0.036) / Math.max(a[2], 2), 1.1, 3.4);
+    ctx.beginPath();
+    ctx.moveTo(b[0], b[1]);
+    ctx.lineTo(a[0], a[1]);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawStarDust() {
+  if (reducedMotionQuery?.matches) return;
+  const { race, player, ctx, W, H, focal } = state;
+  if (!race || race.kind === 'orbit') return;
+  const v = player.v;
+  if (v < 45) return;
+  const streakLen = clamp(v * 0.055, 2.5, 16);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 28; i++) {
+    const seed = (i * 2654435761) >>> 0;
+    const u = ((seed & 1023) / 1023 - 0.5) * 34;
+    const vPos = (((seed >> 10) & 1023) / 1023 - 0.5) * 24 + 2;
+    const cycle = 160;
+    const zOffset = ((seed >> 20) / 4095) * cycle;
+    const dz = cycle - ((player.z + zOffset) % cycle) - 10;
+    if (dz < 2 || dz > 140) continue;
+    const p0 = project([u, vPos, dz]);
+    const p1 = project([u, vPos, dz + streakLen]);
+    if (!p0 || !p1) continue;
+    if (p0[0] < -40 || p0[0] > W + 40 || p0[1] < -40 || p0[1] > H + 40) continue;
+    const alpha = clamp((1 - dz / 140) * 0.42, 0.04, 0.42);
+    ctx.strokeStyle = i % 3 === 0 ? `rgba(165,248,255,${alpha.toFixed(2)})` : `rgba(255,255,255,${(alpha * 0.78).toFixed(2)})`;
+    ctx.lineWidth = clamp((focal * 0.022) / Math.max(p0[2], 3), 0.7, 2.1);
+    ctx.beginPath();
+    ctx.moveTo(p0[0], p0[1]);
+    ctx.lineTo(p1[0], p1[1]);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function raceScene() {
   const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
   const px = player.x * LANE;
@@ -1009,7 +1141,11 @@ export function raceScene() {
   }
   const shipFaces = phase === 'result' ? state.faces.slice(firstShipFace) : null;
   paint();
+  if (phase !== 'wreck') drawEngineBloom(px, py);
   if (phase === 'race') {
+    drawBrakeAndRcsFlares(px, py);
+    drawBarrierSparks();
+    drawStarDust();
     drawRivalMarkers();
     drawSlipstream();
     drawSpeedLines(speedRatio);

@@ -1,6 +1,7 @@
-import { TAU, mix } from '../core/math.js';
+import { TAU, clamp, mix } from '../core/math.js';
 import { state, bayPosition } from '../core/state.js';
 import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, WALL_PAINT } from '../data/constants.js';
+import { hullOutlets } from '../data/hullMesh.js';
 import { $, baseBaySlots, currentBaseBayId } from '../ui/dom.js';
 import { cameraAt, project, clipFace, poly, paint, line } from './engine3d.js';
 import { laintWallet, equippedShipSkin } from '../game/economy.js';
@@ -205,7 +206,31 @@ export function showroom() {
           ctx.restore();
         }
       }
-      const origin = [0, HANGAR_FLOOR + 0.42 * 1.28, 0];
+      const skinGlow = equippedShipSkin().trailGlow || '84,228,255';
+      const padPulse = 0.78 + 0.22 * Math.sin(state.clock * 2.1);
+      for (const [rx, rz, alpha] of [
+        [2.35, 3.15, 0.14],
+        [1.45, 2.05, 0.22],
+      ]) {
+        const glowPts = Array.from({ length: 28 }, (_, i) => [
+          rx * Math.cos((i * TAU) / 28),
+          HANGAR_FLOOR + 0.008,
+          0.15 + rz * Math.sin((i * TAU) / 28),
+        ]);
+        const gProj = clipFace(glowPts);
+        if (gProj.length >= 3) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.beginPath();
+          gProj.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          ctx.closePath();
+          ctx.fillStyle = `rgba(${skinGlow},${(alpha * padPulse).toFixed(3)})`;
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      const hoverY = Math.sin(state.clock * 1.9) * 0.04;
+      const origin = [0, HANGAR_FLOOR + 0.42 * 1.28 + hoverY, 0];
       state.modelTransform = { origin, scale: 1.28 };
       ship(origin, 1, 0, 0, 0, slotBayId);
       crewSplit = state.faces.length;
@@ -239,18 +264,24 @@ export function showroom() {
   ctx.globalCompositeOperation = 'lighter';
   const lights = activeLights();
   const upSum = (laintWallet.upgrades.engine || 0) + (laintWallet.upgrades.booster || 0) + (laintWallet.upgrades.thrusters || 0);
-  if (crewVisible && upSum > 0) {
+  if (crewVisible) {
     const skin = equippedShipSkin();
-    const glowCenter = project([0, HANGAR_FLOOR + 0.52, -3.1]);
-    if (glowCenter) {
-      const pulse = 0.78 + 0.22 * Math.sin(state.clock * 4.5);
-      const rad = (24 + upSum * 3.5) * pulse;
-      const g = ctx.createRadialGradient(glowCenter[0], glowCenter[1], 0, glowCenter[0], glowCenter[1], rad);
-      g.addColorStop(0, 'rgba(' + (skin.trailCore || '134,255,240') + ',' + (0.16 + upSum * 0.025).toFixed(3) + ')');
+    const coreCol = skin.trailCore || '134,255,240';
+    const glowCol = skin.trailGlow || '34,235,213';
+    const pulse = 0.82 + 0.18 * Math.sin(state.clock * 4.5);
+    const hoverY = Math.sin(state.clock * 1.9) * 0.04;
+    for (const out of hullOutlets) {
+      const p = project([out[0] * 1.28, HANGAR_FLOOR + 0.42 * 1.28 + hoverY + out[1] * 1.28, out[2] * 1.28]);
+      if (!p) continue;
+      const rad = clamp((16 + upSum * 2.8) * pulse, 10, 48);
+      const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], rad);
+      g.addColorStop(0, `rgba(255,255,255,${(0.28 + upSum * 0.025).toFixed(3)})`);
+      g.addColorStop(0.35, `rgba(${coreCol},${(0.22 + upSum * 0.025).toFixed(3)})`);
+      g.addColorStop(0.75, `rgba(${glowCol},0.08)`);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(glowCenter[0], glowCenter[1], rad, 0, TAU);
+      ctx.arc(p[0], p[1], rad, 0, TAU);
       ctx.fill();
     }
   }

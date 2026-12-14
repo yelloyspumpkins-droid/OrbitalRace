@@ -114,6 +114,8 @@ export function activate() {
   state.barrierHitCool = 0;
   state.collisionNoticeTimer = 0;
   state.barrierProximity = 0;
+  state.barrierFlash = 0;
+  state.barrierSparks = [];
   state.offTrackTimer = 0;
   state.returnPoint = null;
   const notice = $('collisionNotice');
@@ -283,6 +285,25 @@ export function hitBarrier() {
   state.player.v *= 0.8;
   state.player.driveSpeed = (state.player.driveSpeed ?? state.player.v) * 0.8;
   state.barrierHitCool = 0.45;
+  state.barrierFlash = 0.45;
+  const px = state.player.x * LANE;
+  const py = state.player.y * LEVEL;
+  const dx = state.barrierDir?.x || Math.sign(px) || 1;
+  const dy = state.barrierDir?.y || 0;
+  for (let i = 0; i < 20; i++) {
+    state.barrierSparks.push({
+      x: px + dx * 0.9 + (random() - 0.5) * 0.6,
+      y: py + dy * 0.5 + (random() - 0.5) * 0.4,
+      z: (random() - 0.5) * 1.4,
+      vx: -dx * (4 + random() * 9) + (random() - 0.5) * 5,
+      vy: -dy * (3 + random() * 6) + (random() - 0.5) * 4,
+      vz: -(8 + random() * 14),
+      life: 0.38,
+      maxLife: 0.38,
+      c: i % 3 === 0 ? '#fff0b8' : i % 2 === 0 ? '#ff9648' : '#ff5638',
+    });
+  }
+  if (state.barrierSparks.length > 60) state.barrierSparks.splice(0, state.barrierSparks.length - 60);
   playBarrierWarningSfx();
 }
 
@@ -507,8 +528,9 @@ export function tick(dt) {
   stepFreeMove(player, state.steer.x * sens, state.steer.y * sens, dt, race, reactionTicks() / 10000, stats.maneuverBoost);
 
   const bankBlend = 1 - Math.exp(-10 * dt);
+  const brakeTilt = state.braking ? -0.075 : 0;
   state.shipRoll = mix(state.shipRoll, clamp(-(player.vx ?? 0) * 0.24, -0.32, 0.32), bankBlend);
-  state.shipTilt = mix(state.shipTilt, clamp((player.vy ?? 0) * 0.14, -0.18, 0.18), bankBlend);
+  state.shipTilt = mix(state.shipTilt, clamp((player.vy ?? 0) * 0.14 + brakeTilt, -0.22, 0.18), bankBlend);
 
   if (race.kind === 'fork' && !race.branch && player.z >= FORK_AT) {
     race.branch = player.x >= 0.5 ? 'small' : 'large';
@@ -516,6 +538,17 @@ export function tick(dt) {
   }
 
   if (state.barrierHitCool > 0) state.barrierHitCool = Math.max(0, state.barrierHitCool - dt);
+  if (state.barrierFlash > 0) state.barrierFlash = Math.max(0, state.barrierFlash - dt);
+  if (state.barrierSparks.length) {
+    for (let i = state.barrierSparks.length - 1; i >= 0; i--) {
+      const sp = state.barrierSparks[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.z += sp.vz * dt;
+      sp.life -= dt;
+      if (sp.life <= 0) state.barrierSparks.splice(i, 1);
+    }
+  }
   if (state.collisionNoticeTimer > 0) state.collisionNoticeTimer = Math.max(0, state.collisionNoticeTimer - dt);
   if (state.rivalElimNoticeTimer > 0) state.rivalElimNoticeTimer = Math.max(0, state.rivalElimNoticeTimer - dt);
   if (race.kind === 'orbit') {
