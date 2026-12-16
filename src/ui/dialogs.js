@@ -1200,7 +1200,7 @@ export function result() {
       total = 2;
     }
     const destination = isDuel
-      ? 'Янтарный рубеж · 25 км'
+      ? 'Янтарный рубеж · 19 км'
       : isHighway
         ? 'Звездное шоссе · 40 км'
         : small
@@ -1376,7 +1376,7 @@ export function showTrackRecords() {
     { key: 'highway-40000', title: 'Звездная трасса · 40 км', tag: 'Шоссе' },
     { key: 'fork-small', title: 'Развилка 32 · Малая ветка', tag: 'Палисадники' },
     { key: 'fork-large', title: 'Развилка 32 · Большая ветка', tag: 'Колонии' },
-    { key: 'duel-25000', title: 'Янтарный рубеж · 25 км', tag: 'Дуэль 1 на 1' },
+    { key: 'duel-19000', title: 'Янтарный рубеж · 19 км', tag: 'Дуэль 1 на 1' },
   ];
   const body = rows
     .map((r) => {

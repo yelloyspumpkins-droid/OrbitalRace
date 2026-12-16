@@ -533,8 +533,8 @@ test('60 km Orbit ion wind zones and duel laintReward', () => {
     assert.equal(Math.abs(z.dirX), 1);
     assert.ok(z.strength > 0);
   }
-  assert.ok(laintReward('duel', 25000, 1, 2) >= 260);
-  assert.ok(laintReward('duel', 25000, 2, 2) >= 110);
+  assert.ok(laintReward('duel', 19000, 1, 2) >= 260);
+  assert.ok(laintReward('duel', 19000, 2, 2) >= 110);
   const [dx0, dy0] = duelOffset(0);
   const [dx1, dy1] = duelOffset(1200);
   const [dx2, dy2] = duelOffset(2400);

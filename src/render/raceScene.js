@@ -88,31 +88,47 @@ function guardBlend() {
   return smooth(t);
 }
 
+function curvePoint(x, y, distance, offsetFn, yScale = 1) {
+  const z = state.player.z;
+  const [cx0, cy0] = offsetFn(z);
+  const [cx1, cy1] = offsetFn(z + distance);
+  const [cxP, cyP] = offsetFn(z + 2);
+  const [cxM, cyM] = offsetFn(Math.max(0, z - 2));
+  const denom = z >= 2 ? 4 : Math.max(2, z + 2);
+  const sx = (cxP - cxM) / denom;
+  const sy = ((cyP - cyM) / denom) * yScale;
+  const dx = cx1 - cx0;
+  const dy = (cy1 - cy0) * yScale;
+  const c1 = 1 / Math.hypot(1, sx);
+  const rx = (dx - sx * distance) * c1;
+  const rz1 = (distance + sx * dx) * c1;
+  const c2 = 1 / Math.hypot(1, sy);
+  const ry = (dy - sy * rz1) * c2;
+  const rz = (rz1 + sy * dy) * c2;
+  return [x + rx, y + ry, rz];
+}
+
 export function forkPoint(x, y, distance, branch) {
-  const { race, player } = state;
+  const { race } = state;
   const current = race.branch || 'large';
-  const slope = (current === 'small' ? 0.28 : -0.18) * clamp((player.z - FORK_AT) / 120, 0, 1);
-  const c = 1 / Math.hypot(1, slope);
-  const dx = forkOffset(player.z + distance, branch) - forkOffset(player.z, current);
-  const [sx0, sy0] = starOffset(player.z);
-  const [sx1, sy1] = starOffset(player.z + distance);
   const yScale = current === 'small' ? 0.35 : 1;
-  return [x + (dx - slope * distance) * c + (sx1 - sx0), y + (sy1 - sy0) * yScale, (distance + slope * dx) * c];
+  return curvePoint(
+    x,
+    y,
+    distance,
+    (z) => {
+      const [sx, sy] = starOffset(z);
+      return [forkOffset(z, branch === current ? current : z > state.player.z ? branch : current) + sx, sy];
+    },
+    yScale
+  );
 }
 
 export function ringPoint(x, y, distance) {
-  const { race, player } = state;
+  const { race } = state;
   if (race.kind === 'fork') return forkPoint(x, y, distance, race.branch || 'large');
-  if (race.kind === 'duel') {
-    const [cx0, cy0] = duelOffset(player.z);
-    const [cx1, cy1] = duelOffset(player.z + distance);
-    return [x + (cx1 - cx0), y + (cy1 - cy0), distance];
-  }
-  if (race.kind !== 'orbit') {
-    const [sx0, sy0] = starOffset(player.z);
-    const [sx1, sy1] = starOffset(player.z + distance);
-    return [x + (sx1 - sx0), y + (sy1 - sy0), distance];
-  }
+  if (race.kind === 'duel') return curvePoint(x, y, distance, duelOffset);
+  if (race.kind !== 'orbit') return curvePoint(x, y, distance, starOffset);
   const radius = race.length / TAU;
   const angle = distance / radius;
   return [radius - (radius - x) * Math.cos(angle), y, (radius - x) * Math.sin(angle)];

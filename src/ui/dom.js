@@ -105,8 +105,8 @@ export function syncTheme(route) {
 export function modeOptions() {
   const r = $('route').value;
   if (r === 'duel') {
-    $('mode').innerHTML = '<option value="25">Дуэль 1 на 1 · 25 км</option>';
-    $('mode').value = '25';
+    $('mode').innerHTML = '<option value="19">Дуэль 1 на 1 · 19 км</option>';
+    $('mode').value = '19';
     return;
   }
   const star = r === 'star';

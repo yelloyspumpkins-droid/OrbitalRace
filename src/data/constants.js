@@ -1,6 +1,6 @@
 export const FILE_KEY = 'orbital-races-v2';
 
-export const VALID_RACE_LENGTHS = [10000, 60000, 20000, 25000, 40000, 30000, 15000];
+export const VALID_RACE_LENGTHS = [10000, 60000, 20000, 19000, 40000, 30000, 15000];
 
 export const LANE = 8;
 export const LEVEL = 6;

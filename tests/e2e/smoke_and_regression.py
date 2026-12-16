@@ -771,10 +771,10 @@ def run_target_suite(browser, label: str, url: str):
     page.click("#routeCard")
     page.click("#pickduel")
     assert page.locator("body").evaluate("b => b.classList.contains('duelTheme')")
-    assert page.locator("#mode option").all_text_contents() == ["Дуэль 1 на 1 · 25 км"]
+    assert page.locator("#mode option").all_text_contents() == ["Дуэль 1 на 1 · 19 км"]
     page.click("#start")
     page.wait_for_timeout(120)
-    page.evaluate("() => { const api = window.__ORBITAL_RACE__; api.state.phase = 'race'; api.tick(1 / 60); }")
+    page.evaluate("() => { const api = window.__ORBITAL_RACE__; api.state.phase = 'race'; api.state.player.z = 500; api.state.player.v = 240; api.state.player.driveSpeed = 240; api.tick(0.2); }")
     page.wait_for_timeout(120)
     duel_state = page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
@@ -787,11 +787,13 @@ def run_target_suite(browser, label: str, url: str):
             bots: s.bots.length,
             isAce: Boolean(s.bots[0]?.isAce),
             aceProfile: s.bots[0]?.profileIndex,
+            drifted: Math.hypot(s.player.x, s.player.y) > 0.05,
             rearMirrorVisible: Boolean(mirror && !mirror.hidden && document.getElementById('rearCam') && radar?.hidden),
         };
     }""")
-    assert duel_state["kind"] == "duel" and duel_state["length"] == 25000, duel_state
+    assert duel_state["kind"] == "duel" and duel_state["length"] == 19000, duel_state
     assert duel_state["bots"] == 1 and duel_state["isAce"] and duel_state["aceProfile"] == 2, duel_state
+    assert duel_state["drifted"], duel_state
     assert duel_state["rearMirrorVisible"], duel_state
     page.click("#pause")
     page.click("#back")
