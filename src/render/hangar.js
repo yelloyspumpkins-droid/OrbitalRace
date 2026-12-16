@@ -79,6 +79,7 @@ export function activeLights() {
   const accent = bay?.accent;
   if (!accent) return base;
   return {
+    ...base,
     edge: blendHex(base.edge, accent, 0.35),
     core: blendHex(base.core, accent, 0.45),
     strip: blendHex(base.strip, accent, 0.4),

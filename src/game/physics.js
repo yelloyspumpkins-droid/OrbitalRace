@@ -178,9 +178,9 @@ export function duelOffset(z) {
 }
 
 export function starOffset(z) {
-  const ramp = clamp(z / 450, 0, 1);
-  const dx = ramp * (26 * Math.sin(z * 0.0021 + 0.4) + 14 * Math.sin(z * 0.0053 + 1.7) + 6 * Math.cos(z * 0.0105));
-  const dy = ramp * (11 * Math.sin(z * 0.0028 + 1.2) + 5 * Math.cos(z * 0.0069));
+  const ramp = clamp(z / 380, 0, 1);
+  const dx = ramp * (58 * Math.sin(z * 0.0011 + 0.4) + 32 * Math.sin(z * 0.0024 + 1.7) + 14 * Math.cos(z * 0.0048));
+  const dy = ramp * (24 * Math.sin(z * 0.0014 + 1.2) + 11 * Math.cos(z * 0.0031));
   return [dx, dy];
 }
 
