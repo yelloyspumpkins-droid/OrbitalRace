@@ -39,9 +39,23 @@ export function hud() {
       if (sub) sub.textContent = 'Принудительное возвращение через ' + Math.max(1, Math.ceil(state.offTrackTimer)) + '...';
     }
   }
-  const rearEl = $('rearAlert');
+  const rearEl = $('rearMirror');
   if (rearEl) {
-    rearEl.hidden = !(state.phase === 'race' && state.rearThreat && !state.cleanRaceUI);
+    const showRear = state.phase === 'race' && !state.cleanRaceUI;
+    rearEl.hidden = !showRear;
+    if (showRear) {
+      rearEl.classList.toggle('isThreat', Boolean(state.rearThreat));
+      const distEl = $('rearDist');
+      if (distEl) {
+        let closest = Infinity;
+        for (const b of bots) {
+          if (b.destroyedAt != null) continue;
+          const dz = player.z - b.z;
+          if (dz > 1 && dz < 220 && dz < closest) closest = dz;
+        }
+        distEl.textContent = Number.isFinite(closest) ? `-${Math.round(closest)} м` : 'ЧИСТО';
+      }
+    }
   }
   const resetCamBtn = $('resetCam');
   if (resetCamBtn) {

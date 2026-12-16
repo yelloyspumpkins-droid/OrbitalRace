@@ -2,7 +2,7 @@ import { TAU, clamp, smooth } from '../core/math.js';
 import { state } from '../core/state.js';
 import { LANE, LEVEL, FORK_AT, GUARD_RADIUS, GUARD_AXIS_Y } from '../data/constants.js';
 import { hullOutlets } from '../data/hullMesh.js';
-import { forkOffset } from '../game/physics.js';
+import { forkOffset, duelOffset } from '../game/physics.js';
 import { $ } from '../ui/dom.js';
 import { cameraAt, project, viewPoint, clipFace, poly, paint, line, isOccluded } from './engine3d.js';
 import { hull, box } from './primitives.js';
@@ -97,8 +97,13 @@ export function forkPoint(x, y, distance, branch) {
 }
 
 export function ringPoint(x, y, distance) {
-  const { race } = state;
+  const { race, player } = state;
   if (race.kind === 'fork') return forkPoint(x, y, distance, race.branch || 'large');
+  if (race.kind === 'duel') {
+    const [cx0, cy0] = duelOffset(player.z);
+    const [cx1, cy1] = duelOffset(player.z + distance);
+    return [x + (cx1 - cx0), y + (cy1 - cy0), distance];
+  }
   if (race.kind !== 'orbit') return [x, y, distance];
   const radius = race.length / TAU;
   const angle = distance / radius;
@@ -712,12 +717,13 @@ function drawOrbitGuard() {
         for (let h = 1; h < face.length; h++) ctx.lineTo(face[h][0], face[h][1]);
         ctx.closePath();
       }
-      ctx.fillStyle = 'rgba(96,226,255,' + 0.18 * blend * fade + ')';
+      ctx.fillStyle = (race.kind === 'duel' ? 'rgba(255,184,72,' : 'rgba(96,226,255,') + 0.18 * blend * fade + ')';
       ctx.fill();
     }
     const coords = [];
     const crest = [];
     const rotations = new Map();
+    const isDuel = race.kind === 'duel';
     for (const n of guardNodes) {
       const dz = d + n.z;
       let amplitude = 0;
@@ -729,12 +735,16 @@ function drawOrbitGuard() {
       }
       const radial = guardRadius + 1.25 * amplitude;
       const x = n.x * radial;
-      let rotation = rotations.get(n.z);
-      if (!rotation) {
-        rotation = [Math.cos(dz / radius), Math.sin(dz / radius)];
-        rotations.set(n.z, rotation);
+      if (isDuel) {
+        coords.push(project(ringPoint(x, guardAxisY + n.y * radial, dz)));
+      } else {
+        let rotation = rotations.get(n.z);
+        if (!rotation) {
+          rotation = [Math.cos(dz / radius), Math.sin(dz / radius)];
+          rotations.set(n.z, rotation);
+        }
+        coords.push(project([radius - (radius - x) * rotation[0], guardAxisY + n.y * radial, (radius - x) * rotation[1]]));
       }
-      coords.push(project([radius - (radius - x) * rotation[0], guardAxisY + n.y * radial, (radius - x) * rotation[1]]));
       crest.push(Math.abs(amplitude));
     }
     function stroke(highlight) {
@@ -749,7 +759,10 @@ function drawOrbitGuard() {
         ctx.lineTo(q[0], q[1]);
       }
       ctx.lineWidth = clamp((focal * 0.033) / Math.max(Math.abs(d), 6), 0.65, 2.0);
-      ctx.strokeStyle = 'rgba(110,236,255,' + clamp(fade * (1 - 0.34 * blend) * (highlight ? 0.66 : 0.38), 0, 0.72).toFixed(3) + ')';
+      ctx.strokeStyle =
+        (isDuel ? 'rgba(255,196,86,' : 'rgba(110,236,255,') +
+        clamp(fade * (1 - 0.34 * blend) * (highlight ? 0.66 : 0.38), 0, 0.72).toFixed(3) +
+        ')';
       ctx.stroke();
       ctx.restore();
     }
@@ -1432,6 +1445,68 @@ function drawGateTunnel() {
   ctx.restore();
 }
 
+let lastRearMirrorTime = -1;
+
+function drawRearMirror() {
+  const canvas = $('rearCam');
+  if (!canvas || state.cleanRaceUI || state.phase !== 'race') return;
+  if (state.clock - lastRearMirrorTime < 0.05) return;
+  lastRearMirrorTime = state.clock;
+  const saved = [state.ctx, state.W, state.H, state.camera, state.fx, state.fy, state.focal, state.faces, state.glints];
+  try {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    state.ctx = ctx;
+    state.W = W;
+    state.H = H;
+    state.faces = [];
+    state.glints = [];
+    const { player, race, bots } = state;
+    const px = player.x * LANE;
+    const py = player.y * LEVEL;
+    ctx.clearRect(0, 0, W, H);
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    if (race.kind === 'duel') {
+      bg.addColorStop(0, 'rgba(38,18,6,0.92)');
+      bg.addColorStop(1, 'rgba(16,8,3,0.96)');
+    } else if (race.kind === 'orbit') {
+      bg.addColorStop(0, 'rgba(8,22,42,0.92)');
+      bg.addColorStop(1, 'rgba(4,10,20,0.96)');
+    } else {
+      bg.addColorStop(0, 'rgba(32,10,24,0.92)');
+      bg.addColorStop(1, 'rgba(12,4,10,0.96)');
+    }
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    cameraAt([px, py + 0.85, -1.5], 0.1, Math.PI, 0.03, W * 0.5, H * 0.55, 165);
+    const laneColor = race.kind === 'duel' ? '#d48628' : race.kind === 'orbit' ? '#2c88b8' : '#b83c6e';
+    for (let lx = -1.5; lx <= 1.5; lx += 1) {
+      for (let step = 0; step < 6; step++) {
+        const z0 = -4 - step * 24;
+        const z1 = z0 - 24;
+        line(ringPoint(lx * LANE, -1.6 * LEVEL, z0), ringPoint(lx * LANE, -1.6 * LEVEL, z1), laneColor, 1);
+      }
+    }
+    for (let i = 0; i < bots.length; i++) {
+      const b = bots[i];
+      if (b.destroyedAt != null) continue;
+      const dz = b.z - player.z;
+      if (dz < -2 && dz > -220) {
+        rivalShip(ringPoint(b.x * LANE, b.y * LEVEL, dz), i % 3, b.roll ?? 0, b.tilt ?? 0);
+      }
+    }
+    paint();
+    if (state.rearThreat) {
+      ctx.strokeStyle = 'rgba(255,96,48,0.65)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, W - 2, H - 2);
+    }
+  } finally {
+    [state.ctx, state.W, state.H, state.camera, state.fx, state.fy, state.focal, state.faces, state.glints] = saved;
+  }
+}
+
 export function raceScene() {
   const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
   const px = player.x * LANE;
@@ -1463,7 +1538,7 @@ export function raceScene() {
     positionFinishScreens();
   }
   const track = ringPoint;
-  if (race.kind === 'orbit') drawOrbitGuard();
+  if (race.kind === 'orbit' || race.kind === 'duel') drawOrbitGuard();
   drawLaneLamps();
   if (race.kind === 'fork') drawForkSigns();
   drawGate();
@@ -1525,6 +1600,7 @@ export function raceScene() {
     drawSpeedLines(speedRatio);
     drawGateTunnel();
     drawBarrierVignette();
+    drawRearMirror();
   }
   if (shipFaces) drawFinishForeground(shipFaces);
   if (phase === 'wreck') drawDebrisBlast(px, py);

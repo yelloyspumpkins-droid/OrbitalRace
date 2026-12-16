@@ -774,24 +774,27 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator("#mode option").all_text_contents() == ["Дуэль 1 на 1 · 25 км"]
     page.click("#start")
     page.wait_for_timeout(120)
+    page.evaluate("() => { const api = window.__ORBITAL_RACE__; api.state.phase = 'race'; api.tick(1 / 60); }")
+    page.wait_for_timeout(120)
     duel_state = page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
         const s = api.state;
+        const mirror = document.getElementById('rearMirror');
         return {
             kind: s.race?.kind,
             length: s.race?.length,
             bots: s.bots.length,
             isAce: Boolean(s.bots[0]?.isAce),
-            gateFlash: s.gateFlashTimer > 0,
-            rearAlertExists: Boolean(document.getElementById('rearAlert')),
+            aceProfile: s.bots[0]?.profileIndex,
+            rearMirrorVisible: Boolean(mirror && !mirror.hidden && document.getElementById('rearCam')),
         };
     }""")
     assert duel_state["kind"] == "duel" and duel_state["length"] == 25000, duel_state
-    assert duel_state["bots"] == 1 and duel_state["isAce"], duel_state
-    assert duel_state["rearAlertExists"], duel_state
+    assert duel_state["bots"] == 1 and duel_state["isAce"] and duel_state["aceProfile"] == 2, duel_state
+    assert duel_state["rearMirrorVisible"], duel_state
     page.click("#pause")
     page.click("#back")
-    print(f"  [PASS] {label}: duel route, track records modal, and rearAlert/gateFlash state")
+    print(f"  [PASS] {label}: duel route, track records modal, and rearMirror/gateFlash state")
 
     assert not bad_responses, f"HTTP errors in {label}: {bad_responses}"
     assert not page_errors, f"Page errors in {label}: {page_errors}"

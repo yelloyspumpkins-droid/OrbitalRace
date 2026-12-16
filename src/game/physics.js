@@ -39,7 +39,7 @@ export function rivalCruise(b, race, player = null, bots = []) {
   if (race.kind === 'highway') {
     return Math.min(p.maxSpeed, (b.cruise ?? b.v) * (1 + 0.10 * Math.sin(race.time * 0.085 + (b.pulse ?? 0))));
   }
-  return b.isAce ? p.maxSpeed * 1.09 : p.maxSpeed;
+  return b.isAce ? p.maxSpeed * 1.18 : p.maxSpeed;
 }
 
 export function vehicle(x, y, z) {
@@ -111,7 +111,7 @@ export function stepFreeMove(v, steerX, steerY, dt, race, reactionSeconds = 0.24
 export function hitsBarrier(v, race) {
   const px = v.x * LANE;
   const py = v.y * LEVEL;
-  if (race?.kind === 'orbit') {
+  if (race?.kind === 'orbit' || race?.kind === 'duel') {
     return Math.hypot(px, py - GUARD_AXIS_Y) >= GUARD_RADIUS - BARRIER_MARGIN;
   }
   const maxY =
@@ -122,7 +122,7 @@ export function hitsBarrier(v, race) {
 }
 
 export function resolveBarrierHit(v, race) {
-  if (race?.kind !== 'orbit') return false;
+  if (race?.kind !== 'orbit' && race?.kind !== 'duel') return false;
   if (!hitsBarrier(v, race)) return false;
   const px = v.x * LANE;
   const py = v.y * LEVEL;
@@ -168,6 +168,13 @@ export function forkOffset(z, branch) {
   const d = Math.max(0, z - FORK_AT);
   const bend = d < 120 ? (d * d) / 240 : d - 60;
   return (branch === 'small' ? 0.28 : -0.18) * bend;
+}
+
+export function duelOffset(z) {
+  const ramp = clamp(z / 400, 0, 1);
+  const dx = ramp * (32 * Math.sin(z * 0.0024) + 16 * Math.sin(z * 0.0059 + 1.1) + 8 * Math.cos(z * 0.0117));
+  const dy = ramp * (14 * Math.sin(z * 0.0032 + 0.7) + 7 * Math.cos(z * 0.0075));
+  return [dx, dy];
 }
 
 export function makeFields(length, rng = Math.random) {

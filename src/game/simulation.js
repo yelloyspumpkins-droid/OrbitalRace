@@ -210,7 +210,7 @@ export function startGame(resume = false) {
   state.boostPadTimer = 0;
   const trajOffset = Math.floor(Math.random() * RIVAL_TRAJECTORIES.length);
   state.bots.forEach((b, i) => {
-    b.profileIndex = i % 3;
+    b.profileIndex = b.isAce ? 2 : i % 3;
     if (state.race.kind === 'orbit' && b.trajectoryIndex == null) {
       b.trajectoryIndex = (trajOffset + i) % RIVAL_TRAJECTORIES.length;
     }
@@ -422,7 +422,9 @@ function advanceRacingBot(bot, cruise, dt) {
   const before = bot.z;
   const previous = bot.v;
   const p = profile(bot, state.player, state.bots);
-  advance(bot, clamp(cruise, 0, p.maxSpeed), p.maxSpeed / p.accelerationTime, 12, dt);
+  const topCap = bot.isAce ? p.maxSpeed * 1.2 : p.maxSpeed;
+  const accelBoost = bot.isAce ? 1.45 : 1;
+  advance(bot, clamp(cruise, 0, topCap), (p.maxSpeed / p.accelerationTime) * accelBoost, 12, dt);
   if (bot.z >= race.length) {
     const fraction = clamp((race.length - before) / Math.max(1e-9, bot.z - before), 0, 1);
     bot.finishedAt = race.time - dt + dt * fraction;
@@ -436,10 +438,10 @@ function advanceRacingBot(bot, cruise, dt) {
 function stepBotFree(bot, targetX, targetY, dt, race) {
   const tx = clamp(targetX ?? bot.x, -1.5, 1.5);
   const ty = race?.kind === 'fork' && race.branch === 'small' ? 0 : clamp(targetY ?? bot.y, -1.5, 1.5);
-  const sx = clamp((tx - bot.x) * 2.2, -1, 1);
-  const sy = clamp((ty - bot.y) * 2.2, -1, 1);
-  stepFreeMove(bot, sx, sy, dt, race, 0.24, 1);
-  if (race?.kind === 'orbit') {
+  const sx = clamp((tx - bot.x) * (bot.isAce ? 2.8 : 2.2), -1, 1);
+  const sy = clamp((ty - bot.y) * (bot.isAce ? 2.8 : 2.2), -1, 1);
+  stepFreeMove(bot, sx, sy, dt, race, bot.isAce ? 0.14 : 0.24, bot.isAce ? 1.35 : 1);
+  if (race?.kind === 'orbit' || race?.kind === 'duel') {
     resolveBarrierHit(bot, race);
   } else {
     bot.x = clamp(bot.x, -1.65, 1.65);
@@ -519,7 +521,7 @@ function advanceFinishFilm(dt) {
 }
 
 function updateBarrierProximity(v, race) {
-  if (race?.kind !== 'orbit') {
+  if (race?.kind !== 'orbit' && race?.kind !== 'duel') {
     state.barrierProximity = 0;
     return 0;
   }
@@ -539,7 +541,7 @@ function updateBarrierProximity(v, race) {
 }
 
 function isOffStarTrack(v, race) {
-  if (race?.kind === 'orbit') return false;
+  if (race?.kind === 'orbit' || race?.kind === 'duel') return false;
   const halfY =
     race?.kind === 'fork' && race.branch === 'small' && v.z >= FORK_AT + 180
       ? SMALL_CORRIDOR_HALF_Y
@@ -736,7 +738,7 @@ function stepScatteredDebris(dt, checkHit) {
   }
   if (state.collisionNoticeTimer > 0) state.collisionNoticeTimer = Math.max(0, state.collisionNoticeTimer - dt);
   if (state.rivalElimNoticeTimer > 0) state.rivalElimNoticeTimer = Math.max(0, state.rivalElimNoticeTimer - dt);
-  if (race.kind === 'orbit') {
+  if (race.kind === 'orbit' || race.kind === 'duel') {
     state.offTrackTimer = 0;
     if (resolveBarrierHit(player, race)) {
       state.barrierProximity = 1;
@@ -851,6 +853,19 @@ function stepScatteredDebris(dt, checkHit) {
           b.targetY = target[2];
         }
       }
+    } else if (b.isAce) {
+      const aheadPad = race.boostPads?.find((p) => !p.triggered && p.z > b.z && p.z - b.z < 260);
+      if (aheadPad) {
+        b.targetX = clamp(aheadPad.x / LANE, -1.25, 1.25);
+        b.targetY = clamp(aheadPad.y / LEVEL, -1.25, 1.25);
+      } else {
+        b.next -= dt;
+        if (b.next <= 0) {
+          b.targetX = clamp((random() * 2 - 1) * 1.15, -1.2, 1.2);
+          b.targetY = clamp((random() * 2 - 1) * 1.15, -1.2, 1.2);
+          b.next = 1.3 + random() * 2.0;
+        }
+      }
     } else {
       b.next -= dt;
       if (b.next <= 0) {
@@ -867,7 +882,7 @@ function stepScatteredDebris(dt, checkHit) {
       }
     }
     const baseCruise = rivalCruise(b, race, player, bots);
-    const cruise = baseCruise * (race.kind === 'orbit' ? diffScale : 1 + (diffScale - 1) * 0.45);
+    const cruise = baseCruise * (race.kind === 'orbit' || b.isAce ? diffScale : 1 + (diffScale - 1) * 0.45);
     const before = b.z;
     advanceRacingBot(b, cruise, dt);
     stepBotFree(b, b.targetX ?? b.x, b.targetY ?? b.y, dt, race);

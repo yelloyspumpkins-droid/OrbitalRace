@@ -45,6 +45,7 @@ import {
   spawnMeteorSalvo,
   makeBoostPads,
   makeIonZones,
+  duelOffset,
 } from '../../src/game/physics.js';
 
 test('math helpers clamp, mix, smooth, and deterministic PRNG', () => {
@@ -533,6 +534,14 @@ test('60 km Orbit ion wind zones and duel laintReward', () => {
   }
   assert.ok(laintReward('duel', 25000, 1, 2) >= 260);
   assert.ok(laintReward('duel', 25000, 2, 2) >= 110);
+  const [dx0, dy0] = duelOffset(0);
+  const [dx1, dy1] = duelOffset(1200);
+  const [dx2, dy2] = duelOffset(2400);
+  assert.equal(dx0, 0);
+  assert.equal(dy0, 0);
+  assert.ok(dx1 !== dx2 && dy1 !== dy2);
+  assert.equal(hitsBarrier({ x: 2.5, y: 0, z: 500 }, { kind: 'duel' }), true);
+  assert.equal(hitsBarrier({ x: 0, y: 0, z: 500 }, { kind: 'duel' }), false);
 });
 
 
