@@ -711,7 +711,6 @@ function stepScatteredDebris(dt, checkHit) {
   const decel = braking ? 55 : 4.2;
   const old = [player, ...bots].map((v) => [v.x * LANE, v.y * LEVEL, v.z]);
   advance(player, target, acc, decel, dt);
-  if (old[0][2] < 2 && player.z >= 2) state.gateFlashTimer = 0.42;
   race.maxKmh = Math.max(race.maxKmh ?? 0, player.v * 3.6);
   const sens = clamp(state.prefs?.sensitivity ?? 1, 0.5, 1.8);
   stepFreeMove(player, state.steer.x * sens, state.steer.y * sens, dt, race, reactionTicks() / 10000, stats.maneuverBoost);
