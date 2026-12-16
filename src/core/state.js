@@ -78,6 +78,7 @@ export const state = {
   lastOffBeep: 0,
   returnPoint: null,
   slipstream: 0,
+  boostPadTimer: 0,
   meteorNoticeShown: false,
   meteorNoticeTimer: 0,
   rivalElimNoticeText: '',

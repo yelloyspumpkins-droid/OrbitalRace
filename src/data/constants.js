@@ -204,6 +204,13 @@ export const WALL_PAINT = {
   '#38373a': '#24252d',
 };
 
+export const HANGAR_SHIP_PROFILES = Object.freeze({
+  alpha: Object.freeze({ id: 'alpha', title: 'Универсал', massTons: 15, maxKmhBonus: 0, accelDelta: 0, maneuverMult: 1, impactResist: 1, slipstreamBonus: 0.03 }),
+  beta: Object.freeze({ id: 'beta', title: 'Перехватчик', massTons: 13, maxKmhBonus: -15, accelDelta: -4, maneuverMult: 1.15, impactResist: 1, slipstreamBonus: 0 }),
+  gamma: Object.freeze({ id: 'gamma', title: 'Спринтер', massTons: 14, maxKmhBonus: 30, accelDelta: 2, maneuverMult: 0.95, impactResist: 1, slipstreamBonus: 0 }),
+  delta: Object.freeze({ id: 'delta', title: 'Тяжеловес', massTons: 19, maxKmhBonus: -10, accelDelta: 3, maneuverMult: 0.92, impactResist: 0.5, slipstreamBonus: 0 }),
+});
+
 export const HANGAR_SECTORS = [
   { id: 'alpha', title: 'Альфа', short: 'АЛЬФА', code: 'α', accent: '#ff3366', gridX: 0, gridY: 0 },
   { id: 'beta', title: 'Бета', short: 'БЕТА', code: 'β', accent: '#3b82f6', gridX: 1, gridY: 0 },
@@ -218,6 +225,7 @@ export const HANGAR_BAYS = HANGAR_SECTORS.flatMap((sector, sectorIndex) =>
     const col = idx % 5;
     const id = `${sector.id}-${num}`;
     const isStarter = id === 'alpha-1';
+    const profile = HANGAR_SHIP_PROFILES[sector.id];
     return Object.freeze({
       id,
       sectorIndex,
@@ -226,6 +234,7 @@ export const HANGAR_BAYS = HANGAR_SECTORS.flatMap((sector, sectorIndex) =>
       sectorShort: sector.short,
       sectorCode: sector.code,
       accent: sector.accent,
+      profile,
       num,
       row,
       col,

@@ -65,6 +65,7 @@ function createWallet(stored = read('laintWallet', null)) {
     totalKm: Math.max(0, Number(st.totalKm) || 0),
     maxKmh: Math.max(0, Number(st.maxKmh) || 0),
     totalOvertakes: validCount(st.totalOvertakes),
+    cleanFinishes: validCount(st.cleanFinishes),
   };
   return wallet;
 }
@@ -294,6 +295,7 @@ export function awardRaceXp(race, rank, isNewRecord = false) {
   laintWallet.stats.totalKm = Number((laintWallet.stats.totalKm + (race.length || 0) / 1000).toFixed(1));
   laintWallet.stats.maxKmh = Math.max(laintWallet.stats.maxKmh, Math.round(race.maxKmh || 0));
   laintWallet.stats.totalOvertakes += race.overtakes ?? 0;
+  if ((race.barrierHits ?? 0) === 0) laintWallet.stats.cleanFinishes = (laintWallet.stats.cleanFinishes ?? 0) + 1;
 
   const mult = difficultyRewardMult(laintWallet.level);
   const breakdown = [];
@@ -351,17 +353,23 @@ export function reactionTicks() {
   return BASE_REACTION - laintWallet.rillReaction;
 }
 
-export function playerStats() {
+export function playerStats(bayId = laintWallet.activeBay) {
   const u = laintWallet.upgrades;
-  const maxKmh = 900 + u.engine * 15;
-  const accelerationTime = Math.max(18, 30 - u.booster * 2);
-  const maneuverBoost = 1 + u.thrusters * 0.12;
+  const bay = getHangarBay(bayId);
+  const prof = bay.profile;
+  const maxKmh = 900 + u.engine * 15 + prof.maxKmhBonus;
+  const accelerationTime = Math.max(14, 30 - u.booster * 2 + prof.accelDelta);
+  const maneuverBoost = Number(((1 + u.thrusters * 0.12) * prof.maneuverMult).toFixed(3));
   return {
-    mass: 15000,
+    profileTitle: prof.title,
+    massTons: prof.massTons,
+    mass: prof.massTons * 1000,
     maxKmh,
     maxSpeed: maxKmh / 3.6,
     accelerationTime,
     maneuverBoost,
+    impactResist: prof.impactResist,
+    slipstreamBonus: prof.slipstreamBonus,
   };
 }
 

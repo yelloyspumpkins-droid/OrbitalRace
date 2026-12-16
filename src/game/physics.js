@@ -249,3 +249,27 @@ export function spawnMeteorSalvo(zone, race, playerZ, playerV) {
     };
   });
 }
+
+export function makeBoostPads(kind, length, rng = Math.random) {
+  if (kind === 'orbit') return [];
+  const pads = [];
+  let cursor = 2400;
+  const maxZ = length - 1400;
+  while (cursor < maxZ) {
+    if (kind !== 'fork' || Math.abs(cursor - FORK_AT) > 260) {
+      const col = Math.floor(rng() * 3) - 1;
+      const row = kind === 'fork' && cursor > FORK_AT ? 0 : Math.floor(rng() * 3) - 1;
+      pads.push({
+        z: Math.round(cursor),
+        x: col * LANE * 0.85,
+        y: row * LEVEL * 0.85,
+        w: 4.8,
+        h: 3.2,
+        triggered: false,
+      });
+    }
+    cursor += 3400 + Math.round(rng() * 900);
+  }
+  return pads;
+}
+

@@ -295,6 +295,33 @@ function attachGuideInventory() {
   $('content').append(list);
 }
 
+export function showPilotStats() {
+  state.pilotView = null;
+  const st = laintWallet.stats || {};
+  const races = st.races || 0;
+  const wins = st.wins || 0;
+  const winRate = races > 0 ? Math.round((wins / races) * 100) : 0;
+  const rank = pilotRank(laintWallet.level);
+  const rows = [
+    ['Ранг пилота', `${rank.title} · Ур. ${laintWallet.level}`],
+    ['Всего заездов', String(races)],
+    ['Побед (1 место)', `${wins} (${winRate}%)`],
+    ['Макс. скорость', `${st.maxKmh || 0} км/ч`],
+    ['Суммарный пробег', `${Number(st.totalKm || 0).toFixed(1)} км`],
+    ['Всего обгонов', String(st.totalOvertakes || 0)],
+    ['Чистых финишей', String(st.cleanFinishes || 0)],
+  ];
+  modal(
+    '<small>ПРОФИЛЬ КАРЬЕРЫ</small><h2>Статистика Rill</h2><p>Сводка всех вылетов на орбите Кюгианун и Звездной трассе.</p><dl class="specs">' +
+      rows.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') +
+      '</dl><div class="row" style="margin-top:16px"><button type="button" class="primary" id="pilotStatsBack">Назад к пилоту</button></div>'
+  );
+  $('pilotStatsBack').onclick = () => {
+    playUiClickSfx();
+    tuning('pilot');
+  };
+}
+
 function openPilotPreview() {
   const surface = document.createElement('canvas');
   surface.id = 'pilotPortrait';
@@ -304,6 +331,17 @@ function openPilotPreview() {
   const info = document.createElement('div');
   info.className = 'pilotInfo';
   while (content.firstChild) info.append(content.firstChild);
+  const actions = document.createElement('div');
+  actions.className = 'pilotActions';
+  const statsBtn = document.createElement('button');
+  statsBtn.type = 'button';
+  statsBtn.id = 'pilotStatsBtn';
+  statsBtn.className = 'pilotStatsBtn';
+  statsBtn.textContent = 'Статистика';
+  statsBtn.onclick = () => {
+    playUiClickSfx();
+    showPilotStats();
+  };
   const skins = document.createElement('button');
   skins.type = 'button';
   skins.className = 'pilotSkins';
@@ -312,7 +350,8 @@ function openPilotPreview() {
     playUiClickSfx();
     showGuideShop('skins');
   };
-  content.append(info, surface, skins);
+  actions.append(statsBtn, skins);
+  content.append(info, surface, actions);
   const view = (state.pilotView = { surface, angle: Math.PI - 0.22, tilt: 0.08, dirty: true });
   function rotate(dx, dy) {
     view.angle += dx;
@@ -942,10 +981,13 @@ export function tuning(tab = 'ship') {
   const values = shipTab
     ? [
         ['Сектор ангара', bay.label],
-        ['Масса', '15 т'],
+        ['Класс шасси', stats.profileTitle],
+        ['Масса', stats.massTons + ' т'],
         ['Предельная скорость', stats.maxKmh + ' км/ч'],
         ['Разгон до максимума', stats.accelerationTime + ' с'],
         ['Маневренность', '+' + Math.round((stats.maneuverBoost - 1) * 100) + '%'],
+        ...(stats.impactResist < 1 ? [['Броня шасси', '-' + Math.round((1 - stats.impactResist) * 100) + '% к штрафу удара']] : []),
+        ...(stats.slipstreamBonus > 0 ? [['Аэродинамика', '+' + Math.round(stats.slipstreamBonus * 100) + '% к слипстриму']] : []),
       ]
     : [['Пауза реакции', secondsText(reactionTicks())]];
   modal(

@@ -28,7 +28,9 @@ export function modal(html, closeable = true) {
             ? 'hangar'
             : html.includes('ЗАДАНИЯ ПИЛОТА')
               ? 'missions'
-              : 'system';
+              : html.includes('ПРОФИЛЬ КАРЬЕРЫ')
+                ? 'pilotStats'
+                : 'system';
   $('content').innerHTML = html;
   $('close').hidden = !closeable;
   if (!$('panel').open) $('panel').showModal();

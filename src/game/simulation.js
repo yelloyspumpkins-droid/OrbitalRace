@@ -22,6 +22,7 @@ import {
   playBarrierWarningSfx,
   playOffTrackBeep,
   playMeteorFlybySfx,
+  playLevelUpSfx,
 } from '../audio/sound.js';
 import { reactionTicks, newRaceId, playerStats, rivalDifficultyFactor } from './economy.js';
 import {
@@ -39,6 +40,7 @@ import {
   traffic,
   makeMeteorZones,
   spawnMeteorSalvo,
+  makeBoostPads,
 } from './physics.js';
 import {
   $,
@@ -158,13 +160,15 @@ export function startGame(resume = false) {
     modeOptions();
     $('mode').value = state.race.kind === 'fork' ? 'fork' : String(state.race.length / 1000);
     state.race.kind ??= 'orbit';
+    state.race.boostPads ??= makeBoostPads(state.race.kind, state.race.length);
     if (state.race.kind === 'highway' && state.bots.some((b) => b.cruise == null)) state.bots = traffic();
   } else {
     const mode = $('mode').value;
     const kind = mode === 'fork' ? 'fork' : Number(mode) === 40 || Number(mode) === 20 ? 'highway' : 'orbit';
+    const length = kind === 'fork' ? 30000 : Number(mode) * 1000;
     state.race = {
       kind,
-      length: kind === 'fork' ? 30000 : Number(mode) * 1000,
+      length,
       time: 0,
       gas: 0,
       rookie: kind === 'orbit' && state.wins === 0,
@@ -173,12 +177,14 @@ export function startGame(resume = false) {
       barrierHits: 0,
       overtakes: 0,
       maxKmh: 0,
+      boostPads: makeBoostPads(kind, length),
     };
     state.player = vehicle(0, 0, 0);
     state.bots = kind === 'orbit' ? [vehicle(-1, 0, 0), vehicle(1, 0, 0), vehicle(0, 1, 0)] : [];
     if (kind === 'highway') state.bots = traffic();
     save('checkpoint', null);
   }
+  state.boostPadTimer = 0;
   const trajOffset = Math.floor(Math.random() * RIVAL_TRAJECTORIES.length);
   state.bots.forEach((b, i) => {
     b.profileIndex = i % 3;
@@ -325,8 +331,10 @@ export function hitBarrier() {
   state.collisionNoticeTimer = 1.15;
   if (state.barrierHitCool > 0) return;
   if (state.race) state.race.barrierHits = (state.race.barrierHits ?? 0) + 1;
-  state.player.v *= 0.8;
-  state.player.driveSpeed = (state.player.driveSpeed ?? state.player.v) * 0.8;
+  const resist = playerStats().impactResist ?? 1;
+  const keep = 1 - 0.2 * resist;
+  state.player.v *= keep;
+  state.player.driveSpeed = (state.player.driveSpeed ?? state.player.v) * keep;
   state.barrierHitCool = 0.45;
   state.barrierFlash = 0.45;
   haptic([18, 24, 14]);
@@ -573,8 +581,9 @@ function stepScatteredDebris(dt, checkHit) {
     ) {
       f.hit = true;
       f.life = Math.min(f.life, 0.22);
-      player.v *= 0.95;
-      player.driveSpeed = (player.driveSpeed ?? player.v) * 0.95;
+      const keep = 1 - 0.05 * (playerStats().impactResist ?? 1);
+      player.v *= keep;
+      player.driveSpeed = (player.driveSpeed ?? player.v) * keep;
       for (let s = 0; s < 14; s++) {
         state.barrierSparks.push({
           x: f.x + (random() - 0.5) * 0.8,
@@ -612,6 +621,24 @@ function stepScatteredDebris(dt, checkHit) {
   const stats = playerStats();
   race.time += dt;
   if (state.raceBannerTimer > 0) state.raceBannerTimer = Math.max(0, state.raceBannerTimer - dt);
+  if (state.boostPadTimer > 0) state.boostPadTimer = Math.max(0, state.boostPadTimer - dt);
+  if (race.kind !== 'orbit' && race.boostPads?.length) {
+    for (const pad of race.boostPads) {
+      if (
+        !pad.triggered &&
+        Math.abs(pad.z - player.z) < 6 &&
+        Math.abs(pad.x - player.x * LANE) < pad.w * 0.6 + 1.1 &&
+        Math.abs(pad.y - player.y * LEVEL) < pad.h * 0.6 + 0.8
+      ) {
+        pad.triggered = true;
+        state.boostPadTimer = 2.5;
+        player.v = Math.max(player.v, Math.min(stats.maxSpeed * 1.15, player.v + 28));
+        player.driveSpeed = player.v;
+        playLevelUpSfx();
+        haptic([12, 18, 16]);
+      }
+    }
+  }
   const braking = state.braking;
   const inDraft =
     !braking &&
@@ -624,9 +651,11 @@ function stepScatteredDebris(dt, checkHit) {
   const prevSlip = state.slipstream;
   state.slipstream = inDraft ? clamp(state.slipstream + dt * 2.6, 0, 1) : Math.max(0, state.slipstream - dt * 2.2);
   if (prevSlip <= 0.25 && state.slipstream > 0.25) haptic(10);
-  const slipMult = 1 + 0.10 * state.slipstream;
-  const target = braking ? 0 : ((stats.maxSpeed * race.gas) / 100) * slipMult;
-  const acc = (stats.maxSpeed / stats.accelerationTime) * (1 + 0.18 * state.slipstream);
+  const slipMult = 1 + (0.1 + (stats.slipstreamBonus || 0)) * state.slipstream;
+  const padMult = state.boostPadTimer > 0 ? 1.15 : 1;
+  const padAcc = state.boostPadTimer > 0 ? 1.25 : 1;
+  const target = braking ? 0 : ((stats.maxSpeed * race.gas) / 100) * slipMult * padMult;
+  const acc = (stats.maxSpeed / stats.accelerationTime) * (1 + 0.18 * state.slipstream) * padAcc;
   const decel = braking ? 55 : 4.2;
   const old = [player, ...bots].map((v) => [v.x * LANE, v.y * LEVEL, v.z]);
   advance(player, target, acc, decel, dt);

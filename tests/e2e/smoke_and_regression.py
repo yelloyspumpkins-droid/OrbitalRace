@@ -176,9 +176,16 @@ def run_target_suite(browser, label: str, url: str):
     page.wait_for_timeout(150)
     assert_canvas_non_blank(page, "pilotPortrait")
     assert page.locator("#content .pilotSkins").is_enabled()
+    page.click("#pilotStatsBtn")
+    assert page.locator("#panel").get_attribute("data-window") == "pilotStats"
+    stats_txt = page.locator("#content").inner_text()
+    assert "Статистика Rill" in stats_txt and "Чистых финишей" in stats_txt, stats_txt
+    page.click("#pilotStatsBack")
+    assert page.locator("#panel").get_attribute("data-window") == "pilot"
     page.click("#st")
     assert page.locator("#panel").get_attribute("data-window") == "ship"
     assert "Самосбор MK.I" in page.locator("#content h2").inner_text()
+    assert "Универсал" in page.locator("#content").inner_text()
     page.click("#close")
 
     # Dark top-down Hangar (5x5 sectors Alpha/Beta/Gamma/Delta, level-5 Hangar Key unlock, spotlight click -> Base)

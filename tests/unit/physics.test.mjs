@@ -43,6 +43,7 @@ import {
   traffic,
   makeMeteorZones,
   spawnMeteorSalvo,
+  makeBoostPads,
 } from '../../src/game/physics.js';
 
 test('math helpers clamp, mix, smooth, and deterministic PRNG', () => {
@@ -477,6 +478,47 @@ test('makeMeteorZones and spawnMeteorSalvo create diagonal 3-meteor salvos on St
   assert.notEqual(salvo[0].x, salvo[1].x);
   assert.notEqual(salvo[0].y, salvo[1].y);
 });
+
+test('4 sector ship profiles and Star track boost pads', () => {
+  const origUpgrades = { ...laintWallet.upgrades };
+  try {
+    laintWallet.upgrades.engine = 0;
+    laintWallet.upgrades.booster = 0;
+    laintWallet.upgrades.thrusters = 0;
+
+    const a = playerStats('alpha-1');
+    const b = playerStats('beta-1');
+    const g = playerStats('gamma-1');
+    const d = playerStats('delta-1');
+
+    assert.equal(a.profileTitle, 'Универсал');
+    assert.equal(a.maxKmh, 900);
+    assert.ok(a.slipstreamBonus > 0);
+
+    assert.equal(b.profileTitle, 'Перехватчик');
+    assert.ok(b.accelerationTime < a.accelerationTime);
+    assert.ok(b.maneuverBoost > a.maneuverBoost);
+
+    assert.equal(g.profileTitle, 'Спринтер');
+    assert.ok(g.maxKmh > a.maxKmh);
+
+    assert.equal(d.profileTitle, 'Тяжеловес');
+    assert.ok(d.massTons > a.massTons);
+    assert.equal(d.impactResist, 0.5);
+  } finally {
+    Object.assign(laintWallet.upgrades, origUpgrades);
+  }
+
+  assert.deepEqual(makeBoostPads('orbit', 15000), []);
+  setSeed(12345);
+  const hwPads = makeBoostPads('highway', 40000, random);
+  assert.ok(hwPads.length >= 6);
+  for (const p of hwPads) {
+    assert.ok(p.z >= 2400 && p.z < 38600);
+    assert.equal(p.triggered, false);
+  }
+});
+
 
 
 

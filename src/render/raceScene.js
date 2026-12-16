@@ -1240,6 +1240,51 @@ function drawRivalBlasts() {
   }
 }
 
+function drawBoostPads() {
+  const { race, player, ctx, clock, focal } = state;
+  if (!race || race.kind === 'orbit' || !race.boostPads?.length) return;
+  for (const pad of race.boostPads) {
+    if (pad.triggered) continue;
+    const dz = pad.z - player.z;
+    if (dz < -20 || dz > 900) continue;
+    const hw = pad.w * 0.5;
+    const hh = pad.h * 0.5;
+    const pulse = 0.7 + 0.3 * Math.sin(clock * 7 + pad.z * 0.01);
+    const at = (u, v) => project(ringPoint(pad.x + u, pad.y + v, dz));
+    const c0 = at(-hw, -hh);
+    const c1 = at(hw, -hh);
+    const c2 = at(hw, hh);
+    const c3 = at(-hw, hh);
+    if (!c0 || !c1 || !c2 || !c3) continue;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.shadowBlur = 14;
+    ctx.shadowColor = '#28f5b4';
+    ctx.strokeStyle = `rgba(54,255,196,${(0.68 * pulse).toFixed(2)})`;
+    ctx.lineWidth = clamp((focal * 0.055) / Math.max(dz, 6), 1.6, 5.5);
+    ctx.beginPath();
+    ctx.moveTo(c0[0], c0[1]);
+    ctx.lineTo(c1[0], c1[1]);
+    ctx.lineTo(c2[0], c2[1]);
+    ctx.lineTo(c3[0], c3[1]);
+    ctx.closePath();
+    ctx.stroke();
+
+    const chL = at(-hw * 0.45, -hh * 0.25);
+    const chT = at(0, hh * 0.45);
+    const chR = at(hw * 0.45, -hh * 0.25);
+    if (chL && chT && chR) {
+      ctx.strokeStyle = `rgba(180,255,235,${(0.88 * pulse).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(chL[0], chL[1]);
+      ctx.lineTo(chT[0], chT[1]);
+      ctx.lineTo(chR[0], chR[1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
 export function raceScene() {
   const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
   const px = player.x * LANE;
@@ -1275,6 +1320,7 @@ export function raceScene() {
   drawLaneLamps();
   if (race.kind === 'fork') drawForkSigns();
   drawGate();
+  drawBoostPads();
   drawFields();
   drawScatteredDebris();
   drawMeteors();

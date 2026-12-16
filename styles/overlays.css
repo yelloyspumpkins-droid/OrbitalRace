@@ -318,8 +318,9 @@ body:not(.inGarage) #settingsMenu{right:auto;left:50%;transform:translateX(-50%)
 #pilotPortrait{width:100%;height:100%;min-height:0;cursor:grab;touch-action:none;outline-offset:-4px;background:radial-gradient(ellipse at center,#23222cdd,#0b0b15a8 55%,transparent 78%)}
 #pilotPortrait:active{cursor:grabbing}
 @media(max-width:600px){#panel[data-window="pilot"]:not(.finish) #content{grid-template-columns:55% 44%;gap:1%}#panel[data-window="pilot"] .pilotInfo{padding:20px 13px;font-size:14px}#panel[data-window="pilot"] .row{flex-wrap:wrap}}
-#panel[data-window="pilot"] .pilotSkins{position:absolute;right:clamp(8px,2vw,24px);bottom:clamp(8px,2vh,20px);z-index:2;margin:0;color:#fff;background:var(--ui-bar);border:1.5px solid var(--ui-accent);box-shadow:0 0 12px color-mix(in srgb,var(--ui-accent) 35%,transparent);cursor:pointer}
-#panel[data-window="pilot"] .pilotSkins:hover{background:var(--ui-accent-deep)}
+#panel[data-window="pilot"] .pilotActions{position:absolute;right:clamp(8px,2vw,24px);bottom:clamp(8px,2vh,20px);z-index:2;display:flex;gap:8px;align-items:center}
+#panel[data-window="pilot"] .pilotSkins,#panel[data-window="pilot"] .pilotStatsBtn{position:static;margin:0;color:#fff;background:var(--ui-bar);border:1.5px solid var(--ui-accent);box-shadow:0 0 12px color-mix(in srgb,var(--ui-accent) 35%,transparent);cursor:pointer}
+#panel[data-window="pilot"] .pilotSkins:hover,#panel[data-window="pilot"] .pilotStatsBtn:hover{background:var(--ui-accent-deep)}
 
 #fleetToggle{display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:50%;color:white;background:#13172077;cursor:pointer}
 #fleetToggle svg,#fleetMenu svg{width:22px;height:22px}

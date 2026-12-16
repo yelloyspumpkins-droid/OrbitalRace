@@ -76,7 +76,13 @@ export function hud() {
     if (lbl) lbl.textContent = singleRow ? 'Я1 · П' + (curCol + 2) : 'Я' + (curRow + 2) + ' · П' + (curCol + 2);
   }
   const slipEl = $('slipstreamBadge');
-  if (slipEl) slipEl.hidden = !(state.phase === 'race' && state.slipstream > 0.2);
+  if (slipEl) {
+    const padOn = state.phase === 'race' && state.boostPadTimer > 0;
+    const slipOn = state.phase === 'race' && state.slipstream > 0.2;
+    slipEl.hidden = !(padOn || slipOn);
+    if (padOn) slipEl.textContent = '⚡ УСКОРИТЕЛЬ +15%';
+    else if (slipOn) slipEl.textContent = '⚡ СЛИПСТРИМ +10%';
+  }
   const kmh = Math.round(player.v * 3.6);
   const m = Math.floor(Math.min(player.z, race.length));
   const hasEngineUpgrade = (laintWallet.upgrades?.engine ?? 0) > 0;
