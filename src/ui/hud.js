@@ -39,6 +39,10 @@ export function hud() {
       if (sub) sub.textContent = 'Принудительное возвращение через ' + Math.max(1, Math.ceil(state.offTrackTimer)) + '...';
     }
   }
+  const rearEl = $('rearAlert');
+  if (rearEl) {
+    rearEl.hidden = !(state.phase === 'race' && state.rearThreat && !state.cleanRaceUI);
+  }
   const resetCamBtn = $('resetCam');
   if (resetCamBtn) {
     const moved = Math.abs(state.yaw) > 0.04 || Math.abs(state.pitch - 0.2) > 0.04 || Math.abs(state.zoom - 1) > 0.04;

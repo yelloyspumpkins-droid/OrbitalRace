@@ -30,7 +30,9 @@ export function modal(html, closeable = true) {
               ? 'missions'
               : html.includes('ПРОФИЛЬ КАРЬЕРЫ')
                 ? 'pilotStats'
-                : 'system';
+                : html.includes('СВОДКА РЕКОРДОВ')
+                  ? 'records'
+                  : 'system';
   $('content').innerHTML = html;
   $('close').hidden = !closeable;
   if (!$('panel').open) $('panel').showModal();
@@ -95,11 +97,19 @@ export function releaseGas() {
 export function syncTheme(route) {
   $('route').value = route;
   document.body.classList.toggle('starTheme', route === 'star');
-  $('routeTitle').textContent = route === 'star' ? 'Звездная трасса 435-4-3' : 'Орбита Кюгианун';
+  document.body.classList.toggle('duelTheme', route === 'duel');
+  $('routeTitle').textContent =
+    route === 'star' ? 'Звездная трасса 435-4-3' : route === 'duel' ? 'Янтарный рубеж' : 'Орбита Кюгианун';
 }
 
 export function modeOptions() {
-  const star = $('route').value === 'star';
+  const r = $('route').value;
+  if (r === 'duel') {
+    $('mode').innerHTML = '<option value="25">Дуэль 1 на 1 · 25 км</option>';
+    $('mode').value = '25';
+    return;
+  }
+  const star = r === 'star';
   $('mode').innerHTML = star
     ? '<option value="40">Шоссе · 40 км</option><option value="fork">Развилка 32</option>'
     : '<option value="15">15 км · Тестовый круг</option><option value="60">60 км · Полная орбита</option>';

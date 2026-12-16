@@ -1292,6 +1292,146 @@ function drawBoostPads() {
   }
 }
 
+function drawIonWind() {
+  const wind = state.ionWind || 0;
+  if (!wind) return;
+  const { ctx, W, H, clock } = state;
+  const dir = Math.sign(wind);
+  const strength = clamp(Math.abs(wind) / 1.8, 0.25, 1);
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 18; i++) {
+    const phase = (clock * (1.8 + (i % 4) * 0.4) + i * 0.17) % 1;
+    const x = dir > 0 ? phase * (W + 220) - 110 : W + 110 - phase * (W + 220);
+    const y = ((i * 73 + 41) % 100) / 100 * H;
+    const len = 70 + (i % 5) * 28;
+    ctx.strokeStyle = i % 2 === 0
+      ? `rgba(120,235,255,${(0.28 * strength).toFixed(2)})`
+      : `rgba(176,130,255,${(0.24 * strength).toFixed(2)})`;
+    ctx.lineWidth = 1.4 + (i % 3) * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + dir * len, y + Math.sin(clock * 6 + i) * 6);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawMachCone(px, py) {
+  const kmh = state.player.v * 3.6;
+  if (kmh < 900) return;
+  const intensity = clamp((kmh - 900) / 140, 0.25, 1);
+  const nose = project([px, py + 0.1, 3.15]);
+  const left = project([px - 1.9, py - 0.15, -1.6]);
+  const right = project([px + 1.9, py - 0.15, -1.6]);
+  const top = project([px, py + 1.25, -1.2]);
+  if (!nose || !left || !right) return;
+  const { ctx, clock } = state;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const flicker = 0.85 + 0.15 * Math.sin(clock * 38);
+  const grad = ctx.createRadialGradient(nose[0], nose[1], 2, nose[0], nose[1], Math.hypot(left[0] - nose[0], left[1] - nose[1]));
+  grad.addColorStop(0, `rgba(220,250,255,${(0.55 * intensity * flicker).toFixed(2)})`);
+  grad.addColorStop(0.45, `rgba(90,210,255,${(0.28 * intensity * flicker).toFixed(2)})`);
+  grad.addColorStop(1, 'rgba(90,210,255,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(nose[0], nose[1]);
+  ctx.lineTo(left[0], left[1]);
+  if (top) ctx.lineTo(top[0], top[1]);
+  ctx.lineTo(right[0], right[1]);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = `rgba(185,245,255,${(0.65 * intensity * flicker).toFixed(2)})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(left[0], left[1]);
+  ctx.lineTo(nose[0], nose[1]);
+  ctx.lineTo(right[0], right[1]);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawHullFlash(px, py) {
+  if (!(state.hullFlashTimer > 0) || !state.hullFlashColor) return;
+  const center = project([px, py + 0.25, 0.2]);
+  const edge = project([px + 1.5, py + 0.25, 0.2]);
+  if (!center || !edge) return;
+  const radius = Math.max(24, Math.hypot(edge[0] - center[0], edge[1] - center[1]) * 1.45);
+  const alpha = clamp(state.hullFlashTimer / 0.45, 0, 1) * 0.55;
+  const { ctx } = state;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha;
+  const grad = ctx.createRadialGradient(center[0], center[1], radius * 0.15, center[0], center[1], radius);
+  grad.addColorStop(0, state.hullFlashColor);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(center[0], center[1], radius, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawHullDamage(px, py) {
+  const dmg = clamp(state.hullDamage || 0, 0, 1);
+  if (dmg <= 0.01) return;
+  const { ctx, clock } = state;
+  const spots = [
+    [px - 0.55, py + 0.22, 0.9],
+    [px + 0.58, py + 0.18, -0.4],
+    [px - 0.2, py + 0.34, -1.2],
+  ];
+  ctx.save();
+  for (let i = 0; i < spots.length; i++) {
+    const p = project(spots[i]);
+    if (!p) continue;
+    const r = 6 + dmg * 8;
+    ctx.fillStyle = `rgba(18,14,12,${(0.45 * dmg).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(p[0], p[1], r * 1.3, r * 0.65, 0.2 * i, 0, TAU);
+    ctx.fill();
+    for (let s = 0; s < 3; s++) {
+      const age = (clock * 2.2 + i * 0.33 + s * 0.31) % 1;
+      const puff = project([spots[i][0] + Math.sin(clock * 5 + s) * 0.15, spots[i][1] + age * 0.6, spots[i][2] - age * 2.8]);
+      if (!puff) continue;
+      ctx.fillStyle = `rgba(95,90,96,${((1 - age) * 0.35 * dmg).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(puff[0], puff[1], 3 + age * 9 * dmg, 0, TAU);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawGateTunnel() {
+  if (!(state.gateFlashTimer > 0)) return;
+  const { ctx, W, H } = state;
+  const t = clamp(state.gateFlashTimer / 0.55, 0, 1);
+  const cx = W * 0.5;
+  const cy = H * 0.52;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const flash = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(W, H) * 0.72);
+  flash.addColorStop(0, `rgba(215,255,255,${(0.38 * t).toFixed(2)})`);
+  flash.addColorStop(0.5, `rgba(80,220,255,${(0.18 * t).toFixed(2)})`);
+  flash.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = flash;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = `rgba(180,250,255,${(0.7 * t).toFixed(2)})`;
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * TAU;
+    const r0 = 40 + (1 - t) * 120;
+    const r1 = r0 + 180 + t * 240;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function raceScene() {
   const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
   const px = player.x * LANE;
@@ -1371,14 +1511,19 @@ export function raceScene() {
   if (phase !== 'wreck') {
     drawEngineBloom(px, py);
     drawWireSparks();
+    drawHullDamage(px, py);
+    drawHullFlash(px, py);
   }
   if (phase === 'race') {
     drawBrakeAndRcsFlares(px, py);
     drawBarrierSparks();
     drawStarDust();
+    drawIonWind();
+    drawMachCone(px, py);
     drawRivalMarkers();
     drawSlipstream();
     drawSpeedLines(speedRatio);
+    drawGateTunnel();
     drawBarrierVignette();
   }
   if (shipFaces) drawFinishForeground(shipFaces);

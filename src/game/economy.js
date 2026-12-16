@@ -32,6 +32,7 @@ function createWallet(stored = read('laintWallet', null)) {
     thrusters: clamp(validCount(stored?.upgrades?.thrusters), 0, 5),
   };
   wallet.bestTimes = stored?.bestTimes && typeof stored.bestTimes === 'object' ? { ...stored.bestTimes } : {};
+  wallet.bestRecordMeta = stored?.bestRecordMeta && typeof stored.bestRecordMeta === 'object' ? { ...stored.bestRecordMeta } : {};
   wallet.level = Math.max(1, validCount(stored?.level) || 1);
   wallet.xp = validCount(stored?.xp);
   wallet.xpPaid = stored?.xpPaid && typeof stored.xpPaid === 'object' ? { ...stored.xpPaid } : {};
@@ -416,6 +417,8 @@ export function recordBestTime(race) {
   const isNew = typeof prev !== 'number' || race.time < prev;
   if (isNew) {
     laintWallet.bestTimes[key] = Number(race.time.toFixed(3));
+    laintWallet.bestRecordMeta ??= {};
+    laintWallet.bestRecordMeta[key] = playerStats().profileTitle;
     save('laintWallet', laintWallet);
   }
   return { isNew, best: laintWallet.bestTimes[key], prev: typeof prev === 'number' ? prev : null };
@@ -463,6 +466,8 @@ export function laintReward(kind, length, rank, entrants, cleanRun = false) {
   let base;
   if (kind === 'fork') {
     base = length <= 15000 ? 100 : 180;
+  } else if (kind === 'duel') {
+    base = rank === 1 ? 260 : 110;
   } else if (kind === 'highway') {
     base = Math.round(140 - 90 * clamp((rank - 1) / Math.max(1, entrants - 1), 0, 1));
   } else {

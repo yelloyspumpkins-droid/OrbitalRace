@@ -445,7 +445,8 @@ function syncRoutePreviews() {
   if (typeof document === 'undefined') return;
   const pickOrbit = $('pickorbit');
   const pickStar = $('pickstar');
-  if (!pickOrbit && !pickStar) return;
+  const pickDuel = $('pickduel');
+  if (!pickOrbit && !pickStar && !pickDuel) return;
   const pw = 640;
   const ph = 240;
   const c = document.createElement('canvas');
@@ -475,6 +476,14 @@ function syncRoutePreviews() {
     g.clearRect(0, 0, pw, ph);
     g.drawImage(state.starSky, 0, sy, state.starSky.width, sliceH, 0, 0, pw, ph);
     pickStar.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.86)}")`);
+  }
+  if (pickDuel && state.duelSky) {
+    const sh = state.duelSky.height;
+    const sliceH = Math.round(sh / 2.6);
+    const sy = Math.round((sh - sliceH) * 0.5);
+    g.clearRect(0, 0, pw, ph);
+    g.drawImage(state.duelSky, 0, sy, state.duelSky.width, sliceH, 0, 0, pw, ph);
+    pickDuel.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.86)}")`);
   }
 }
 
@@ -553,6 +562,37 @@ export function background() {
     true
   );
 
+  // Duel (Amber Frontier) sky: blazing yellow-gold & crimson-red nebula dome.
+  const duelSky = document.createElement('canvas');
+  duelSky.width = W;
+  duelSky.height = skyH;
+  paintCosmosSky(
+    duelSky.getContext('2d'),
+    W,
+    skyH,
+    [
+      [0, '#0a0202'],
+      [0.25, '#1f0703'],
+      [0.5, '#331105'],
+      [0.75, '#1d0504'],
+      [1, '#080202'],
+    ],
+    [
+      [0.22, 0.16, 0.44, 0.12, -0.24, 'rgba(255, 198, 42, 0.50)'],
+      [0.72, 0.20, 0.42, 0.12, 0.22, 'rgba(225, 36, 36, 0.48)'],
+      [0.48, 0.26, 0.36, 0.09, -0.12, 'rgba(255, 128, 28, 0.42)'],
+      [0.20, 0.44, 0.46, 0.12, -0.28, 'rgba(255, 184, 34, 0.54)'],
+      [0.74, 0.48, 0.44, 0.12, 0.26, 'rgba(218, 24, 38, 0.50)'],
+      [0.48, 0.55, 0.40, 0.10, -0.16, 'rgba(255, 96, 24, 0.46)'],
+      [0.52, 0.50, 0.28, 0.08, 0.10, 'rgba(255, 236, 150, 0.24)'],
+      [0.26, 0.78, 0.44, 0.12, 0.22, 'rgba(245, 152, 28, 0.46)'],
+      [0.76, 0.82, 0.42, 0.11, -0.24, 'rgba(198, 20, 32, 0.48)'],
+      [0.50, 0.90, 0.38, 0.10, 0.14, 'rgba(255, 196, 64, 0.34)'],
+    ],
+    true
+  );
+  state.duelSky = duelSky;
+
   // Only 2 planets: large crimson hero planet + smaller secondary planet, projected once per 360° world dome.
   state.planetSprite = buildBurgundyPlanet();
   state.secondaryPlanetSprite = buildSecondaryPlanet();
@@ -579,7 +619,7 @@ export function initCanvas() {
 
 export function drawSky() {
   if (state.phase === 'garage') return;
-  const { ctx, W, H, player, race, yaw, pitch, sky, planetSprite, secondaryPlanetSprite, starSky } = state;
+  const { ctx, W, H, player, race, yaw, pitch, sky, planetSprite, secondaryPlanetSprite, starSky, duelSky } = state;
   const angle = (TAU * player.z) / race.length;
 
   if (race.kind === 'orbit') {
@@ -614,12 +654,13 @@ export function drawSky() {
     return;
   }
 
-  // Star Highway & Fork 32: full 360° horizontal & vertical pitch-reactive starry cosmos.
+  // Star Highway / Fork 32 / Duel: full 360° horizontal & vertical pitch-reactive cosmos.
+  const dome = race.kind === 'duel' && duelSky ? duelSky : starSky;
   const turn = yaw - angle * 0.35;
   const offset = ((((turn / TAU) * 3) % 1) + 1) % 1 * W;
-  const skyH = starSky.height;
+  const skyH = dome.height;
   const maxShift = (skyH - H) * 0.5;
   const yOff = -maxShift - clamp(pitch / 1.23, -1, 1) * maxShift;
-  ctx.drawImage(starSky, offset - W, yOff, W, skyH);
-  ctx.drawImage(starSky, offset, yOff, W, skyH);
+  ctx.drawImage(dome, offset - W, yOff, W, skyH);
+  ctx.drawImage(dome, offset, yOff, W, skyH);
 }

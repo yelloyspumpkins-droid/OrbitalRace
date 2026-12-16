@@ -58,6 +58,9 @@ body .brand{display:none}body:not(.inGarage) header{background:transparent;borde
 .routeGrid #pickstar::after{
   background:linear-gradient(90deg,rgba(2,26,41,.39) 0%,rgba(3,36,56,.17) 38%,transparent 80%);
 }
+.routeGrid #pickduel::after{
+  background:linear-gradient(90deg,rgba(38,16,4,.44) 0%,rgba(48,20,6,.20) 38%,transparent 80%);
+}
 .routeGrid .routeName,.routeGrid button:not(:disabled) small{
   position:relative;
   z-index:1;

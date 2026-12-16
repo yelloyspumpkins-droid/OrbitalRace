@@ -44,6 +44,7 @@ import {
   makeMeteorZones,
   spawnMeteorSalvo,
   makeBoostPads,
+  makeIonZones,
 } from '../../src/game/physics.js';
 
 test('math helpers clamp, mix, smooth, and deterministic PRNG', () => {
@@ -517,6 +518,21 @@ test('4 sector ship profiles and Star track boost pads', () => {
     assert.ok(p.z >= 2400 && p.z < 38600);
     assert.equal(p.triggered, false);
   }
+});
+
+test('60 km Orbit ion wind zones and duel laintReward', () => {
+  assert.deepEqual(makeIonZones('orbit', 15000, random), []);
+  setSeed(98765);
+  const zones = makeIonZones('orbit', 60000, random);
+  assert.equal(zones.length, 6);
+  for (const z of zones) {
+    assert.ok(z.z >= 5200 && z.z <= 60000);
+    assert.equal(z.len, 700);
+    assert.equal(Math.abs(z.dirX), 1);
+    assert.ok(z.strength > 0);
+  }
+  assert.ok(laintReward('duel', 25000, 1, 2) >= 260);
+  assert.ok(laintReward('duel', 25000, 2, 2) >= 110);
 });
 
 

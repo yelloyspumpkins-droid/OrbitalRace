@@ -390,6 +390,25 @@ body.starTheme{
   --asc-done-a:rgba(54,14,34,.72);
   --asc-done-b:rgba(14,6,14,.78);
 }
+body.duelTheme{
+  --ui-bg-top:rgba(44,22,8,.56);
+  --ui-bg-bot:rgba(20,10,4,.68);
+  --ui-bar:rgba(36,18,6,.64);
+  --ui-rail:rgba(30,14,5,.62);
+  --ui-card-a:rgba(68,36,12,.52);
+  --ui-card-b:rgba(24,12,4,.72);
+  --ui-accent:var(--flare,#ffc448);
+  --ui-accent-deep:var(--neon,#d47b08);
+  --ui-border:rgba(255,196,72,.34);
+  --ui-backdrop:rgba(18,8,2,.36);
+  --asc-contrast:#ff3b30;
+  --asc-contrast-hi:#ff9e7d;
+  --asc-contrast-glow:rgba(255,59,48,.85);
+  --asc-contrast-soft:rgba(255,59,48,.35);
+  --asc-contrast-line:rgba(255,59,48,.55);
+  --asc-done-a:rgba(56,22,10,.74);
+  --asc-done-b:rgba(18,8,4,.8);
+}
 #panel.shopModal{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:radial-gradient(circle at 22% 18%,var(--ui-bg-top),var(--ui-bg-bot) 72%)!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;overflow:hidden}
 #panel.shopModal::before,#panel.shopModal::after{display:none}
 #panel.shopModal::backdrop{background:var(--ui-backdrop);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
@@ -562,6 +581,11 @@ body.starTheme{
   #race .raceActions #pause,#race .raceActions #resetCam{padding:5px 8px;font-size:11px}
 }
 #raceModeBanner{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:6px 16px;border-radius:999px;background:rgba(10,16,28,.72);border:1px solid rgba(116,234,255,.32);color:#dcf7ff;font:700 clamp(10px,1.5vw,13px)/1.2 monospace;letter-spacing:.05em;white-space:nowrap;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;z-index:18;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+#rearAlert{position:fixed;left:50%;bottom:max(18px,calc(12px + env(safe-area-inset-bottom)));transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:rgba(46,12,10,.82);border:1.5px solid #ff6b3d;color:#ffe2cf;font:800 clamp(10px,1.4vw,12px)/1.1 monospace;letter-spacing:.06em;box-shadow:0 0 18px rgba(255,96,48,.42);pointer-events:none;z-index:19;white-space:nowrap;animation:rearPulse 0.9s ease-in-out infinite}
+@keyframes rearPulse{0%,100%{opacity:.78;transform:translateX(-50%) scale(1)}50%{opacity:1;transform:translateX(-50%) scale(1.04)}}
+.deltaGood{color:#4ade80;font-weight:800;margin-left:6px;font-size:.88em}
+.deltaBad{color:#f87171;font-weight:800;margin-left:6px;font-size:.88em}
+
 
 
 

@@ -20,7 +20,7 @@ import {
   focusBaseOnBay,
 } from './dom.js';
 import { laintWallet } from '../game/economy.js';
-import { tuning, pause, help, showGuideShop, showAscension, showMissions, showSaveTransfer, showHangarMap } from './dialogs.js';
+import { tuning, pause, help, showGuideShop, showAscension, showMissions, showSaveTransfer, showHangarMap, showTrackRecords } from './dialogs.js';
 
 const SENS_LEVELS = [
   { val: 0.7, label: '70% (плавная)' },
@@ -46,7 +46,13 @@ export function bindInputs() {
 
   $('routeCard').onclick = () => $('routes').showModal();
   $('routesClose').onclick = () => $('routes').close();
-  for (const route of ['orbit', 'star']) {
+  if ($('recordsBtn')) {
+    $('recordsBtn').onclick = () => {
+      $('routes').close();
+      showTrackRecords();
+    };
+  }
+  for (const route of ['orbit', 'star', 'duel']) {
     $('pick' + route).onclick = () => {
       if ($('route').value !== route) {
         syncTheme(route);

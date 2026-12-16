@@ -970,7 +970,14 @@ export function tuning(tab = 'ship') {
   }
   const bay = getHangarBay(bayId);
   const shipTab = tab === 'ship';
-  const stats = playerStats();
+  const stats = playerStats(bayId);
+  const refStats = bayId !== laintWallet.activeBay ? playerStats(laintWallet.activeBay) : null;
+  const deltaBadge = (diff, unit, higherIsBetter = true) => {
+    if (!refStats || !diff) return '';
+    const good = higherIsBetter ? diff > 0 : diff < 0;
+    const sign = diff > 0 ? '+' : '';
+    return ` <span class="${good ? 'deltaGood' : 'deltaBad'}">${sign}${diff}${unit}</span>`;
+  };
   const story = shipTab
     ? bay.isStarter
       ? 'Свой первый лайнлид Rill собрал вместе с другом. За основу взяли старый транспорт, который Дорожное министерство списало в плачевном состоянии. Он готов развалиться в любой момент, но Rill им дорожит. Именно на нём он выиграл свою первую гонку.'
@@ -982,10 +989,10 @@ export function tuning(tab = 'ship') {
     ? [
         ['Сектор ангара', bay.label],
         ['Класс шасси', stats.profileTitle],
-        ['Масса', stats.massTons + ' т'],
-        ['Предельная скорость', stats.maxKmh + ' км/ч'],
-        ['Разгон до максимума', stats.accelerationTime + ' с'],
-        ['Маневренность', '+' + Math.round((stats.maneuverBoost - 1) * 100) + '%'],
+        ['Масса', stats.massTons + ' т' + deltaBadge(Number((stats.massTons - (refStats?.massTons ?? stats.massTons)).toFixed(1)), ' т', false)],
+        ['Предельная скорость', stats.maxKmh + ' км/ч' + deltaBadge(stats.maxKmh - (refStats?.maxKmh ?? stats.maxKmh), ' км/ч', true)],
+        ['Разгон до максимума', stats.accelerationTime + ' с' + deltaBadge(Number((stats.accelerationTime - (refStats?.accelerationTime ?? stats.accelerationTime)).toFixed(1)), ' с', false)],
+        ['Маневренность', '+' + Math.round((stats.maneuverBoost - 1) * 100) + '%' + deltaBadge(Math.round((stats.maneuverBoost - (refStats?.maneuverBoost ?? stats.maneuverBoost)) * 100), '%', true)],
         ...(stats.impactResist < 1 ? [['Броня шасси', '-' + Math.round((1 - stats.impactResist) * 100) + '% к штрафу удара']] : []),
         ...(stats.slipstreamBonus > 0 ? [['Аэродинамика', '+' + Math.round(stats.slipstreamBonus * 100) + '% к слипстриму']] : []),
       ]
@@ -1180,20 +1187,39 @@ export function result() {
       '</div>'
     );
   };
-  if (race.kind === 'fork' || race.kind === 'highway') {
+  if (race.kind === 'fork' || race.kind === 'highway' || race.kind === 'duel') {
+    const isDuel = race.kind === 'duel';
     const isHighway = race.kind === 'highway';
     const small = race.branch === 'small';
-    const destination = isHighway ? 'Звездное шоссе · 40 км' : small ? 'Космические палисадники' : 'Ньевинские колонии';
-    const heading = isHighway
-      ? '<h2 style="font-size:clamp(26px,5vw,62px)">Вы прибыли в пункт назначения</h2>'
-      : '<h2>Добро<br>пожаловать!</h2>';
-    const earned = awardLaints(race, 1, isHighway ? 31 : 1);
-    const xpInfo = awardRaceXp(race, 1, record.isNew);
+    let rank = 1;
+    let total = isHighway ? 31 : 1;
+    if (isDuel) {
+      const ace = bots[0];
+      const aceFinished = ace && ace.destroyedAt == null && (ace.finishedAt != null ? ace.finishedAt <= race.time : ace.z >= race.length);
+      rank = aceFinished ? 2 : 1;
+      total = 2;
+    }
+    const destination = isDuel
+      ? 'Янтарный рубеж · 25 км'
+      : isHighway
+        ? 'Звездное шоссе · 40 км'
+        : small
+          ? 'Космические палисадники'
+          : 'Ньевинские колонии';
+    const heading = isDuel
+      ? '<h2>' + (rank === 1 ? 'ПОБЕДА В ДУЭЛИ!' : '2 МЕСТО') + '</h2>'
+      : isHighway
+        ? '<h2 style="font-size:clamp(26px,5vw,62px)">Вы прибыли в пункт назначения</h2>'
+        : '<h2>Добро<br>пожаловать!</h2>';
+    const earned = awardLaints(race, rank, total);
+    const xpInfo = awardRaceXp(race, rank, record.isNew);
     if (xpInfo.leveledUp) playLevelUpSfx();
     $('panel').classList.remove('spamFinish');
     $('panel').classList.add('arrivalFinish');
     modal(
-      '<small>ИТОГ ЗАЕЗДА</small>' +
+      '<small>' +
+        (isDuel ? 'ДУЭЛЬ АСОВ 1 НА 1' : 'ИТОГ ЗАЕЗДА') +
+        '</small>' +
         heading +
         '<p class="destination ' +
         (small ? '' : 'colonies') +
@@ -1341,4 +1367,35 @@ export function result() {
   finishCameraInput();
   $('again').onclick = restartRace;
   $('back').onclick = garage;
+}
+
+export function showTrackRecords() {
+  const rows = [
+    { key: 'orbit-15000', title: 'Орбита Кюгианун · 15 км', tag: 'Тестовый круг' },
+    { key: 'orbit-60000', title: 'Орбита Кюгианун · 60 км', tag: 'Полная орбита' },
+    { key: 'highway-40000', title: 'Звездная трасса · 40 км', tag: 'Шоссе' },
+    { key: 'fork-small', title: 'Развилка 32 · Малая ветка', tag: 'Палисадники' },
+    { key: 'fork-large', title: 'Развилка 32 · Большая ветка', tag: 'Колонии' },
+    { key: 'duel-25000', title: 'Янтарный рубеж · 25 км', tag: 'Дуэль 1 на 1' },
+  ];
+  const body = rows
+    .map((r) => {
+      const t = laintWallet.bestTimes?.[r.key];
+      const meta = laintWallet.bestRecordMeta?.[r.key] || '—';
+      return (
+        '<div><dt>' +
+        r.title +
+        ' <small style="opacity:.7">(' +
+        r.tag +
+        ')</small></dt><dd>' +
+        (Number.isFinite(t) ? '<b>' + formatRaceTime(t) + '</b> · ' + meta : 'Нет рекорда') +
+        '</dd></div>'
+      );
+    })
+    .join('');
+  modal(
+    '<small>СВОДКА РЕКОРДОВ</small><h2>Лучшие заезды</h2><p>Лучшее время по всем трассам и класс шасси, на котором поставлен рекорд.</p><dl class="specs">' +
+      body +
+      '</dl>'
+  );
 }

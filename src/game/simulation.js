@@ -41,6 +41,7 @@ import {
   makeMeteorZones,
   spawnMeteorSalvo,
   makeBoostPads,
+  makeIonZones,
 } from './physics.js';
 import {
   $,
@@ -121,6 +122,12 @@ export function activate() {
   state.barrierSparks = [];
   state.wreckInertia = 0;
   state.scatteredDebris = [];
+  state.ionWind = 0;
+  state.hullFlashColor = '';
+  state.hullFlashTimer = 0;
+  state.rearThreat = false;
+  state.hullDamage = 0;
+  state.gateFlashTimer = 0;
   state.offTrackTimer = 0;
   state.returnPoint = null;
   const notice = $('collisionNotice');
@@ -156,16 +163,26 @@ export function startGame(resume = false) {
       const extra = makeFields(15000).slice(-1);
       state.race.fields = [...(state.race.fields ?? []), ...extra];
     }
-    syncTheme((state.race.kind || 'orbit') === 'orbit' ? 'orbit' : 'star');
+    const rTheme = state.race.kind === 'orbit' ? 'orbit' : state.race.kind === 'duel' ? 'duel' : 'star';
+    syncTheme(rTheme);
     modeOptions();
     $('mode').value = state.race.kind === 'fork' ? 'fork' : String(state.race.length / 1000);
     state.race.kind ??= 'orbit';
     state.race.boostPads ??= makeBoostPads(state.race.kind, state.race.length);
+    state.race.ionZones ??= makeIonZones(state.race.kind, state.race.length);
     if (state.race.kind === 'highway' && state.bots.some((b) => b.cruise == null)) state.bots = traffic();
   } else {
+    const routeVal = $('route').value;
     const mode = $('mode').value;
-    const kind = mode === 'fork' ? 'fork' : Number(mode) === 40 || Number(mode) === 20 ? 'highway' : 'orbit';
-    const length = kind === 'fork' ? 30000 : Number(mode) * 1000;
+    const kind =
+      routeVal === 'duel'
+        ? 'duel'
+        : mode === 'fork'
+          ? 'fork'
+          : Number(mode) === 40 || Number(mode) === 20
+            ? 'highway'
+            : 'orbit';
+    const length = kind === 'fork' ? 30000 : kind === 'duel' ? 25000 : Number(mode) * 1000;
     state.race = {
       kind,
       length,
@@ -178,9 +195,15 @@ export function startGame(resume = false) {
       overtakes: 0,
       maxKmh: 0,
       boostPads: makeBoostPads(kind, length),
+      ionZones: makeIonZones(kind, length),
     };
     state.player = vehicle(0, 0, 0);
-    state.bots = kind === 'orbit' ? [vehicle(-1, 0, 0), vehicle(1, 0, 0), vehicle(0, 1, 0)] : [];
+    state.bots =
+      kind === 'orbit'
+        ? [vehicle(-1, 0, 0), vehicle(1, 0, 0), vehicle(0, 1, 0)]
+        : kind === 'duel'
+          ? [Object.assign(vehicle(0.65, 0, 14), { isAce: true })]
+          : [];
     if (kind === 'highway') state.bots = traffic();
     save('checkpoint', null);
   }
@@ -197,13 +220,20 @@ export function startGame(resume = false) {
   });
   state.race.rewardId ??= newRaceId();
   assignRivalNames();
-  const routeLabel = state.race.kind === 'orbit' ? 'Орбита Кюгианун' : 'Звездная трасса';
+  const routeLabel =
+    state.race.kind === 'orbit'
+      ? 'Орбита Кюгианун'
+      : state.race.kind === 'duel'
+        ? 'Янтарный рубеж'
+        : 'Звездная трасса';
   const modeLabel =
     state.race.kind === 'fork'
       ? 'Развилка 32'
-      : state.race.kind === 'highway'
-        ? `Шоссе ${Math.round(state.race.length / 1000)} км`
-        : `${Math.round(state.race.length / 1000)} км`;
+      : state.race.kind === 'duel'
+        ? 'Дуэль 1 на 1 · 25 км'
+        : state.race.kind === 'highway'
+          ? `Шоссе ${Math.round(state.race.length / 1000)} км`
+          : `${Math.round(state.race.length / 1000)} км`;
   const diffMult = rivalDifficultyFactor();
   state.raceBannerText = `${routeLabel} · ${modeLabel} · Сложность ×${diffMult.toFixed(2)}`;
   state.raceBannerTimer = 2.8;
@@ -211,7 +241,7 @@ export function startGame(resume = false) {
 }
 
 export function restartRace() {
-  $('route').value = state.race.kind === 'orbit' ? 'orbit' : 'star';
+  $('route').value = state.race.kind === 'orbit' ? 'orbit' : state.race.kind === 'duel' ? 'duel' : 'star';
   modeOptions();
   $('mode').value = state.race.kind === 'fork' ? 'fork' : String(state.race.length / 1000);
   startGame();
@@ -256,6 +286,7 @@ export function finish(crash) {
   state.elapsed = 0;
   save('checkpoint', null);
   if (crash) return;
+  state.gateFlashTimer = 0.45;
   $('race').hidden = true;
   const place = 1 + state.bots.filter((b) => b.destroyedAt == null && b.z >= state.race.length).length;
   playFinishSfx(place === 1);
@@ -337,6 +368,7 @@ export function hitBarrier() {
   state.player.driveSpeed = (state.player.driveSpeed ?? state.player.v) * keep;
   state.barrierHitCool = 0.45;
   state.barrierFlash = 0.45;
+  state.hullDamage = Math.min(1, state.hullDamage + 0.35);
   haptic([18, 24, 14]);
   const px = state.player.x * LANE;
   const py = state.player.y * LEVEL;
@@ -584,6 +616,7 @@ function stepScatteredDebris(dt, checkHit) {
       const keep = 1 - 0.05 * (playerStats().impactResist ?? 1);
       player.v *= keep;
       player.driveSpeed = (player.driveSpeed ?? player.v) * keep;
+      state.hullDamage = Math.min(1, state.hullDamage + 0.25);
       for (let s = 0; s < 14; s++) {
         state.barrierSparks.push({
           x: f.x + (random() - 0.5) * 0.8,
@@ -622,6 +655,8 @@ function stepScatteredDebris(dt, checkHit) {
   race.time += dt;
   if (state.raceBannerTimer > 0) state.raceBannerTimer = Math.max(0, state.raceBannerTimer - dt);
   if (state.boostPadTimer > 0) state.boostPadTimer = Math.max(0, state.boostPadTimer - dt);
+  if (state.hullFlashTimer > 0) state.hullFlashTimer = Math.max(0, state.hullFlashTimer - dt);
+  if (state.gateFlashTimer > 0) state.gateFlashTimer = Math.max(0, state.gateFlashTimer - dt);
   if (race.kind !== 'orbit' && race.boostPads?.length) {
     for (const pad of race.boostPads) {
       if (
@@ -632,6 +667,8 @@ function stepScatteredDebris(dt, checkHit) {
       ) {
         pad.triggered = true;
         state.boostPadTimer = 2.5;
+        state.hullFlashColor = '#28f5b4';
+        state.hullFlashTimer = 0.45;
         player.v = Math.max(player.v, Math.min(stats.maxSpeed * 1.15, player.v + 28));
         player.driveSpeed = player.v;
         playLevelUpSfx();
@@ -639,6 +676,17 @@ function stepScatteredDebris(dt, checkHit) {
       }
     }
   }
+  const ionZone =
+    race.kind === 'orbit' && race.ionZones?.length
+      ? race.ionZones.find((z) => player.z >= z.z && player.z <= z.z + z.len)
+      : null;
+  state.ionWind = ionZone ? ionZone.dirX : 0;
+  if (ionZone) {
+    player.x += ionZone.dirX * ionZone.strength * dt;
+  }
+  state.rearThreat = bots.some(
+    (b) => b.destroyedAt == null && player.z - b.z > 2 && player.z - b.z < 42 && b.v > player.v - 5
+  );
   const braking = state.braking;
   const inDraft =
     !braking &&
@@ -659,6 +707,7 @@ function stepScatteredDebris(dt, checkHit) {
   const decel = braking ? 55 : 4.2;
   const old = [player, ...bots].map((v) => [v.x * LANE, v.y * LEVEL, v.z]);
   advance(player, target, acc, decel, dt);
+  if (old[0][2] < 2 && player.z >= 2) state.gateFlashTimer = 0.42;
   race.maxKmh = Math.max(race.maxKmh ?? 0, player.v * 3.6);
   const sens = clamp(state.prefs?.sensitivity ?? 1, 0.5, 1.8);
   stepFreeMove(player, state.steer.x * sens, state.steer.y * sens, dt, race, reactionTicks() / 10000, stats.maneuverBoost);
@@ -763,6 +812,10 @@ function stepScatteredDebris(dt, checkHit) {
       if (Math.abs(m.x - px) < 2.5 && Math.abs(m.y - py) < 1.85 && Math.abs(m.z - player.z) < 4.5) {
         hitField();
         return;
+      }
+      if (Math.abs(m.z - player.z) < 28 && Math.abs(m.x - px) < 9.5 && Math.abs(m.y - py) < 7.5) {
+        state.hullFlashColor = '#ff7b36';
+        state.hullFlashTimer = 0.35;
       }
       if (m.life >= m.maxLife || m.z < player.z - 120) state.meteors.splice(k, 1);
     }

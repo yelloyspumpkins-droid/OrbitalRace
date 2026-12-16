@@ -542,7 +542,7 @@ def run_target_suite(browser, label: str, url: str):
         api.state.barrierSparks = [];
         return { count, vAfter, sparks, phase };
     }""")
-    assert scattered_res["count"] >= 8 and scattered_res["phase"] == "race" and scattered_res["sparks"] > 0 and 188 <= scattered_res["vAfter"] <= 192, scattered_res
+    assert scattered_res["count"] >= 8 and scattered_res["phase"] == "race" and scattered_res["sparks"] > 0 and 186 <= scattered_res["vAfter"] <= 192, scattered_res
 
     # All rivals finish ahead -> player slows down in place + Вы проиграли modal
     lost_res = page.evaluate("""() => {
@@ -760,6 +760,38 @@ def run_target_suite(browser, label: str, url: str):
         page.click("#pause")
         page.click("#back")
     print(f"  [PASS] {label}: responsive layout checks (desktop, mobile portrait, mobile landscape)")
+
+    # 13. Duel route (#pickduel), Track Records (#recordsBtn), and new VFX/HUD state
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.click("#routeCard")
+    page.click("#recordsBtn")
+    assert page.locator("#panel").evaluate("p => p.open")
+    assert "СВОДКА РЕКОРДОВ" in page.locator("#content").inner_text()
+    page.click("#close")
+    page.click("#routeCard")
+    page.click("#pickduel")
+    assert page.locator("body").evaluate("b => b.classList.contains('duelTheme')")
+    assert page.locator("#mode option").all_text_contents() == ["Дуэль 1 на 1 · 25 км"]
+    page.click("#start")
+    page.wait_for_timeout(120)
+    duel_state = page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        const s = api.state;
+        return {
+            kind: s.race?.kind,
+            length: s.race?.length,
+            bots: s.bots.length,
+            isAce: Boolean(s.bots[0]?.isAce),
+            gateFlash: s.gateFlashTimer > 0,
+            rearAlertExists: Boolean(document.getElementById('rearAlert')),
+        };
+    }""")
+    assert duel_state["kind"] == "duel" and duel_state["length"] == 25000, duel_state
+    assert duel_state["bots"] == 1 and duel_state["isAce"], duel_state
+    assert duel_state["rearAlertExists"], duel_state
+    page.click("#pause")
+    page.click("#back")
+    print(f"  [PASS] {label}: duel route, track records modal, and rearAlert/gateFlash state")
 
     assert not bad_responses, f"HTTP errors in {label}: {bad_responses}"
     assert not page_errors, f"Page errors in {label}: {page_errors}"

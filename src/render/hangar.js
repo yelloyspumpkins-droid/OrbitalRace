@@ -1,6 +1,6 @@
 import { TAU, clamp, mix } from '../core/math.js';
 import { state, bayPosition } from '../core/state.js';
-import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, WALL_PAINT } from '../data/constants.js';
+import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, WALL_PAINT, getHangarBay } from '../data/constants.js';
 import { hullOutlets } from '../data/hullMesh.js';
 import { $, baseBaySlots, currentBaseBayId } from '../ui/dom.js';
 import { cameraAt, project, clipFace, poly, paint, line, isOccluded } from './engine3d.js';
@@ -64,8 +64,25 @@ export function buildRoom() {
   }
 }
 
+function blendHex(a, b, t) {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const r = Math.round(mix((pa >> 16) & 255, (pb >> 16) & 255, t));
+  const g = Math.round(mix((pa >> 8) & 255, (pb >> 8) & 255, t));
+  const bl = Math.round(mix(pa & 255, pb & 255, t));
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
+}
+
 export function activeLights() {
-  return HANGAR_LIGHTS[$('route').value] || HANGAR_LIGHTS.orbit;
+  const base = HANGAR_LIGHTS[$('route').value] || HANGAR_LIGHTS.orbit;
+  const bay = getHangarBay(currentBaseBayId() || laintWallet.activeBay);
+  const accent = bay?.accent;
+  if (!accent) return base;
+  return {
+    edge: blendHex(base.edge, accent, 0.35),
+    core: blendHex(base.core, accent, 0.45),
+    strip: blendHex(base.strip, accent, 0.4),
+  };
 }
 
 export function drawHangar() {

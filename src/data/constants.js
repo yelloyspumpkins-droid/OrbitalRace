@@ -1,6 +1,6 @@
 export const FILE_KEY = 'orbital-races-v2';
 
-export const VALID_RACE_LENGTHS = [10000, 60000, 20000, 40000, 30000, 15000];
+export const VALID_RACE_LENGTHS = [10000, 60000, 20000, 25000, 40000, 30000, 15000];
 
 export const LANE = 8;
 export const LEVEL = 6;
@@ -195,6 +195,14 @@ export const HANGAR_LIGHTS = {
     edge: '#20b776',
     core: '#41ffa7',
     strip: '#b4ffe0',
+  },
+  duel: {
+    dark: '#140b05',
+    wall: '#21140a',
+    floor: '#1f150c',
+    edge: '#e4ad32',
+    core: '#ffb830',
+    strip: '#ffe49e',
   },
 };
 

@@ -36,9 +36,10 @@ export function profile(v, player = null, bots = []) {
 
 export function rivalCruise(b, race, player = null, bots = []) {
   const p = profile(b, player, bots);
-  return race.kind === 'highway'
-    ? Math.min(p.maxSpeed, (b.cruise ?? b.v) * (1 + 0.10 * Math.sin(race.time * 0.085 + (b.pulse ?? 0))))
-    : p.maxSpeed;
+  if (race.kind === 'highway') {
+    return Math.min(p.maxSpeed, (b.cruise ?? b.v) * (1 + 0.10 * Math.sin(race.time * 0.085 + (b.pulse ?? 0))));
+  }
+  return b.isAce ? p.maxSpeed * 1.09 : p.maxSpeed;
 }
 
 export function vehicle(x, y, z) {
@@ -272,4 +273,19 @@ export function makeBoostPads(kind, length, rng = Math.random) {
   }
   return pads;
 }
+
+export function makeIonZones(kind, length, rng = Math.random) {
+  if (kind !== 'orbit' || length < 60000) return [];
+  const zones = [];
+  for (let i = 0; i < 6; i++) {
+    zones.push({
+      z: Math.round(5200 + i * 9200 + rng() * 1400),
+      len: 700,
+      dirX: i % 2 === 0 ? 1 : -1,
+      strength: 0.42,
+    });
+  }
+  return zones;
+}
+
 
