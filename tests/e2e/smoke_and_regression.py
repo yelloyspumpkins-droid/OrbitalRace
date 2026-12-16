@@ -780,13 +780,14 @@ def run_target_suite(browser, label: str, url: str):
         const api = window.__ORBITAL_RACE__;
         const s = api.state;
         const mirror = document.getElementById('rearMirror');
+        const radar = document.getElementById('radar');
         return {
             kind: s.race?.kind,
             length: s.race?.length,
             bots: s.bots.length,
             isAce: Boolean(s.bots[0]?.isAce),
             aceProfile: s.bots[0]?.profileIndex,
-            rearMirrorVisible: Boolean(mirror && !mirror.hidden && document.getElementById('rearCam')),
+            rearMirrorVisible: Boolean(mirror && !mirror.hidden && document.getElementById('rearCam') && radar?.hidden),
         };
     }""")
     assert duel_state["kind"] == "duel" and duel_state["length"] == 25000, duel_state

@@ -177,6 +177,13 @@ export function duelOffset(z) {
   return [dx, dy];
 }
 
+export function starOffset(z) {
+  const ramp = clamp(z / 450, 0, 1);
+  const dx = ramp * (26 * Math.sin(z * 0.0021 + 0.4) + 14 * Math.sin(z * 0.0053 + 1.7) + 6 * Math.cos(z * 0.0105));
+  const dy = ramp * (11 * Math.sin(z * 0.0028 + 1.2) + 5 * Math.cos(z * 0.0069));
+  return [dx, dy];
+}
+
 export function makeFields(length, rng = Math.random) {
   if (length !== 15000) return [];
   return [1950, 5100, 8550, 12000].map((start) => ({

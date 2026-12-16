@@ -2,9 +2,10 @@ import { TAU, clamp, smooth } from '../core/math.js';
 import { state } from '../core/state.js';
 import { LANE, LEVEL, FORK_AT, GUARD_RADIUS, GUARD_AXIS_Y } from '../data/constants.js';
 import { hullOutlets } from '../data/hullMesh.js';
-import { forkOffset, duelOffset } from '../game/physics.js';
+import { forkOffset, duelOffset, starOffset } from '../game/physics.js';
 import { $ } from '../ui/dom.js';
 import { cameraAt, project, viewPoint, clipFace, poly, paint, line, isOccluded } from './engine3d.js';
+import { drawSky } from './canvas.js';
 import { hull, box } from './primitives.js';
 import { equippedShipSkin } from '../game/economy.js';
 import { ship, rivalShip, drawWireSparks } from './models.js';
@@ -93,7 +94,10 @@ export function forkPoint(x, y, distance, branch) {
   const slope = (current === 'small' ? 0.28 : -0.18) * clamp((player.z - FORK_AT) / 120, 0, 1);
   const c = 1 / Math.hypot(1, slope);
   const dx = forkOffset(player.z + distance, branch) - forkOffset(player.z, current);
-  return [x + (dx - slope * distance) * c, y, (distance + slope * dx) * c];
+  const [sx0, sy0] = starOffset(player.z);
+  const [sx1, sy1] = starOffset(player.z + distance);
+  const yScale = current === 'small' ? 0.35 : 1;
+  return [x + (dx - slope * distance) * c + (sx1 - sx0), y + (sy1 - sy0) * yScale, (distance + slope * dx) * c];
 }
 
 export function ringPoint(x, y, distance) {
@@ -104,7 +108,11 @@ export function ringPoint(x, y, distance) {
     const [cx1, cy1] = duelOffset(player.z + distance);
     return [x + (cx1 - cx0), y + (cy1 - cy0), distance];
   }
-  if (race.kind !== 'orbit') return [x, y, distance];
+  if (race.kind !== 'orbit') {
+    const [sx0, sy0] = starOffset(player.z);
+    const [sx1, sy1] = starOffset(player.z + distance);
+    return [x + (sx1 - sx0), y + (sy1 - sy0), distance];
+  }
   const radius = race.length / TAU;
   const angle = distance / radius;
   return [radius - (radius - x) * Math.cos(angle), y, (radius - x) * Math.sin(angle)];
@@ -1449,10 +1457,24 @@ let lastRearMirrorTime = -1;
 
 function drawRearMirror() {
   const canvas = $('rearCam');
-  if (!canvas || state.cleanRaceUI || state.phase !== 'race') return;
-  if (state.clock - lastRearMirrorTime < 0.05) return;
+  const { race, phase, player, bots } = state;
+  const hasRivals = race && (race.kind === 'orbit' || race.kind === 'duel');
+  if (!canvas || !hasRivals || state.cleanRaceUI || phase !== 'race') return;
+  if (state.clock - lastRearMirrorTime < 0.04) return;
   lastRearMirrorTime = state.clock;
-  const saved = [state.ctx, state.W, state.H, state.camera, state.fx, state.fy, state.focal, state.faces, state.glints];
+  const saved = [
+    state.ctx,
+    state.W,
+    state.H,
+    state.camera,
+    state.fx,
+    state.fy,
+    state.focal,
+    state.faces,
+    state.glints,
+    state.yaw,
+    state.pitch,
+  ];
   try {
     const ctx = canvas.getContext('2d');
     const W = canvas.width;
@@ -1462,48 +1484,59 @@ function drawRearMirror() {
     state.H = H;
     state.faces = [];
     state.glints = [];
-    const { player, race, bots } = state;
+    state.yaw = Math.PI;
+    state.pitch = 0.06;
     const px = player.x * LANE;
     const py = player.y * LEVEL;
     ctx.clearRect(0, 0, W, H);
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    if (race.kind === 'duel') {
-      bg.addColorStop(0, 'rgba(38,18,6,0.92)');
-      bg.addColorStop(1, 'rgba(16,8,3,0.96)');
-    } else if (race.kind === 'orbit') {
-      bg.addColorStop(0, 'rgba(8,22,42,0.92)');
-      bg.addColorStop(1, 'rgba(4,10,20,0.96)');
-    } else {
-      bg.addColorStop(0, 'rgba(32,10,24,0.92)');
-      bg.addColorStop(1, 'rgba(12,4,10,0.96)');
+    // Render backward-facing sky scaled to rear camera viewport
+    ctx.save();
+    const skyRef = race.kind === 'orbit' ? state.sky : race.kind === 'duel' && state.duelSky ? state.duelSky : state.starSky;
+    if (skyRef && skyRef.height > 0) {
+      const sy = (H * 1.45) / skyRef.height;
+      state.H = Math.round(H / sy);
+      ctx.scale(1, sy);
+      drawSky();
+      state.H = H;
     }
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-    cameraAt([px, py + 0.85, -1.5], 0.1, Math.PI, 0.03, W * 0.5, H * 0.55, 165);
-    const laneColor = race.kind === 'duel' ? '#d48628' : race.kind === 'orbit' ? '#2c88b8' : '#b83c6e';
-    for (let lx = -1.5; lx <= 1.5; lx += 1) {
-      for (let step = 0; step < 6; step++) {
-        const z0 = -4 - step * 24;
-        const z1 = z0 - 24;
-        line(ringPoint(lx * LANE, -1.6 * LEVEL, z0), ringPoint(lx * LANE, -1.6 * LEVEL, z1), laneColor, 1);
-      }
-    }
+    ctx.restore();
+    cameraAt([px, py + 0.55, -2.0], 0.1, Math.PI, 0.04, W * 0.5, H * 0.52, Math.min(H * 0.91, W * 1.06));
+    if (race.kind === 'orbit' || race.kind === 'duel') drawOrbitGuard();
+    drawLaneLamps();
+    drawGate();
+    drawBoostPads();
+    drawFields();
+    drawScatteredDebris();
+    drawMeteors();
+    drawTrails();
     for (let i = 0; i < bots.length; i++) {
       const b = bots[i];
       if (b.destroyedAt != null) continue;
       const dz = b.z - player.z;
-      if (dz < -2 && dz > -220) {
+      if (Math.abs(dz) < 600) {
         rivalShip(ringPoint(b.x * LANE, b.y * LEVEL, dz), i % 3, b.roll ?? 0, b.tilt ?? 0);
       }
     }
     paint();
     if (state.rearThreat) {
-      ctx.strokeStyle = 'rgba(255,96,48,0.65)';
+      ctx.strokeStyle = 'rgba(255,96,48,0.72)';
       ctx.lineWidth = 2;
       ctx.strokeRect(1, 1, W - 2, H - 2);
     }
   } finally {
-    [state.ctx, state.W, state.H, state.camera, state.fx, state.fy, state.focal, state.faces, state.glints] = saved;
+    [
+      state.ctx,
+      state.W,
+      state.H,
+      state.camera,
+      state.fx,
+      state.fy,
+      state.focal,
+      state.faces,
+      state.glints,
+      state.yaw,
+      state.pitch,
+    ] = saved;
   }
 }
 

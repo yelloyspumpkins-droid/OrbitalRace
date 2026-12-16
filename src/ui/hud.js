@@ -39,9 +39,12 @@ export function hud() {
       if (sub) sub.textContent = 'Принудительное возвращение через ' + Math.max(1, Math.ceil(state.offTrackTimer)) + '...';
     }
   }
+  const hasRivals = race.kind === 'orbit' || race.kind === 'duel';
+  const showRear = state.phase === 'race' && hasRivals && !state.cleanRaceUI;
+  const radarEl = $('radar');
+  if (radarEl) radarEl.hidden = showRear;
   const rearEl = $('rearMirror');
   if (rearEl) {
-    const showRear = state.phase === 'race' && !state.cleanRaceUI;
     rearEl.hidden = !showRear;
     if (showRear) {
       rearEl.classList.toggle('isThreat', Boolean(state.rearThreat));

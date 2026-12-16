@@ -580,10 +580,10 @@ body.duelTheme{
   #race .raceActions{top:calc(clamp(90px,12vw,154px) + 38px);gap:4px}
   #race .raceActions #pause,#race .raceActions #resetCam{padding:5px 8px;font-size:11px}
 }
-#raceModeBanner{position:fixed;left:50%;top:max(106px,calc(94px + env(safe-area-inset-top)));transform:translateX(-50%);padding:6px 16px;border-radius:999px;background:rgba(10,16,28,.72);border:1px solid rgba(116,234,255,.32);color:#dcf7ff;font:700 clamp(10px,1.5vw,13px)/1.2 monospace;letter-spacing:.05em;white-space:nowrap;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;z-index:18;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
-#rearMirror{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);width:min(210px,42vw);border-radius:10px;background:rgba(8,14,24,.72);border:1.5px solid var(--ink-ff144cbb);box-shadow:0 0 16px var(--ink-ff144c66);overflow:hidden;pointer-events:none;z-index:19;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#raceModeBanner{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:6px 16px;border-radius:999px;background:rgba(10,16,28,.72);border:1px solid rgba(116,234,255,.32);color:#dcf7ff;font:700 clamp(10px,1.5vw,13px)/1.2 monospace;letter-spacing:.05em;white-space:nowrap;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;z-index:18;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+#rearMirror{position:absolute;top:12px;right:max(3%,env(safe-area-inset-right));width:clamp(118px,15vw,196px);border-radius:13px;background:color-mix(in srgb,var(--ink-210c19e6,#210c19) 48%,transparent);border:1.5px solid var(--ink-693347,#693347);box-shadow:0 0 16px var(--ink-ff144c66);overflow:hidden;pointer-events:none;z-index:19;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #rearMirror.isThreat{border-color:#ff6b3d;box-shadow:0 0 20px rgba(255,96,48,.58)}
-#rearMirror .rearHead{display:flex;justify-content:space-between;align-items:center;padding:3px 8px;font:700 clamp(8px,1.2vw,10px)/1.2 monospace;letter-spacing:.06em;color:var(--ink-ffb2c6);background:rgba(0,0,0,.35);border-bottom:1px solid rgba(255,255,255,.08)}
+#rearMirror .rearHead{display:flex;justify-content:space-between;align-items:center;padding:3px 7px;font:700 clamp(8px,1.1vw,10px)/1.2 monospace;letter-spacing:.05em;color:var(--ink-ffb2c6);background:rgba(0,0,0,.35);border-bottom:1px solid rgba(255,255,255,.08)}
 #rearMirror.isThreat .rearHead{color:#ffd6c4;background:rgba(90,20,10,.55)}
 #rearMirror #rearCam{display:block;width:100%;height:auto}
 .deltaGood{color:#4ade80;font-weight:800;margin-left:6px;font-size:.88em}
