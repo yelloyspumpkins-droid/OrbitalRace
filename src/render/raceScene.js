@@ -1248,33 +1248,40 @@ function drawBoostPads() {
     const dz = pad.z - player.z;
     if (dz < -20 || dz > 900) continue;
     const hw = pad.w * 0.5;
-    const hh = pad.h * 0.5;
+    const hl = 8;
+    const py = pad.y - 0.55;
     const pulse = 0.7 + 0.3 * Math.sin(clock * 7 + pad.z * 0.01);
-    const at = (u, v) => project(ringPoint(pad.x + u, pad.y + v, dz));
-    const c0 = at(-hw, -hh);
-    const c1 = at(hw, -hh);
-    const c2 = at(hw, hh);
-    const c3 = at(-hw, hh);
+    const at = (u, d) => project(ringPoint(pad.x + u, py, dz + d));
+    const c0 = at(-hw, -hl);
+    const c1 = at(hw, -hl);
+    const c2 = at(hw, hl);
+    const c3 = at(-hw, hl);
     if (!c0 || !c1 || !c2 || !c3) continue;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.shadowBlur = 14;
     ctx.shadowColor = '#28f5b4';
-    ctx.strokeStyle = `rgba(54,255,196,${(0.68 * pulse).toFixed(2)})`;
-    ctx.lineWidth = clamp((focal * 0.055) / Math.max(dz, 6), 1.6, 5.5);
+    ctx.fillStyle = `rgba(40,245,180,${(0.16 * pulse).toFixed(3)})`;
     ctx.beginPath();
     ctx.moveTo(c0[0], c0[1]);
     ctx.lineTo(c1[0], c1[1]);
     ctx.lineTo(c2[0], c2[1]);
     ctx.lineTo(c3[0], c3[1]);
     ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = `rgba(54,255,196,${(0.72 * pulse).toFixed(2)})`;
+    ctx.lineWidth = clamp((focal * 0.05) / Math.max(dz, 6), 1.4, 5);
     ctx.stroke();
 
-    const chL = at(-hw * 0.45, -hh * 0.25);
-    const chT = at(0, hh * 0.45);
-    const chR = at(hw * 0.45, -hh * 0.25);
-    if (chL && chT && chR) {
-      ctx.strokeStyle = `rgba(180,255,235,${(0.88 * pulse).toFixed(2)})`;
+    for (let k = -1; k <= 1; k++) {
+      const zOff = k * 4.2;
+      const seq = 0.55 + 0.45 * Math.sin(clock * 10 - k * 1.4);
+      const chL = at(-hw * 0.62, zOff - 1.8);
+      const chT = at(0, zOff + 1.8);
+      const chR = at(hw * 0.62, zOff - 1.8);
+      if (!chL || !chT || !chR) continue;
+      ctx.strokeStyle = `rgba(190,255,238,${(0.9 * seq).toFixed(2)})`;
       ctx.beginPath();
       ctx.moveTo(chL[0], chL[1]);
       ctx.lineTo(chT[0], chT[1]);
