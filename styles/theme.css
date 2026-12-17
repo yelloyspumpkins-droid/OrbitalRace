@@ -101,7 +101,6 @@ body.starTheme {
 body.starTheme .launch{background:rgba(12,14,21,.48)!important}
 .routeGrid button:not(:disabled){
   border:0!important;
-  border-bottom:1px solid #ffffff27!important;
   border-image:none!important;
 }
 body.starTheme #routes{background:#090f19}

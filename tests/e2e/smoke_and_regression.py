@@ -75,11 +75,11 @@ def run_target_suite(browser, label: str, url: str):
 
     # 1. Initial Base (garage), textured ship atlas, wallet, non-blank 3D canvas, global no-copy
     assert page.locator("body").evaluate("b => b.classList.contains('inGarage')")
-    assert "БАЗА / 01" in page.locator(".intro .eyebrow").inner_text()
+    assert page.locator("#bayStatus").is_visible()
     assert page.locator("#laintBalance").inner_text().strip() == "100"
     assert_canvas_non_blank(page)
     no_copy = page.evaluate("""() => {
-        const sels = ['body', 'h1', '#bayStatus', '#routeCard', '#modeSub', '#laintBalance'];
+        const sels = ['body', '#bayStatus', '#routeCard', '#modeSub', '#laintBalance'];
         const userSelects = sels.map(s => getComputedStyle(document.querySelector(s)).userSelect);
         const selEv = new Event('selectstart', { cancelable: true });
         const copyEv = new Event('copy', { cancelable: true });

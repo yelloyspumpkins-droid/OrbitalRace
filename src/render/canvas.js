@@ -447,8 +447,8 @@ function syncRoutePreviews() {
   const pickStar = $('pickstar');
   const pickDuel = $('pickduel');
   if (!pickOrbit && !pickStar && !pickDuel) return;
-  const pw = 640;
-  const ph = 240;
+  const pw = 1280;
+  const ph = 480;
   const c = document.createElement('canvas');
   c.width = pw;
   c.height = ph;
@@ -461,14 +461,14 @@ function syncRoutePreviews() {
     if (state.secondaryPlanetSprite) {
       g.save();
       g.globalAlpha = 0.54;
-      g.drawImage(state.secondaryPlanetSprite, pw * 0.76, ph * 0.14, 58, 58);
+      g.drawImage(state.secondaryPlanetSprite, pw * 0.76, ph * 0.14, 116, 116);
       g.restore();
     }
     if (state.planetSprite) {
-      g.drawImage(state.planetSprite, pw * 0.04, -ph * 0.16, 250, 250);
+      g.drawImage(state.planetSprite, pw * 0.04, -ph * 0.16, 500, 500);
     }
     const row = pickOrbit.closest('.routeItem') || pickOrbit;
-    row.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.86)}")`);
+    row.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.92)}")`);
   }
   if (pickStar && state.starSky) {
     const sh = state.starSky.height;
@@ -477,7 +477,7 @@ function syncRoutePreviews() {
     g.clearRect(0, 0, pw, ph);
     g.drawImage(state.starSky, 0, sy, state.starSky.width, sliceH, 0, 0, pw, ph);
     const row = pickStar.closest('.routeItem') || pickStar;
-    row.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.86)}")`);
+    row.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.92)}")`);
   }
   if (pickDuel && state.duelSky) {
     const sh = state.duelSky.height;
@@ -486,7 +486,7 @@ function syncRoutePreviews() {
     g.clearRect(0, 0, pw, ph);
     g.drawImage(state.duelSky, 0, sy, state.duelSky.width, sliceH, 0, 0, pw, ph);
     const row = pickDuel.closest('.routeItem') || pickDuel;
-    row.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.86)}")`);
+    row.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.92)}")`);
   }
 }
 
