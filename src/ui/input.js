@@ -481,11 +481,15 @@ export function bindInputs() {
       if (d > 2 && pinch > 2) state.zoom = clamp((state.zoom * pinch) / d, 0.72, 1.55);
       pinch = d;
     } else if (!(state.prefs.lockRaceCam && state.phase === 'race')) {
-      state.yaw += dx * 0.008;
+      const nextYaw = state.yaw + dx * 0.008;
+      state.yaw =
+        state.phase === 'garage'
+          ? clamp(nextYaw, -2.28 - Math.PI * 0.5, -2.28 + Math.PI * 0.5)
+          : nextYaw;
       state.pitch = clamp(
         state.pitch + dy * 0.006,
-        state.phase === 'garage' ? 0.13 : -1.43,
-        state.phase === 'garage' ? 1.12 : 1.43
+        state.phase === 'garage' ? 0.02 : -1.43,
+        state.phase === 'garage' ? Math.PI * 0.5 : 1.43
       );
     }
   };

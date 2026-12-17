@@ -16,6 +16,7 @@ let roomKey = '';
 
 export function buildRoom() {
   if (roomSurfaces.length) return;
+  const ROOM_HEIGHT = 11.5;
   for (let side = 0; side < 4; side++) {
     const axes = [[1, 0, 0, 1], [0, -1, 1, 0], [-1, 0, 0, -1], [0, 1, -1, 0]][side];
     const point = ([u, y, d]) => [axes[0] * u + axes[2] * d, HANGAR_FLOOR + y, axes[1] * u + axes[3] * d];
@@ -24,28 +25,29 @@ export function buildRoom() {
     const bayW = (ROOM_HALF * 2) / 6;
     for (let i = 0; i < 6; i++) {
       const x = -ROOM_HALF + bayW * i;
-      panel(roomSurfaces, x, 0, bayW, 23, ROOM_HALF, '#27282e');
-      panel(pillarSurfaces, x + 0.08, 0, 0.2, 23, ROOM_HALF - 0.01, '#18191d');
-      panel(pillarSurfaces, x + 0.3, 0, 0.38, 23, ROOM_HALF - 0.02, '#ad8235');
-      panel(pillarSurfaces, x + 0.38, 0, 0.22, 23, ROOM_HALF - 0.03, '#ffdc61');
+      panel(roomSurfaces, x, 0, bayW, ROOM_HEIGHT, ROOM_HALF, '#27282e');
+      panel(pillarSurfaces, x + 0.08, 0, 0.2, ROOM_HEIGHT, ROOM_HALF - 0.01, '#18191d');
+      panel(pillarSurfaces, x + 0.3, 0, 0.38, ROOM_HEIGHT, ROOM_HALF - 0.02, '#ad8235');
+      panel(pillarSurfaces, x + 0.38, 0, 0.22, ROOM_HEIGHT, ROOM_HALF - 0.03, '#ffdc61');
       if (side % 2 === 0 && i >= 1 && i <= 3) {
         const doorX = x + 0.95;
         const doorW = bayW - 1.55;
-        panel(roomSurfaces, doorX, 0, doorW, 4.6, ROOM_HALF - 0.08, '#12141b');
-        for (let k = 0; k < 6; k++) {
-          panel(roomSurfaces, doorX + 0.16, 0.16 + k * 0.72, doorW - 0.32, 0.62, ROOM_HALF - 0.10, '#38373a');
+        panel(roomSurfaces, doorX, 0, doorW, 4.0, ROOM_HALF - 0.08, '#12141b');
+        for (let k = 0; k < 5; k++) {
+          panel(roomSurfaces, doorX + 0.16, 0.15 + k * 0.74, doorW - 0.32, 0.62, ROOM_HALF - 0.10, '#38373a');
         }
       }
-      panel(pillarSurfaces, x + 0.62, 8.95, bayW - 0.62, 0.085, ROOM_HALF - 0.035, '#bcbcab');
+      panel(pillarSurfaces, x + 0.62, 5.3, bayW - 0.62, 0.085, ROOM_HALF - 0.035, '#bcbcab');
     }
+    panel(roomSurfaces, -ROOM_HALF, ROOM_HEIGHT - 0.25, ROOM_HALF * 2, 0.25, ROOM_HALF - 0.05, '#0c0d12');
     if (side % 2 === 0) {
       // Panoramic space window in the upper half above the horizontal LED strip.
       const wx0 = -ROOM_HALF + bayW + 0.1;
       const wx1 = -ROOM_HALF + 4 * bayW - 0.1;
-      const wy0 = 9.05;
-      const wy1 = 18.5;
-      panel(roomSurfaces, wx0 - 0.25, wy0 - 0.22, wx1 - wx0 + 0.5, 0.24, ROOM_HALF - 0.06, '#0c0d12');
-      panel(roomSurfaces, wx0 - 0.25, wy1 - 0.04, wx1 - wx0 + 0.5, 0.28, ROOM_HALF - 0.06, '#0c0d12');
+      const wy0 = 5.45;
+      const wy1 = ROOM_HEIGHT - 0.35;
+      panel(roomSurfaces, wx0 - 0.25, wy0 - 0.18, wx1 - wx0 + 0.5, 0.2, ROOM_HALF - 0.06, '#0c0d12');
+      panel(roomSurfaces, wx0 - 0.25, wy1 - 0.04, wx1 - wx0 + 0.5, 0.24, ROOM_HALF - 0.06, '#0c0d12');
       windowQuads.push([[wx0, wy0, ROOM_HALF - 0.04], [wx1, wy0, ROOM_HALF - 0.04], [wx1, wy1, ROOM_HALF - 0.04], [wx0, wy1, ROOM_HALF - 0.04]].map(point));
     }
     const span = side % 2 ? ROOM_HALF - FREIGHT_DEPTH : ROOM_HALF;
