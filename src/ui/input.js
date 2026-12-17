@@ -484,11 +484,11 @@ export function bindInputs() {
       const nextYaw = state.yaw + dx * 0.008;
       state.yaw =
         state.phase === 'garage'
-          ? clamp(nextYaw, -2.28 - Math.PI * 0.5, -2.28 + Math.PI * 0.5)
+          ? clamp(nextYaw, -Math.PI * 1.38, -Math.PI * 0.62)
           : nextYaw;
       state.pitch = clamp(
         state.pitch + dy * 0.006,
-        state.phase === 'garage' ? 0.02 : -1.43,
+        state.phase === 'garage' ? 0.30 : -1.43,
         state.phase === 'garage' ? Math.PI * 0.5 : 1.43
       );
     }
