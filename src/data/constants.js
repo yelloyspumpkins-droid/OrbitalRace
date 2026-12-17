@@ -181,25 +181,25 @@ export const PILOT_SKINS = [
 
 export const HANGAR_LIGHTS = {
   orbit: {
-    dark: '#100d08',
-    wall: '#1b1812',
-    floor: '#1c1814',
+    dark: '#070504',
+    wall: '#0e0c0a',
+    floor: '#15120f',
     edge: '#c83b09',
     core: '#ff4500',
     strip: '#ffac84',
   },
   star: {
-    dark: '#060d14',
-    wall: '#101b23',
-    floor: '#101c23',
+    dark: '#03070b',
+    wall: '#081017',
+    floor: '#0d161d',
     edge: '#20b776',
     core: '#41ffa7',
     strip: '#b4ffe0',
   },
   duel: {
-    dark: '#140b05',
-    wall: '#21140a',
-    floor: '#1f150c',
+    dark: '#080502',
+    wall: '#120b05',
+    floor: '#181009',
     edge: '#e4ad32',
     core: '#ffb830',
     strip: '#ffe49e',
@@ -207,9 +207,9 @@ export const HANGAR_LIGHTS = {
 };
 
 export const WALL_PAINT = {
-  '#27282e': '#13151b',
-  '#18191d': '#0d0f15',
-  '#38373a': '#24252d',
+  '#27282e': '#0d0e13',
+  '#18191d': '#07080c',
+  '#38373a': '#1a1b22',
 };
 
 export const HANGAR_SHIP_PROFILES = Object.freeze({

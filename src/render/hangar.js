@@ -8,6 +8,8 @@ import { laintWallet, equippedShipSkin } from '../game/economy.js';
 import { ship, pilot, cover, drawWireSparks } from './models.js';
 
 const roomSurfaces = [];
+const pillarSurfaces = [];
+const windowQuads = [];
 const freightSurfaces = [];
 const roomCache = document.createElement('canvas');
 let roomKey = '';
@@ -19,19 +21,31 @@ export function buildRoom() {
     const point = ([u, y, d]) => [axes[0] * u + axes[2] * d, HANGAR_FLOOR + y, axes[1] * u + axes[3] * d];
     const surface = (list, verts, color) => list.push({ points: verts.map(point), color });
     const panel = (list, x, y, w, h, d, col) => surface(list, [[x, y, d], [x + w, y, d], [x + w, y + h, d], [x, y + h, d]], col);
-    for (let i = 0; i < 9; i++) {
-      const x = -ROOM_HALF + 6 * i;
-      panel(roomSurfaces, x, 0, 6, 23, ROOM_HALF, '#27282e');
-      panel(roomSurfaces, x + 0.06, 0, 0.14, 23, ROOM_HALF - 0.01, '#18191d');
-      panel(roomSurfaces, x + 0.28, 0, 0.27, 23, ROOM_HALF - 0.02, '#ad8235');
-      panel(roomSurfaces, x + 0.34, 0, 0.14, 23, ROOM_HALF - 0.03, '#ffdc61');
-      if (i === 4 && side % 2 === 0) {
-        panel(roomSurfaces, -8.66, 0, 12, 6.5, ROOM_HALF - 0.08, '#12141b');
-        for (let k = 0; k < 8; k++) {
-          panel(roomSurfaces, -8.46, 0.2 + k * 0.74, 11.6, 0.65, ROOM_HALF - 0.10, '#38373a');
+    for (let i = 0; i < 6; i++) {
+      const x = -ROOM_HALF + 9 * i;
+      panel(roomSurfaces, x, 0, 9, 23, ROOM_HALF, '#27282e');
+      panel(pillarSurfaces, x + 0.08, 0, 0.2, 23, ROOM_HALF - 0.01, '#18191d');
+      panel(pillarSurfaces, x + 0.3, 0, 0.38, 23, ROOM_HALF - 0.02, '#ad8235');
+      panel(pillarSurfaces, x + 0.38, 0, 0.22, 23, ROOM_HALF - 0.03, '#ffdc61');
+      if (side % 2 === 0 && i >= 1 && i <= 3) {
+        const doorX = x + 1.15;
+        const doorW = 7.2;
+        panel(roomSurfaces, doorX, 0, doorW, 4.6, ROOM_HALF - 0.08, '#12141b');
+        for (let k = 0; k < 6; k++) {
+          panel(roomSurfaces, doorX + 0.16, 0.16 + k * 0.72, doorW - 0.32, 0.62, ROOM_HALF - 0.10, '#38373a');
         }
       }
-      panel(roomSurfaces, x + 1.65, 8.95, 2.9, 0.075, ROOM_HALF - 0.035, '#bcbcab');
+      panel(pillarSurfaces, x + 2.8, 8.95, 3.4, 0.075, ROOM_HALF - 0.035, '#bcbcab');
+    }
+    if (side % 2 === 0) {
+      // Panoramic space window spanning the upper half above the 3 entrance doors.
+      const wx0 = -17.9;
+      const wx1 = 8.9;
+      const wy0 = 5.05;
+      const wy1 = 15.6;
+      panel(roomSurfaces, wx0 - 0.25, wy0 - 0.22, wx1 - wx0 + 0.5, 0.26, ROOM_HALF - 0.06, '#0c0d12');
+      panel(roomSurfaces, wx0 - 0.25, wy1 - 0.04, wx1 - wx0 + 0.5, 0.28, ROOM_HALF - 0.06, '#0c0d12');
+      windowQuads.push([[wx0, wy0, ROOM_HALF - 0.04], [wx1, wy0, ROOM_HALF - 0.04], [wx1, wy1, ROOM_HALF - 0.04], [wx0, wy1, ROOM_HALF - 0.04]].map(point));
     }
     const span = side % 2 ? ROOM_HALF - FREIGHT_DEPTH : ROOM_HALF;
     const count = side % 2 ? 15 : 17;
@@ -41,7 +55,7 @@ export function buildRoom() {
       const x = -span + i * cell + 0.08;
       const w = cell * (0.63 + 0.11 * ((i + side) % 4));
       const levels = pattern[(i + side * 3) % pattern.length];
-      if (side % 2 === 0 && x < 3.54 && x + w > -8.86) continue;
+      if (side % 2 === 0 && x < 9.2 && x + w > -18.2) continue;
       let bottom = 0;
       for (let k = 0; k < levels; k++) {
         const h = 0.67 + 0.36 * ((i + 2 * k + side) % 5);
@@ -86,10 +100,63 @@ export function activeLights() {
   };
 }
 
+function drawPanoramicSpace(ctx, route, polyPts) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of polyPts) {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+  const ww = Math.max(1, maxX - minX);
+  const wh = Math.max(1, maxY - minY);
+  ctx.save();
+  ctx.beginPath();
+  polyPts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.clip();
+  const skyTex = route === 'orbit' ? state.sky : route === 'duel' && state.duelSky ? state.duelSky : state.starSky;
+  if (skyTex) {
+    const sh = skyTex.height;
+    const sliceH = Math.round(sh / 2.4);
+    const sy = Math.round((sh - sliceH) * 0.42);
+    ctx.drawImage(skyTex, 0, sy, skyTex.width, sliceH, minX, minY, ww, wh);
+  } else {
+    ctx.fillStyle = route === 'duel' ? '#240f04' : route === 'star' ? '#041a24' : '#120824';
+    ctx.fillRect(minX, minY, ww, wh);
+  }
+  if (route === 'orbit') {
+    if (state.planetSprite) {
+      const pSize = Math.min(ww * 0.34, wh * 0.78);
+      ctx.drawImage(state.planetSprite, minX + ww * 0.02, minY - wh * 0.14, pSize, pSize);
+    }
+    if (state.secondaryPlanetSprite) {
+      ctx.save();
+      ctx.globalAlpha = 0.62;
+      const sSize = Math.min(ww * 0.13, wh * 0.28);
+      ctx.drawImage(state.secondaryPlanetSprite, minX + ww * 0.77, minY + wh * 0.16, sSize, sSize);
+      ctx.restore();
+    }
+  }
+  // Subtle glass reflection & starlight sheen across the panoramic window.
+  const sheen = ctx.createLinearGradient(minX, minY, minX, maxY);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.06)');
+  sheen.addColorStop(0.5, 'rgba(180,220,255,0.02)');
+  sheen.addColorStop(1, 'rgba(4,6,12,0.22)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(minX, minY, ww, wh);
+  ctx.restore();
+}
+
 export function drawHangar() {
   const lights = activeLights();
+  const route = $('route').value || 'orbit';
   const { canvas, ctx, W, H, yaw, pitch, zoom } = state;
-  const key = [lights.core, canvas.width, canvas.height, W, H, yaw, pitch, zoom].join(',');
+  const hasSky = Boolean(route === 'orbit' ? state.sky : route === 'duel' ? state.duelSky : state.starSky);
+  const key = [lights.core, route, hasSky, canvas.width, canvas.height, W, H, yaw, pitch, zoom].join(',');
   if (roomKey === key) {
     ctx.drawImage(roomCache, 0, 0, W, H);
     return;
@@ -105,6 +172,12 @@ export function drawHangar() {
     '#bcbcab': lights.strip,
   };
   for (const { points, color } of roomSurfaces) poly(points, paintMap[color] || color);
+  paint();
+  for (const quad of windowQuads) {
+    const projected = clipFace(quad);
+    if (projected.length >= 3) drawPanoramicSpace(ctx, route, projected);
+  }
+  for (const { points, color } of pillarSurfaces) poly(points, paintMap[color] || color);
   paint();
   const floor = clipFace([
     [-ROOM_HALF, HANGAR_FLOOR, -ROOM_HALF],
