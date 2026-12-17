@@ -99,7 +99,7 @@ body.starTheme {
   padding:19px 22px;
 }
 body.starTheme .launch{background:rgba(12,14,21,.48)!important}
-.routeGrid button:not(:disabled){
+.routeGrid .routePickMain{
   border:0!important;
   border-image:none!important;
 }

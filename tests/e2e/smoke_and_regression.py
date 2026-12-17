@@ -834,7 +834,7 @@ def run_target_suite(browser, label: str, url: str):
             isAce: Boolean(s.bots[0]?.isAce),
             aceProfile: s.bots[0]?.profileIndex,
             drifted: Math.hypot(s.player.x, s.player.y) > 0.05,
-            rearMirrorVisible: Boolean(mirror && !mirror.hidden && document.getElementById('rearCam') && radar?.hidden),
+            rearMirrorVisible: Boolean(mirror && !mirror.hidden && document.getElementById('rearCam') && radar && !radar.hidden && mirror.getBoundingClientRect().right <= radar.getBoundingClientRect().left + 2),
         };
     }""")
     assert duel_state["kind"] == "duel" and duel_state["length"] == 19000, duel_state

@@ -42,7 +42,7 @@ export function hud() {
   const hasRivals = race.kind === 'orbit' || race.kind === 'duel';
   const showRear = state.phase === 'race' && hasRivals && !state.cleanRaceUI;
   const radarEl = $('radar');
-  if (radarEl) radarEl.hidden = showRear;
+  if (radarEl) radarEl.hidden = false;
   const rearEl = $('rearMirror');
   if (rearEl) {
     rearEl.hidden = !showRear;
