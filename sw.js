@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orbital-race-v1';
+const CACHE_NAME = 'orbital-race-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -30,7 +30,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
+  const isCodeOrDoc =
+    req.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    /\.(html|js|mjs|css|webmanifest)$/i.test(url.pathname);
+
+  if (isCodeOrDoc) {
     event.respondWith(
       fetch(req)
         .then((res) => {
