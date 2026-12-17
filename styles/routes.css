@@ -19,7 +19,7 @@ body .brand{display:none}body:not(.inGarage) header{background:transparent;borde
 #sound,#cleanScreen{display:grid;place-items:center;width:38px;height:38px;padding:0;background:#13172077;border:0;border-radius:50%;color:white}
 #sound svg,#cleanScreen svg{width:18px;height:18px}#sound[aria-pressed=false] .waves,#sound[aria-pressed=true] .mute{display:none}
 .launch{background:rgba(62,8,28,.68)}.starTheme .launch{background:rgba(4,65,69,.68)}
-#routes{padding:clamp(12px,2.4vw,26px) clamp(14px,3.6vw,44px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:radial-gradient(ellipse at 50% 0%,rgba(24,54,96,.38),rgba(6,10,18,.96) 64%),#060911}#routes[open]{display:flex;flex-direction:column;gap:clamp(10px,1.8vh,18px)}
+#routes{padding:max(8px,env(safe-area-inset-top)) clamp(14px,3.6vw,44px) clamp(14px,2.4vw,24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:radial-gradient(ellipse at 50% 0%,rgba(24,54,96,.38),rgba(6,10,18,.96) 64%),#060911}#routes[open]{display:flex;flex-direction:column;justify-content:flex-start;gap:clamp(8px,1.4vh,14px)}
 .routeHead{width:100%;max-width:1240px;margin:0 auto;height:auto;min-height:48px;padding-inline:2px;gap:12px}
 .routeHeadTitle{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px}
 .routeHeadSlash{font:900 clamp(16px,2.2vw,24px)/1 monospace;color:var(--flare,#68fff1);letter-spacing:-2px}

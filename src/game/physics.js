@@ -89,7 +89,8 @@ export function stepFreeMove(v, steerX, steerY, dt, race, reactionSeconds = 0.24
     sy /= mag;
   }
   const maxRate = 1.35 * maneuverBoost;
-  const response = clamp(5.5 + (0.24 - reactionSeconds) * 18, 5.5, 11);
+  const baseResponse = clamp(5.5 + (0.24 - reactionSeconds) * 18, 5.5, 11);
+  const response = race?.kind === 'duel' ? baseResponse * 0.58 : baseResponse;
   const blend = 1 - Math.exp(-response * dt);
   v.vx = mix(v.vx ?? 0, sx * maxRate, blend);
   v.vy = mix(v.vy ?? 0, sy * maxRate, blend);
