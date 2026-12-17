@@ -295,11 +295,17 @@ header .tools{position:relative}
 body.raceDisplay #settingsToggle{display:none}
 #settingsToggle svg{width:22px;height:22px}
 #settingsToggle[aria-expanded="true"]{background:#25313de6}
-#settingsMenu{position:absolute;top:calc(100% + 8px);right:0;width:230px;max-width:90vw;padding:12px;display:grid;gap:8px;background:#101923f5;border:1px solid #ffffff35;border-radius:8px;box-shadow:0 8px 30px #0009;z-index:100;pointer-events:auto;color:white}
+#settingsMenu{position:absolute;top:calc(100% + 8px);right:0;width:min(260px,92vw);max-height:calc(100dvh - 68px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:10px;display:grid;gap:5px;background:#101923f5;border:1px solid #ffffff35;border-radius:8px;box-shadow:0 8px 30px #0009;z-index:100;pointer-events:auto;color:white}
+body.inGarage #settingsMenu{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 46px);right:max(4%,env(safe-area-inset-right));left:auto}
 body:not(.inGarage) #settingsMenu{right:auto;left:50%;transform:translateX(-50%)}
-#settingsMenu h3{font:700 13px monospace;letter-spacing:1px;margin:2px 0 6px}
-#settingsMenu #sound,#settingsMenu #cleanScreen{width:100%;height:auto;min-height:40px;grid-template-columns:24px 1fr;gap:10px;text-align:left;justify-items:start;padding:9px 10px;border-radius:5px;background:#ffffff0b;font:14px Arial}
+#settingsMenu h3{font:700 12px monospace;letter-spacing:1px;margin:0 0 2px}
+#settingsMenu .menuOpt{margin-top:0;padding:7px 10px;min-height:34px}
+#settingsMenu #sound,#settingsMenu #cleanScreen{width:100%;height:auto;min-height:36px;grid-template-columns:22px 1fr;gap:8px;text-align:left;justify-items:start;padding:7px 10px;border-radius:5px;background:#ffffff0b;font:13px Arial}
 #settingsMenu #cleanScreen{display:none}body.raceDisplay #settingsMenu #cleanScreen{display:grid}
+@media(max-height:520px){
+  body.inGarage #settingsMenu{width:min(440px,92vw);grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:9px}
+  body.inGarage #settingsMenu h3{grid-column:1 / -1}
+}
 
 /* Dedicated destination arrival screen, only for Junction 32. */
 #panel.finish.arrivalFinish {background:linear-gradient(0deg,#06131d35,#092a3520)!important;overflow:hidden}

@@ -744,6 +744,13 @@ def run_target_suite(browser, label: str, url: str):
             ship_box = page.locator(".shipLabel").bounding_box()
             launch_box = page.locator(".launch").bounding_box()
             assert ship_box["y"] + ship_box["height"] <= launch_box["y"] + 2, (vp_name, ship_box, launch_box)
+            page.click("#settingsToggle")
+            menu_box = page.locator("#settingsMenu").bounding_box()
+            last_btn_box = page.locator("#saveTransferBtn").bounding_box()
+            assert menu_box and last_btn_box, (vp_name, menu_box, last_btn_box)
+            assert menu_box["x"] >= 0 and menu_box["x"] + menu_box["width"] <= w + 1, (vp_name, menu_box)
+            assert last_btn_box["y"] + last_btn_box["height"] <= h + 1, (vp_name, last_btn_box)
+            page.click("#settingsToggle")
         if vp_name == "mobile_landscape":
             page.click("#settingsToggle")
             page.click("#openHelp")
