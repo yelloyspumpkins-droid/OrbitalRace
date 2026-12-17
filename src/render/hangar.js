@@ -21,26 +21,27 @@ export function buildRoom() {
     const point = ([u, y, d]) => [axes[0] * u + axes[2] * d, HANGAR_FLOOR + y, axes[1] * u + axes[3] * d];
     const surface = (list, verts, color) => list.push({ points: verts.map(point), color });
     const panel = (list, x, y, w, h, d, col) => surface(list, [[x, y, d], [x + w, y, d], [x + w, y + h, d], [x, y + h, d]], col);
+    const bayW = (ROOM_HALF * 2) / 6;
     for (let i = 0; i < 6; i++) {
-      const x = -ROOM_HALF + 9 * i;
-      panel(roomSurfaces, x, 0, 9, 23, ROOM_HALF, '#27282e');
+      const x = -ROOM_HALF + bayW * i;
+      panel(roomSurfaces, x, 0, bayW, 23, ROOM_HALF, '#27282e');
       panel(pillarSurfaces, x + 0.08, 0, 0.2, 23, ROOM_HALF - 0.01, '#18191d');
       panel(pillarSurfaces, x + 0.3, 0, 0.38, 23, ROOM_HALF - 0.02, '#ad8235');
       panel(pillarSurfaces, x + 0.38, 0, 0.22, 23, ROOM_HALF - 0.03, '#ffdc61');
       if (side % 2 === 0 && i >= 1 && i <= 3) {
-        const doorX = x + 1.15;
-        const doorW = 7.2;
+        const doorX = x + 0.95;
+        const doorW = bayW - 1.55;
         panel(roomSurfaces, doorX, 0, doorW, 4.6, ROOM_HALF - 0.08, '#12141b');
         for (let k = 0; k < 6; k++) {
           panel(roomSurfaces, doorX + 0.16, 0.16 + k * 0.72, doorW - 0.32, 0.62, ROOM_HALF - 0.10, '#38373a');
         }
       }
-      panel(pillarSurfaces, x + 0.68, 8.95, 8.32, 0.085, ROOM_HALF - 0.035, '#bcbcab');
+      panel(pillarSurfaces, x + 0.62, 8.95, bayW - 0.62, 0.085, ROOM_HALF - 0.035, '#bcbcab');
     }
     if (side % 2 === 0) {
       // Panoramic space window in the upper half above the horizontal LED strip.
-      const wx0 = -17.9;
-      const wx1 = 8.9;
+      const wx0 = -ROOM_HALF + bayW + 0.1;
+      const wx1 = -ROOM_HALF + 4 * bayW - 0.1;
       const wy0 = 9.05;
       const wy1 = 18.5;
       panel(roomSurfaces, wx0 - 0.25, wy0 - 0.22, wx1 - wx0 + 0.5, 0.24, ROOM_HALF - 0.06, '#0c0d12');
@@ -55,7 +56,7 @@ export function buildRoom() {
       const x = -span + i * cell + 0.08;
       const w = cell * (0.63 + 0.11 * ((i + side) % 4));
       const levels = pattern[(i + side * 3) % pattern.length];
-      if (side % 2 === 0 && x < 9.2 && x + w > -18.2) continue;
+      if (side % 2 === 0 && x < -ROOM_HALF + 4 * bayW + 0.2 && x + w > -ROOM_HALF + bayW - 0.2) continue;
       let bottom = 0;
       for (let k = 0; k < levels; k++) {
         const h = 0.67 + 0.36 * ((i + 2 * k + side) % 5);
@@ -192,8 +193,9 @@ export function drawHangar() {
     ctx.fillStyle = lights.floor;
     ctx.fill();
   }
-  for (let k = -26; k <= 26; k += 2) {
-    for (let j = -26; j < 26; j += 2) {
+  const gridBound = Math.floor(ROOM_HALF / 2) * 2;
+  for (let k = -gridBound; k <= gridBound; k += 2) {
+    for (let j = -gridBound; j < gridBound; j += 2) {
       line([k, HANGAR_FLOOR, j], [k, HANGAR_FLOOR, j + 2], '#23242b');
       line([j, HANGAR_FLOOR, k], [j + 2, HANGAR_FLOOR, k], '#23242b');
     }

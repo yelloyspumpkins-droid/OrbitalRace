@@ -14,7 +14,7 @@ export const CORRIDOR_HALF_Y = 9.8;
 export const SMALL_CORRIDOR_HALF_Y = 4.0;
 
 export const HANGAR_FLOOR = -0.48;
-export const ROOM_HALF = 27;
+export const ROOM_HALF = 22;
 export const FREIGHT_DEPTH = 3.3;
 
 export const RIVAL_COLORS = ['#ceb166', '#648ed6', '#65bb94'];
