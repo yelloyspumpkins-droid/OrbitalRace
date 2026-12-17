@@ -19,26 +19,45 @@ body .brand{display:none}body:not(.inGarage) header{background:transparent;borde
 #sound,#cleanScreen{display:grid;place-items:center;width:38px;height:38px;padding:0;background:#13172077;border:0;border-radius:50%;color:white}
 #sound svg,#cleanScreen svg{width:18px;height:18px}#sound[aria-pressed=false] .waves,#sound[aria-pressed=true] .mute{display:none}
 .launch{background:rgba(62,8,28,.68)}.starTheme .launch{background:rgba(4,65,69,.68)}
-#routes{padding:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#131522}#routes[open]{display:block}
-.routeHead{height:clamp(56px,9dvh,84px);padding-inline:max(4vw,env(safe-area-inset-left));gap:8px}.routeHead h2{font-size:clamp(22px,4vw,44px);margin:0}
-.routeGrid{display:flex;flex-direction:column;gap:0}
-.routeGrid .routeItem,.routeGrid>button:disabled{flex:none;border:0;border-radius:0;min-height:clamp(100px,calc((100dvh - clamp(56px,9dvh,84px))/4.4),265px);padding-inline:max(5vw,env(safe-area-inset-left));box-shadow:none}
-.routeGrid .routeItem{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:12px clamp(16px,2.8vw,34px);padding-block:14px;color:#fff;background:color-mix(in srgb,var(--card) 7%,transparent);text-shadow:0 1px 5px #000e,0 2px 10px #000a}
-.routeGrid .routeItem::before{content:"";position:absolute;inset:0;z-index:0;background-image:var(--race-preview);background-size:cover;background-position:center 44%;opacity:1;filter:contrast(1.12) saturate(1.14) brightness(1.06);pointer-events:none;transition:transform .25s ease,opacity .25s ease}
-.routeGrid .routeItem::after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(90deg,rgba(17,4,23,.28) 0%,rgba(20,6,28,.08) 45%,rgba(10,12,20,.16) 100%);pointer-events:none}
-.routeGrid .routeItem:has(#pickstar)::after{background:linear-gradient(90deg,rgba(2,26,41,.28) 0%,rgba(3,36,56,.08) 45%,rgba(4,16,28,.16) 100%)}
-.routeGrid .routeItem:has(#pickduel)::after{background:linear-gradient(90deg,rgba(38,16,4,.30) 0%,rgba(48,20,6,.08) 45%,rgba(24,10,4,.18) 100%)}
-.routeGrid .routeItem:hover::before,.routeGrid .routeItem.isActiveRoute::before{transform:scale(1.025);opacity:1}
-.routeGrid .routeItem.isActiveRoute{box-shadow:inset 4px 0 0 var(--card),inset 0 0 38px color-mix(in srgb,var(--card) 34%,transparent),0 0 24px color-mix(in srgb,var(--card) 45%,transparent);border-top:2px solid var(--card);border-bottom:2px solid var(--card)}
-.routeGrid .routeItem.isActiveRoute::after{background:linear-gradient(90deg,color-mix(in srgb,var(--card) 14%,rgba(10,14,24,.18)) 0%,transparent 65%,rgba(10,12,20,.14) 100%)}
-.routePickMain{position:relative;z-index:1;flex:0 1 auto;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:6px 0;background:transparent!important;border:0!important;box-shadow:none!important;color:#fff;text-align:left;font:bold clamp(20px,2.7vw,36px)/1.1 Arial}
-.routePickMain small{color:#f2f7fa;font:600 clamp(12px,1.4vw,15px)/1.3 monospace;letter-spacing:.04em}
-.routeModes{position:relative;z-index:1;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px;justify-content:flex-start;overflow-x:auto}
-.routeGrid .routeModes .routeModeBtn{width:auto;flex:none;padding:6px 14px;min-height:33px;border-radius:7px;border:1px solid color-mix(in srgb,var(--card) 72%,transparent);background:color-mix(in srgb,var(--card-deep,var(--card)) 28%,rgba(8,12,20,.34));color:color-mix(in srgb,var(--card) 42%,#fff);font:700 clamp(11px,1.25vw,14px)/1.15 monospace;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);cursor:pointer;white-space:nowrap;text-shadow:0 1px 3px #000d}
-.routeGrid .routeModes .routeModeBtn[aria-pressed=true],.routeGrid .routeModes .routeModeBtn:hover{border-color:var(--card);background:color-mix(in srgb,var(--card-deep,var(--card)) 62%,rgba(8,12,20,.32));color:#fff;box-shadow:0 0 12px color-mix(in srgb,var(--card) 60%,transparent)}
-@media(max-width:650px){.routeGrid .routeItem{flex-direction:column;align-items:stretch;gap:7px}.routePickMain{flex:none}.routeModes{justify-content:flex-start}}
+#routes{padding:clamp(12px,2.4vw,26px) clamp(14px,3.6vw,44px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:radial-gradient(ellipse at 50% 0%,rgba(24,54,96,.38),rgba(6,10,18,.96) 64%),#060911}#routes[open]{display:flex;flex-direction:column;gap:clamp(10px,1.8vh,18px)}
+.routeHead{width:100%;max-width:1240px;margin:0 auto;height:auto;min-height:48px;padding-inline:2px;gap:12px}
+.routeHeadTitle{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px}
+.routeHeadSlash{font:900 clamp(16px,2.2vw,24px)/1 monospace;color:var(--flare,#68fff1);letter-spacing:-2px}
+.routeHead h2{font:900 clamp(20px,3vw,34px)/1 Arial,sans-serif;letter-spacing:.06em;margin:0;color:#f4f8ff}
+.routeHeadSub{font:600 clamp(11px,1.25vw,14px)/1.2 monospace;color:#93a6c2;padding-left:10px;border-left:1px solid rgba(147,166,194,.32)}
+.routeHead .row button{border-radius:8px;background:rgba(14,22,36,.78);border:1px solid rgba(120,165,220,.32);color:#e6f0ff;padding:7px 14px;font:700 13px/1.1 Arial,sans-serif}
+.routeHead .row button:hover{border-color:var(--flare,#68fff1);color:#fff}
+.routeGrid{display:flex;flex-direction:column;gap:clamp(10px,1.5vh,15px);width:100%;max-width:1240px;margin:0 auto}
+.routeGrid .routeItem,.routeGrid .routeSoonCard{--chamfer:14px;position:relative;isolation:isolate;flex:none;width:100%;padding:1.5px;border:0;border-radius:0;min-height:clamp(104px,calc((100dvh - 150px)/4.4),168px);background:linear-gradient(90deg,color-mix(in srgb,var(--card) 75%,rgba(255,255,255,.15)),color-mix(in srgb,var(--card) 45%,transparent));clip-path:polygon(var(--chamfer) 0,calc(100% - var(--chamfer)) 0,100% var(--chamfer),100% calc(100% - var(--chamfer)),calc(100% - var(--chamfer)) 100%,var(--chamfer) 100%,0 calc(100% - var(--chamfer)),0 var(--chamfer));text-shadow:0 1px 5px #000e,0 2px 10px #000a;transition:transform .16s ease,filter .2s ease}
+.routeGrid .routeItem.isActiveRoute{padding:2px;background:linear-gradient(90deg,var(--card),color-mix(in srgb,var(--card) 78%,#fff));filter:drop-shadow(0 0 14px color-mix(in srgb,var(--card) 55%,transparent))}
+.routeGrid .routeItem::before,.routeGrid .routeSoonCard::before{content:"";position:absolute;inset:1.5px;z-index:0;clip-path:inherit;background-image:var(--race-preview);background-size:cover;background-position:center 44%;opacity:1;filter:contrast(1.14) saturate(1.16) brightness(1.06);pointer-events:none;transition:transform .25s ease}
+.routeGrid .routeSoonCard::before{background-image:radial-gradient(circle at 72% 45%,rgba(148,92,246,.34),rgba(18,14,34,.92) 62%)}
+.routeGrid .routeItem.isActiveRoute::before{inset:2px}
+.routeGrid .routeItem::after,.routeGrid .routeSoonCard::after{content:"";position:absolute;inset:1.5px;z-index:0;clip-path:inherit;background:linear-gradient(90deg,rgba(7,10,18,.92) 0%,rgba(8,12,22,.78) 34%,rgba(8,12,22,.26) 64%,rgba(6,10,18,.42) 100%);pointer-events:none}
+.routeGrid .routeItem.isActiveRoute::after{inset:2px;background:linear-gradient(90deg,rgba(7,10,18,.88) 0%,rgba(8,12,22,.66) 34%,rgba(8,12,22,.14) 66%,rgba(6,10,18,.30) 100%)}
+.routeGrid .routeItem:hover::before{transform:scale(1.02)}
+.routeItemInner{position:relative;z-index:1;display:flex;align-items:center;gap:clamp(12px,2vw,22px);width:100%;height:100%;min-height:inherit;padding:12px clamp(14px,2.4vw,26px)}
+.routeIcon{flex:none;display:grid;place-items:center;width:clamp(42px,4.8vw,58px);height:clamp(42px,4.8vw,58px);background:rgba(10,15,26,.72);border:1px solid color-mix(in srgb,var(--card) 55%,transparent);border-radius:10px;color:color-mix(in srgb,var(--card) 65%,#fff);box-shadow:inset 0 0 14px color-mix(in srgb,var(--card) 18%,transparent)}
+.routeIcon svg{width:62%;height:62%}
+.routeBody{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px}
+.routePickMain{position:relative;z-index:1;flex:none;width:auto;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:0;background:transparent!important;border:0!important;box-shadow:none!important;color:#fff;text-align:left;font:800 clamp(18px,2.4vw,30px)/1.1 Arial,sans-serif}
+.routePickMain small,.routeSoonCard small{color:#c9d6e8;font:600 clamp(11px,1.2vw,14px)/1.25 monospace;letter-spacing:.03em}
+.routeSoonCard{cursor:default;text-align:left;color:#fff}
+.routeSoonCard .routeName{font:800 clamp(18px,2.4vw,30px)/1.1 Arial,sans-serif;color:#ebe6ff}
+.routeModes{position:relative;z-index:1;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-start}
+.routeGrid .routeModes .routeModeBtn{display:inline-flex;align-items:center;gap:6px;width:auto;flex:none;padding:5px 12px;min-height:30px;border-radius:999px;border:1px solid color-mix(in srgb,var(--card) 65%,transparent);background:color-mix(in srgb,var(--card-deep,var(--card)) 28%,rgba(8,12,20,.62));color:color-mix(in srgb,var(--card) 48%,#fff);font:700 clamp(10.5px,1.15vw,13px)/1.1 monospace;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);cursor:pointer;white-space:nowrap;text-shadow:0 1px 3px #000d}
+.routeGrid .routeModes .routeModeBtn svg{width:14px;height:14px;flex:none;color:var(--card)}
+.routeGrid .routeModes .routeModeBtn[aria-pressed=true],.routeGrid .routeModes .routeModeBtn:hover{border-color:var(--card);background:color-mix(in srgb,var(--card-deep,var(--card)) 62%,rgba(8,12,20,.45));color:#fff;box-shadow:0 0 12px color-mix(in srgb,var(--card) 55%,transparent)}
+.routeArrow{flex:none;margin-left:auto;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:rgba(8,12,22,.64);border:1px solid color-mix(in srgb,var(--card) 48%,transparent);color:color-mix(in srgb,var(--card) 72%,#fff);font:700 22px/1 Arial,sans-serif;pointer-events:none}
+@media(max-width:650px){
+  .routeHeadSub{display:none}
+  .routeGrid .routeItem,.routeGrid .routeSoonCard{--chamfer:10px;min-height:92px}
+  .routeItemInner{padding:10px 12px;gap:10px}
+  .routeIcon{width:38px;height:38px;border-radius:8px}
+  .routeArrow{display:none}
+}
 @media(max-height:520px){
- .routeGrid .routeItem,.routeGrid>button:disabled{min-height:max(76px,calc((100dvh - clamp(56px,9dvh,84px))/4.4))}
+ .routeGrid .routeItem,.routeGrid .routeSoonCard{min-height:74px}
 }
 @media(prefers-reduced-motion:reduce){
  .routeGrid .routeItem::before{transition:none}

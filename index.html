@@ -257,7 +257,11 @@
 
   <dialog id="routes" aria-labelledby="routesTitle">
     <div class="routeHead">
-      <h2 id="routesTitle">Выбор трассы</h2>
+      <div class="routeHeadTitle">
+        <span class="routeHeadSlash" aria-hidden="true">///</span>
+        <h2 id="routesTitle">ЛОКАЦИИ</h2>
+        <span class="routeHeadSub">Выберите сектор для вылета</span>
+      </div>
       <div class="row">
         <button type="button" id="recordsBtn">Рекорды</button>
         <button id="routesClose" aria-label="Закрыть">×</button>
@@ -265,36 +269,98 @@
     </div>
     <div class="routeGrid">
       <div class="routeItem" style="--card:#ff4874;--card-deep:#a1224c">
-        <button type="button" class="routePickMain" id="pickorbit">
-          <span class="routeName">Орбита Кюгианун</span>
-          <small>Кольцевые гонки</small>
-        </button>
-        <div class="routeModes">
-          <button type="button" class="routeModeBtn" data-route="orbit" data-mode="15">Тестовый круг · 15 км</button>
-          <button type="button" class="routeModeBtn" data-route="orbit" data-mode="60">Полная орбита · 60 км</button>
+        <div class="routeItemInner">
+          <div class="routeIcon" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="16" cy="16" r="5"/>
+              <ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-24 16 16)"/>
+              <circle cx="25.5" cy="11.5" r="1.4" fill="currentColor" stroke="none"/>
+            </svg>
+          </div>
+          <div class="routeBody">
+            <button type="button" class="routePickMain" id="pickorbit">
+              <span class="routeName">Орбита Кюгианун</span>
+              <small>Кольцевые гонки</small>
+            </button>
+            <div class="routeModes">
+              <button type="button" class="routeModeBtn" data-route="orbit" data-mode="15">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><ellipse cx="8" cy="8" rx="6" ry="3.2"/></svg>
+                <span>Тестовый круг · 15 км</span>
+              </button>
+              <button type="button" class="routeModeBtn" data-route="orbit" data-mode="60">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><ellipse cx="8" cy="8" rx="6.5" ry="2.2"/></svg>
+                <span>Полная орбита · 60 км</span>
+              </button>
+            </div>
+          </div>
+          <span class="routeArrow" aria-hidden="true">›</span>
         </div>
       </div>
       <div class="routeItem" style="--card:#68fff1;--card-deep:#087d84">
-        <button type="button" class="routePickMain" id="pickstar">
-          <span class="routeName">Звездная трасса 435-4-3</span>
-          <small>Шоссе и развилка</small>
-        </button>
-        <div class="routeModes">
-          <button type="button" class="routeModeBtn" data-route="star" data-mode="40">Шоссе · 40 км</button>
-          <button type="button" class="routeModeBtn" data-route="star" data-mode="fork">Развилка 32</button>
+        <div class="routeItemInner">
+          <div class="routeIcon" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 27 12 5M27 27 20 5M16 7v4M16 14v4M16 21v5"/>
+            </svg>
+          </div>
+          <div class="routeBody">
+            <button type="button" class="routePickMain" id="pickstar">
+              <span class="routeName">Звездная трасса 435-4-3</span>
+              <small>Шоссе и развилка</small>
+            </button>
+            <div class="routeModes">
+              <button type="button" class="routeModeBtn" data-route="star" data-mode="40">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 14 6 2M13 14 10 2M8 4v3M8 10v3"/></svg>
+                <span>Шоссе · 40 км</span>
+              </button>
+              <button type="button" class="routeModeBtn" data-route="star" data-mode="fork">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 14V8M8 8 3.5 3M8 8l4.5-5"/></svg>
+                <span>Развилка 32</span>
+              </button>
+            </div>
+          </div>
+          <span class="routeArrow" aria-hidden="true">›</span>
         </div>
       </div>
       <div class="routeItem" style="--card:#ffc448;--card-deep:#d47b08">
-        <button type="button" class="routePickMain" id="pickduel">
-          <span class="routeName">Янтарный рубеж</span>
-          <small>Дуэль 1 на 1 · Ас трассы</small>
-        </button>
-        <div class="routeModes">
-          <button type="button" class="routeModeBtn" data-route="duel" data-mode="19">Дуэль · 19 км</button>
+        <div class="routeItemInner">
+          <div class="routeIcon" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="16,3 22,12 19,27 13,27 10,12"/>
+              <polygon points="8,13 12,17 10,27 6,27 5,18"/>
+              <polygon points="24,13 27,18 26,27 22,27 20,17"/>
+            </svg>
+          </div>
+          <div class="routeBody">
+            <button type="button" class="routePickMain" id="pickduel">
+              <span class="routeName">Янтарный рубеж</span>
+              <small>Дуэль 1 на 1 · Ас трассы</small>
+            </button>
+            <div class="routeModes">
+              <button type="button" class="routeModeBtn" data-route="duel" data-mode="19">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 13 13 3M10 3h3v3M3 3l10 10M6 3H3v3"/></svg>
+                <span>Дуэль · 19 км</span>
+              </button>
+            </div>
+          </div>
+          <span class="routeArrow" aria-hidden="true">›</span>
         </div>
       </div>
-      <button style="--card:#a16ceb" disabled>Скоро</button>
-      <button style="--card:#418bff" disabled>Скоро</button>
+      <button class="routeSoonCard" style="--card:#a16ceb" disabled>
+        <span class="routeItemInner">
+          <span class="routeIcon" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="7" y="14" width="18" height="13" rx="2.5"/>
+              <path d="M11 14v-3.5a5 5 0 0 1 10 0V14"/>
+              <circle cx="16" cy="20.5" r="1.5" fill="currentColor" stroke="none"/>
+            </svg>
+          </span>
+          <span class="routeBody">
+            <span class="routeName">Скоро</span>
+            <small>Новая локация в разработке</small>
+          </span>
+        </span>
+      </button>
     </div>
   </dialog>
 
