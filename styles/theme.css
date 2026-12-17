@@ -17,8 +17,8 @@ body.starTheme {
 /* The base game controls the modal layout and show/hide behavior. */
 #panel:not(.finish){
   width:min(560px,94vw);
-  max-height:90dvh;
-  padding:clamp(27px,5vw,47px);
+  max-height:88dvh;
+  padding:clamp(22px,4.5vw,44px);
   background:var(--window-glass)!important;
   border:0!important;
   border-radius:0;
@@ -26,6 +26,11 @@ body.starTheme {
   backdrop-filter:blur(1.8px);
   -webkit-backdrop-filter:blur(1.8px);
   isolation:isolate;
+  overflow:hidden;
+}
+#panel:not(.finish)[open]{
+  display:flex;
+  flex-direction:column;
 }
 #panel:not(.finish)::before,
 #panel.finish #content::before{
@@ -41,9 +46,28 @@ body.starTheme {
   border-image-repeat:stretch;
 }
 #panel:not(.finish)>*{position:relative;z-index:1}
-#panel:not(.finish) #close{float:right;margin:-16px -14px 6px 12px;z-index:3}
-#panel:not(.finish) #content{min-width:0;position:relative;z-index:1}
-#panel:not(.finish) h2{margin-top:6px;overflow-wrap:anywhere}
+#panel:not(.finish) #close{
+  position:absolute;
+  right:clamp(12px,2.4vw,22px);
+  top:clamp(10px,2vw,18px);
+  float:none;
+  margin:0;
+  z-index:4;
+}
+#panel:not(.finish) #content{
+  min-width:0;
+  min-height:0;
+  flex:1 1 auto;
+  position:relative;
+  z-index:1;
+  overflow-y:auto;
+  overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  padding-right:4px;
+}
+#panel:not(.finish) h2{margin-top:6px;padding-right:34px;overflow-wrap:anywhere}
 #panel:not(.finish) .row{gap:8px}
 #panel:not(.finish) .specs div{border-bottom-color:#ffffff29}
 /* Finish remains full-screen; the results content receives the matching frame. */

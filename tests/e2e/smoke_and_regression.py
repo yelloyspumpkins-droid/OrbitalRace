@@ -741,6 +741,21 @@ def run_target_suite(browser, label: str, url: str):
             fleet_box = page.locator("#fleetToggle").bounding_box()
             intro_box = page.locator(".intro").bounding_box()
             assert fleet_box["y"] + fleet_box["height"] <= intro_box["y"], (vp_name, fleet_box, intro_box)
+            ship_box = page.locator(".shipLabel").bounding_box()
+            launch_box = page.locator(".launch").bounding_box()
+            assert ship_box["y"] + ship_box["height"] <= launch_box["y"] + 2, (vp_name, ship_box, launch_box)
+        if vp_name == "mobile_landscape":
+            page.click("#settingsToggle")
+            page.click("#openHelp")
+            scroll_info = page.evaluate("""() => {
+                const c = document.getElementById('content');
+                const cs = getComputedStyle(c);
+                const prev = c.scrollTop;
+                c.scrollTop = 40;
+                return { overflowY: cs.overflowY, scrollable: c.scrollHeight > c.clientHeight, scrolled: c.scrollTop > prev };
+            }""")
+            assert scroll_info["overflowY"] == "auto" and scroll_info["scrollable"] and scroll_info["scrolled"], scroll_info
+            page.click("#close")
 
         page.click("#start")
         page.wait_for_timeout(80)

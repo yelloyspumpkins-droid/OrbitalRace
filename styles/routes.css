@@ -19,8 +19,8 @@ body .brand{display:none}body:not(.inGarage) header{background:transparent;borde
 #sound,#cleanScreen{display:grid;place-items:center;width:38px;height:38px;padding:0;background:#13172077;border:0;border-radius:50%;color:white}
 #sound svg,#cleanScreen svg{width:18px;height:18px}#sound[aria-pressed=false] .waves,#sound[aria-pressed=true] .mute{display:none}
 .launch{background:rgba(62,8,28,.68)}.starTheme .launch{background:rgba(4,65,69,.68)}
-#routes{padding:0;overflow-y:auto;overscroll-behavior:contain;background:#131522}#routes[open]{display:block}
-.routeHead{height:clamp(56px,9dvh,84px);padding-inline:4vw}.routeHead h2{font-size:clamp(24px,4vw,44px);margin:0}
+#routes{padding:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#131522}#routes[open]{display:block}
+.routeHead{height:clamp(56px,9dvh,84px);padding-inline:max(4vw,env(safe-area-inset-left));gap:8px}.routeHead h2{font-size:clamp(22px,4vw,44px);margin:0}
 .routeGrid{display:flex;flex-direction:column;gap:0}.routeGrid button,.routeGrid button:disabled{flex:none;border:0;border-radius:0;min-height:max(96px,calc((100dvh - clamp(56px,9dvh,84px))/5));padding-inline:5vw;box-shadow:none}.routeGrid button:focus-visible{outline-offset:-4px}
 /* Route cards: genuine still frames from each playable track, with translucent panels. */
 .routeGrid button,.routeGrid button:disabled{
