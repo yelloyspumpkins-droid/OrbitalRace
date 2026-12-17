@@ -32,7 +32,9 @@ export function modal(html, closeable = true) {
                 ? 'pilotStats'
                 : html.includes('СВОДКА РЕКОРДОВ')
                   ? 'records'
-                  : 'system';
+                  : html.includes('ЗАЛ СЛАВЫ')
+                    ? 'hallOfFame'
+                    : 'system';
   $('content').innerHTML = html;
   $('close').hidden = !closeable;
   if (!$('panel').open) $('panel').showModal();
@@ -102,11 +104,22 @@ export function syncTheme(route) {
     route === 'star' ? 'Звездная трасса 435-4-3' : route === 'duel' ? 'Янтарный рубеж' : 'Орбита Кюгианун';
 }
 
+export function syncModeUi() {
+  const r = $('route').value;
+  const sel = $('mode');
+  const opt = sel.options[sel.selectedIndex];
+  if ($('modeSub') && opt) $('modeSub').textContent = opt.textContent;
+  document.querySelectorAll('.routeModeBtn').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.route === r && btn.dataset.mode === sel.value));
+  });
+}
+
 export function modeOptions() {
   const r = $('route').value;
   if (r === 'duel') {
     $('mode').innerHTML = '<option value="19">Дуэль 1 на 1 · 19 км</option>';
     $('mode').value = '19';
+    syncModeUi();
     return;
   }
   const star = r === 'star';
@@ -114,6 +127,7 @@ export function modeOptions() {
     ? '<option value="40">Шоссе · 40 км</option><option value="fork">Развилка 32</option>'
     : '<option value="15">15 км · Тестовый круг</option><option value="60">60 км · Полная орбита</option>';
   $('mode').value = star ? '40' : '15';
+  syncModeUi();
 }
 
 export function baseBaySlots() {

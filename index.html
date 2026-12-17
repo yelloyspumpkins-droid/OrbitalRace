@@ -55,25 +55,20 @@
           </svg>
           <span>Лайнлиды</span>
         </button>
-        <button type="button" data-page="shop" style="--i:4">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 9l2-5h14l2 5v3H3Zm2 3v8h14v-8m-10 8v-5h5v5"/>
-          </svg>
-          <span>Магазин</span>
-        </button>
-        <button type="button" data-page="ascend" style="--i:5">
+        <button type="button" data-page="ascend" style="--i:4">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m3 18 9-7 9 7M3 12l9-7 9 7"/>
           </svg>
           <span>Возвышение</span>
         </button>
-        <button type="button" data-page="missions" style="--i:6">
+        <button type="button" data-page="missions" style="--i:5">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
           </svg>
           <span>Задания</span>
         </button>
       </nav>
+      <button type="button" id="garageAscendBadge" class="ascendBadgeBtn" aria-label="Уровень возвышения" title="Возвышение"><span id="garageAscendLvl">1</span></button>
       <button id="settingsToggle" aria-label="Настройки" title="Настройки" aria-expanded="false" aria-controls="settingsMenu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
           <path d="M10 2h4l.7 3 2 .9 2.7-1.5 2.8 2.8-1.5 2.7.9 2 3 .7v4l-3 .7-.9 2 1.5 2.7-2.8 2.8-2.7-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.5-2.8-2.8 1.5-2.7-.9-2-3-.7v-4l3-.7.9-2-1.5-2.7 2.8-2.8 2.7 1.5 2-.9z" transform="translate(2 0) scale(.8)"/>
@@ -127,20 +122,34 @@
       <span class="eyebrow" id="bayId">ЛАЙНЛИД 01 / 03</span>
       <h2 id="modelName">САМОСБОР <i>MK.I</i></h2>
     </div>
-    <section class="launch">
-      <button id="routeCard" aria-haspopup="dialog">
+    <div class="baseLeftDock">
+      <button type="button" id="hallOfFameBtn" aria-label="Зал славы" title="Зал славы">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 4h12v4a6 6 0 0 1-12 0V4Z"/>
+          <path d="M6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3M12 14v5M8 20h8"/>
+        </svg>
+        <span id="hallBoxBadge" hidden></span>
+      </button>
+      <button type="button" id="garageShopBtn" aria-label="Магазин" title="Магазин">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 9l2-5h14l2 5v3H3Zm2 3v8h14v-8m-10 8v-5h5v5"/>
+        </svg>
+        <span>Магазин</span>
+      </button>
+    </div>
+    <div class="baseRightDock">
+      <button type="button" id="routeCard" aria-haspopup="dialog">
         <small class="launchCaption">ТРАССА</small>
         <strong id="routeTitle">Орбита Кюгианун</strong>
+        <span id="modeSub">15 км · Тестовый круг</span>
       </button>
-      <input type="hidden" id="route" value="orbit">
-      <label class="modeChooser">
-        <select id="mode" aria-label="Режим">
-          <option value="15">15 км · Тестовый круг</option>
-          <option value="60">60 км · Полная орбита</option>
-        </select>
-      </label>
-      <button class="primary" id="start">НА СТАРТ</button>
-    </section>
+      <button type="button" class="primary" id="start">ГОНКА</button>
+    </div>
+    <input type="hidden" id="route" value="orbit">
+    <select id="mode" aria-label="Режим" hidden>
+      <option value="15">15 км · Тестовый круг</option>
+      <option value="60">60 км · Полная орбита</option>
+    </select>
   </main>
 
   <div id="race" hidden>
@@ -252,18 +261,35 @@
       </div>
     </div>
     <div class="routeGrid">
-      <button id="pickorbit" style="--card:#ff2356">
-        <span class="routeName">Орбита Кюгианун</span>
-        <small>Кольцевые гонки</small>
-      </button>
-      <button id="pickstar" style="--card:#14d5c8">
-        <span class="routeName">Звездная трасса 435-4-3</span>
-        <small>Шоссе и развилка</small>
-      </button>
-      <button id="pickduel" style="--card:#e4ad32">
-        <span class="routeName">Янтарный рубеж</span>
-        <small>Дуэль 1 на 1 · Ас трассы</small>
-      </button>
+      <div class="routeItem" style="--card:#ff2356">
+        <button type="button" class="routePickMain" id="pickorbit">
+          <span class="routeName">Орбита Кюгианун</span>
+          <small>Кольцевые гонки</small>
+        </button>
+        <div class="routeModes">
+          <button type="button" class="routeModeBtn" data-route="orbit" data-mode="15">Тестовый круг · 15 км</button>
+          <button type="button" class="routeModeBtn" data-route="orbit" data-mode="60">Полная орбита · 60 км</button>
+        </div>
+      </div>
+      <div class="routeItem" style="--card:#14d5c8">
+        <button type="button" class="routePickMain" id="pickstar">
+          <span class="routeName">Звездная трасса 435-4-3</span>
+          <small>Шоссе и развилка</small>
+        </button>
+        <div class="routeModes">
+          <button type="button" class="routeModeBtn" data-route="star" data-mode="40">Шоссе · 40 км</button>
+          <button type="button" class="routeModeBtn" data-route="star" data-mode="fork">Развилка 32</button>
+        </div>
+      </div>
+      <div class="routeItem" style="--card:#e4ad32">
+        <button type="button" class="routePickMain" id="pickduel">
+          <span class="routeName">Янтарный рубеж</span>
+          <small>Дуэль 1 на 1 · Ас трассы</small>
+        </button>
+        <div class="routeModes">
+          <button type="button" class="routeModeBtn" data-route="duel" data-mode="19">Дуэль · 19 км</button>
+        </div>
+      </div>
       <button style="--card:#a16ceb" disabled>Скоро</button>
       <button style="--card:#418bff" disabled>Скоро</button>
     </div>

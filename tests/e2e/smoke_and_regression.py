@@ -119,12 +119,16 @@ def run_target_suite(browser, label: str, url: str):
 
     # 2. Fleet menu: Shop, Ascension (cyberpunk УРОВЕНЬ emblem + track), Missions, Pilot 3D portrait & ship specs
     assert page.locator("#pilotBadge").count() == 0
-    mode_box = page.locator("#mode").bounding_box()
+    route_box = page.locator("#routeCard").bounding_box()
     start_box = page.locator("#start").bounding_box()
-    assert abs((mode_box["y"] + mode_box["height"] / 2) - (start_box["y"] + start_box["height"] / 2)) < 4, (mode_box, start_box)
-    page.click("#fleetToggle")
-    assert not page.locator("#fleetMenu").is_hidden()
-    page.click('#fleetMenu button[data-page="shop"]')
+    shop_box = page.locator("#garageShopBtn").bounding_box()
+    hof_box = page.locator("#hallOfFameBtn").bounding_box()
+    asc_box = page.locator("#garageAscendBadge").bounding_box()
+    set_box = page.locator("#settingsToggle").bounding_box()
+    assert route_box["y"] + route_box["height"] <= start_box["y"] + 2, (route_box, start_box)
+    assert hof_box["y"] + hof_box["height"] <= shop_box["y"] + 2, (hof_box, shop_box)
+    assert asc_box["x"] + asc_box["width"] <= set_box["x"] + 2, (asc_box, set_box)
+    page.click("#garageShopBtn")
     assert page.locator("#panel").evaluate("p => p.open && p.classList.contains('shopModal')")
     assert "МАГАЗИН" in page.locator(".shopTop h2").inner_text()
     assert page.locator('#guideShelf .shopCard').count() == 3
@@ -289,8 +293,8 @@ def run_target_suite(browser, label: str, url: str):
     page.click("#routeCard")
     assert page.locator("#routes").evaluate("d => d.open")
     bg_check = page.evaluate("""() => ({
-        orbitBg: getComputedStyle(document.getElementById('pickorbit'), '::before').backgroundImage,
-        starBg: getComputedStyle(document.getElementById('pickstar'), '::before').backgroundImage,
+        orbitBg: getComputedStyle(document.getElementById('pickorbit').closest('.routeItem'), '::before').backgroundImage,
+        starBg: getComputedStyle(document.getElementById('pickstar').closest('.routeItem'), '::before').backgroundImage,
     })""")
     assert "url(" in bg_check["orbitBg"] and bg_check["orbitBg"] != "none", bg_check
     assert "url(" in bg_check["starBg"] and bg_check["starBg"] != "none", bg_check
@@ -315,7 +319,8 @@ def run_target_suite(browser, label: str, url: str):
     print(f"  [PASS] {label}: route picker scenic previews & theme switching")
 
     # 5. Orbit 15 km race: starting grid, settings menu, free steering, barrier explosion, pause/resume, spamFinish
-    page.select_option("#mode", "15")
+    page.click("#routeCard")
+    page.click('.routeModeBtn[data-route="orbit"][data-mode="15"]')
     page.click("#start")
     assert page.locator("#garage").is_hidden()
     assert not page.locator("#race").is_hidden()
@@ -575,7 +580,8 @@ def run_target_suite(browser, label: str, url: str):
     print(f"  [PASS] {label}: Orbit 15km full gameplay, free steering, barrier 20% slowdown, defeat modal, checkpoint/resume & spamFinish")
 
     # 6. Orbit 60 km
-    page.select_option("#mode", "60")
+    page.click("#routeCard")
+    page.click('.routeModeBtn[data-route="orbit"][data-mode="60"]')
     page.click("#start")
     assert page.evaluate("window.__ORBITAL_RACE__.state.race.length") == 60000
     assert page.evaluate("window.__ORBITAL_RACE__.state.race.fields.length") == 0
@@ -585,8 +591,7 @@ def run_target_suite(browser, label: str, url: str):
 
     # 7. Star Highway 40 km & Fork 32 (arrivalFinish on both branches)
     page.click("#routeCard")
-    page.click("#pickstar")
-    page.select_option("#mode", "40")
+    page.click('.routeModeBtn[data-route="star"][data-mode="40"]')
     page.click("#start")
     assert page.evaluate("window.__ORBITAL_RACE__.state.race.kind") == "highway"
     assert page.evaluate("window.__ORBITAL_RACE__.state.race.length") == 40000
@@ -672,7 +677,8 @@ def run_target_suite(browser, label: str, url: str):
     assert "Вы прибыли в пункт назначения" in highway_finish["text"], highway_finish
     page.click("#back")
 
-    page.select_option("#mode", "fork")
+    page.click("#routeCard")
+    page.click('.routeModeBtn[data-route="star"][data-mode="fork"]')
     page.click("#start")
     page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
@@ -732,7 +738,7 @@ def run_target_suite(browser, label: str, url: str):
         page.wait_for_timeout(120)
         overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
         assert not overflow, f"Horizontal overflow on {vp_name} ({w}x{h})"
-        for sel in ["#routeCard", "#mode", "#start", "#fleetToggle", "#settingsToggle"]:
+        for sel in ["#routeCard", "#start", "#garageShopBtn", "#hallOfFameBtn", "#garageAscendBadge", "#fleetToggle", "#settingsToggle"]:
             box = page.locator(sel).bounding_box()
             assert box and box["width"] > 20 and box["height"] > 20, f"Bad box for {sel} on {vp_name}: {box}"
             assert box["x"] >= -1 and box["x"] + box["width"] <= w + 2, f"{sel} clipped horizontally on {vp_name}: {box}"
@@ -742,8 +748,9 @@ def run_target_suite(browser, label: str, url: str):
             intro_box = page.locator(".intro").bounding_box()
             assert fleet_box["y"] + fleet_box["height"] <= intro_box["y"], (vp_name, fleet_box, intro_box)
             ship_box = page.locator(".shipLabel").bounding_box()
-            launch_box = page.locator(".launch").bounding_box()
-            assert ship_box["y"] + ship_box["height"] <= launch_box["y"] + 2, (vp_name, ship_box, launch_box)
+            right_dock = page.locator(".baseRightDock").bounding_box()
+            if vp_name == "mobile_portrait":
+                assert ship_box["y"] + ship_box["height"] <= right_dock["y"] + 2, (vp_name, ship_box, right_dock)
             page.click("#settingsToggle")
             menu_box = page.locator("#settingsMenu").bounding_box()
             last_btn_box = page.locator("#saveTransferBtn").bounding_box()
@@ -763,8 +770,7 @@ def run_target_suite(browser, label: str, url: str):
             }""")
             assert scroll_info["overflowY"] == "auto" and scroll_info["scrollable"] and scroll_info["scrolled"], scroll_info
             page.click("#close")
-            page.click("#fleetToggle")
-            page.click('#fleetMenu button[data-page="shop"]')
+            page.click("#garageShopBtn")
             shop_fit = page.evaluate("""() => {
                 const card = document.querySelector('.shopCard').getBoundingClientRect();
                 const btn = document.querySelector('.shopBuyBtn').getBoundingClientRect();
@@ -834,7 +840,19 @@ def run_target_suite(browser, label: str, url: str):
     assert duel_state["rearMirrorVisible"], duel_state
     page.click("#pause")
     page.click("#back")
-    print(f"  [PASS] {label}: duel route, track records modal, and rearMirror/gateFlash state")
+    page.click("#garageAscendBadge")
+    assert page.locator("#panel").evaluate("p => p.open && p.classList.contains('ascendModal')")
+    page.click("#ascendBack")
+    page.evaluate("""() => {
+        const api = window.__ORBITAL_RACE__;
+        api.laintWallet.stats.orbitBoxes = 1;
+    }""")
+    page.click("#hallOfFameBtn")
+    assert "ЗАЛ СЛАВЫ" in page.locator("#content").inner_text()
+    page.click("#openOrbitBox")
+    assert page.locator(".hallDropBanner").is_visible()
+    page.click("#close")
+    print(f"  [PASS] {label}: duel route, track records, Hall of Fame boxes, ascend badge, and rearMirror")
 
     assert not bad_responses, f"HTTP errors in {label}: {bad_responses}"
     assert not page_errors, f"Page errors in {label}: {page_errors}"

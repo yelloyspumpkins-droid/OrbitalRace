@@ -26,6 +26,7 @@ import {
   laintReward,
   purchaseGuide,
   studyGuide,
+  openRewardBox,
 } from '../../src/game/economy.js';
 import {
   playerProfile,
@@ -549,6 +550,27 @@ test('60 km Orbit ion wind zones and duel laintReward', () => {
   assert.equal(sx0, 0);
   assert.equal(sy0, 0);
   assert.ok(sx1 !== sx2 && sy1 !== sy2);
+
+  const prevBal = laintWallet.balance;
+  const prevKeys = laintWallet.hangarKeys;
+  const prevOrbitBoxes = laintWallet.stats.orbitBoxes;
+  const prevDuelBoxes = laintWallet.stats.duelBoxes;
+  try {
+    laintWallet.stats.orbitBoxes = 1;
+    laintWallet.stats.duelBoxes = 1;
+    const rCurrency = openRewardBox('orbit', () => 0.75);
+    assert.equal(rCurrency.kind, 'laints');
+    assert.ok(laintWallet.balance > prevBal);
+    const rKey = openRewardBox('duel', () => 0.02);
+    assert.equal(rKey.kind, 'key');
+    assert.equal(laintWallet.hangarKeys, prevKeys + 1);
+    assert.equal(openRewardBox('duel'), null);
+  } finally {
+    laintWallet.balance = prevBal;
+    laintWallet.hangarKeys = prevKeys;
+    laintWallet.stats.orbitBoxes = prevOrbitBoxes;
+    laintWallet.stats.duelBoxes = prevDuelBoxes;
+  }
 });
 
 

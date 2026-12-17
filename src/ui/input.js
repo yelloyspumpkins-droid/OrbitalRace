@@ -15,12 +15,13 @@ import {
   releaseBrake,
   syncTheme,
   modeOptions,
+  syncModeUi,
   selectBay,
   currentBaseBayId,
   focusBaseOnBay,
 } from './dom.js';
 import { laintWallet } from '../game/economy.js';
-import { tuning, pause, help, showGuideShop, showAscension, showMissions, showSaveTransfer, showHangarMap, showTrackRecords } from './dialogs.js';
+import { tuning, pause, help, showGuideShop, showAscension, showMissions, showSaveTransfer, showHangarMap, showTrackRecords, showHallOfFame } from './dialogs.js';
 
 const SENS_LEVELS = [
   { val: 0.7, label: '70% (плавная)' },
@@ -44,8 +45,14 @@ export function bindInputs() {
   $('prevShip').onclick = () => selectBay(-1);
   $('nextShip').onclick = () => selectBay(1);
 
-  $('routeCard').onclick = () => $('routes').showModal();
+  $('routeCard').onclick = () => {
+    syncModeUi();
+    $('routes').showModal();
+  };
   $('routesClose').onclick = () => $('routes').close();
+  if ($('garageShopBtn')) $('garageShopBtn').onclick = () => showGuideShop();
+  if ($('hallOfFameBtn')) $('hallOfFameBtn').onclick = () => showHallOfFame();
+  if ($('garageAscendBadge')) $('garageAscendBadge').onclick = () => showAscension();
   if ($('recordsBtn')) {
     $('recordsBtn').onclick = () => {
       $('routes').close();
@@ -61,6 +68,19 @@ export function bindInputs() {
       $('routes').close();
     };
   }
+  document.querySelectorAll('.routeModeBtn').forEach((btn) => {
+    btn.onclick = () => {
+      const route = btn.dataset.route;
+      const mode = btn.dataset.mode;
+      if ($('route').value !== route) {
+        syncTheme(route);
+        modeOptions();
+      }
+      $('mode').value = mode;
+      syncModeUi();
+      $('routes').close();
+    };
+  });
 
   $('fleetToggle').onclick = () => {
     const open = $('fleetMenu').hidden;

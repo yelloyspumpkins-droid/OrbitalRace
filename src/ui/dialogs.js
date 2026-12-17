@@ -34,6 +34,7 @@ import {
   purchaseGuide,
   studyGuide,
   awardLaints,
+  openRewardBox,
 } from '../game/economy.js';
 import { $, modal, hideDialog, closeSettings, setCleanScreen, releaseGas, currentBaseBayId, focusBaseOnBay } from './dom.js';
 import { snap, restartRace, garage, assignRivalNames } from '../game/simulation.js';
@@ -1398,4 +1399,53 @@ export function showTrackRecords() {
       body +
       '</dl>'
   );
+}
+
+export function showHallOfFame(lastDrop = null) {
+  const st = laintWallet.stats || {};
+  const orbitBoxes = st.orbitBoxes || 0;
+  const duelBoxes = st.duelBoxes || 0;
+  const dropBanner = lastDrop
+    ? '<div class="hallDropBanner"><strong>' + lastDrop.title + '</strong><small>' + lastDrop.detail + '</small></div>'
+    : '';
+  modal(
+    '<small>ЗАЛ СЛАВЫ</small><h2>Победы и трофеи</h2>' +
+      dropBanner +
+      '<dl class="specs">' +
+      '<div><dt>1 место · Орбита Кюгианун</dt><dd>' + (st.orbitWins || 0) + '</dd></div>' +
+      '<div><dt>Победы · Янтарный рубеж</dt><dd>' + (st.duelWins || 0) + '</dd></div>' +
+      '<div><dt>Финиши · Звёздная трасса</dt><dd>' + (st.starFinishes || 0) + '</dd></div>' +
+      '<div><dt>Всего побед / заездов</dt><dd>' + (st.wins || 0) + ' / ' + (st.races || 0) + '</dd></div>' +
+      '</dl>' +
+      '<div class="hallBoxes">' +
+      '<div class="hallBoxCard">' +
+      '<div class="hallBoxInfo"><strong>Бокс Орбиты Кюгианун</strong><small>Выдаётся за 1 место на Орбите · Доступно: ' + orbitBoxes + '</small></div>' +
+      '<button type="button" class="primary" id="openOrbitBox"' + (orbitBoxes > 0 ? '' : ' disabled') + '>Открыть</button>' +
+      '</div>' +
+      '<div class="hallBoxCard">' +
+      '<div class="hallBoxInfo"><strong>Бокс Янтарного рубежа</strong><small>Выдаётся за победу в дуэли · Доступно: ' + duelBoxes + '</small></div>' +
+      '<button type="button" class="primary" id="openDuelBox"' + (duelBoxes > 0 ? '' : ' disabled') + '>Открыть</button>' +
+      '</div>' +
+      '</div>'
+  );
+  const oBtn = $('openOrbitBox');
+  if (oBtn) {
+    oBtn.onclick = () => {
+      const reward = openRewardBox('orbit');
+      if (reward) {
+        playPurchaseSfx();
+        showHallOfFame(reward);
+      }
+    };
+  }
+  const dBtn = $('openDuelBox');
+  if (dBtn) {
+    dBtn.onclick = () => {
+      const reward = openRewardBox('duel');
+      if (reward) {
+        playPurchaseSfx();
+        showHallOfFame(reward);
+      }
+    };
+  }
 }

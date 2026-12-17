@@ -63,6 +63,12 @@ function createWallet(stored = read('laintWallet', null)) {
   wallet.stats = {
     races: validCount(st.races),
     wins: validCount(st.wins),
+    orbitWins: validCount(st.orbitWins),
+    duelWins: validCount(st.duelWins),
+    starFinishes: validCount(st.starFinishes),
+    orbitBoxes: validCount(st.orbitBoxes),
+    duelBoxes: validCount(st.duelBoxes),
+    boxesOpened: validCount(st.boxesOpened),
     totalKm: Math.max(0, Number(st.totalKm) || 0),
     maxKmh: Math.max(0, Number(st.maxKmh) || 0),
     totalOvertakes: validCount(st.totalOvertakes),
@@ -292,7 +298,16 @@ export function awardRaceXp(race, rank, isNewRecord = false) {
 
   // Record career statistics
   laintWallet.stats.races++;
-  if (rank === 1 && race.kind !== 'fork') laintWallet.stats.wins++;
+  if (rank === 1 && race.kind !== 'fork' && race.kind !== 'highway') laintWallet.stats.wins++;
+  if (race.kind === 'orbit' && rank === 1) {
+    laintWallet.stats.orbitWins = (laintWallet.stats.orbitWins ?? 0) + 1;
+    laintWallet.stats.orbitBoxes = (laintWallet.stats.orbitBoxes ?? 0) + 1;
+  } else if (race.kind === 'duel' && rank === 1) {
+    laintWallet.stats.duelWins = (laintWallet.stats.duelWins ?? 0) + 1;
+    laintWallet.stats.duelBoxes = (laintWallet.stats.duelBoxes ?? 0) + 1;
+  } else if (race.kind === 'highway' || race.kind === 'fork') {
+    laintWallet.stats.starFinishes = (laintWallet.stats.starFinishes ?? 0) + 1;
+  }
   laintWallet.stats.totalKm = Number((laintWallet.stats.totalKm + (race.length || 0) / 1000).toFixed(1));
   laintWallet.stats.maxKmh = Math.max(laintWallet.stats.maxKmh, Math.round(race.maxKmh || 0));
   laintWallet.stats.totalOvertakes += race.overtakes ?? 0;
@@ -434,6 +449,52 @@ export function refreshLaints() {
     badge.hidden = keys <= 0;
     badge.textContent = keys > 0 ? 'Ключи: ' + keys : '';
   }
+  const ascLvl = document.getElementById('garageAscendLvl');
+  if (ascLvl) ascLvl.textContent = String(laintWallet.level || 1);
+  const boxBadge = document.getElementById('hallBoxBadge');
+  if (boxBadge) {
+    const totalBoxes = (laintWallet.stats?.orbitBoxes || 0) + (laintWallet.stats?.duelBoxes || 0);
+    boxBadge.hidden = totalBoxes <= 0;
+    boxBadge.textContent = totalBoxes > 0 ? String(totalBoxes) : '';
+  }
+}
+
+export function openRewardBox(boxType, rng = Math.random) {
+  const key = boxType === 'duel' ? 'duelBoxes' : 'orbitBoxes';
+  const count = laintWallet.stats?.[key] ?? 0;
+  if (count <= 0) return null;
+  laintWallet.stats[key] = count - 1;
+  laintWallet.stats.boxesOpened = (laintWallet.stats.boxesOpened ?? 0) + 1;
+
+  const roll = rng();
+  let reward;
+  const hasLockedBays = HANGAR_BAYS.some((b) => !laintWallet.unlockedBays?.includes(b.id));
+  const upgradeCandidates = SHIP_UPGRADES.filter((s) => (laintWallet.upgrades[s.key] ?? 0) < s.prices.length);
+
+  if (roll < 0.08 && hasLockedBays) {
+    laintWallet.hangarKeys = (laintWallet.hangarKeys ?? 0) + 1;
+    reward = { kind: 'key', title: 'Ключ от ангара', detail: 'Редкая награда · +1 ключ для открытия нового лайнлида' };
+  } else if (roll < 0.32) {
+    if (upgradeCandidates.length && (rng() < 0.5 || laintWallet.guides.length === 0)) {
+      const pick = upgradeCandidates[Math.floor(rng() * upgradeCandidates.length) % upgradeCandidates.length];
+      laintWallet.upgrades[pick.key] = (laintWallet.upgrades[pick.key] ?? 0) + 1;
+      reward = { kind: 'upgrade', title: 'Деталь: ' + pick.title, detail: 'Улучшение лайнлида установлено (+1 ур.)' };
+    } else {
+      const gi = Math.floor(rng() * REACTION_GUIDES.length) % REACTION_GUIDES.length;
+      laintWallet.guides[gi] = (laintWallet.guides[gi] ?? 0) + 1;
+      reward = { kind: 'guide', title: REACTION_GUIDES[gi].title, detail: 'Руководство пилота добавлено на склад' };
+    }
+  } else {
+    const base = boxType === 'duel' ? 180 : 140;
+    const span = boxType === 'duel' ? 220 : 190;
+    const amount = Math.round((base + rng() * span) / 10) * 10;
+    laintWallet.balance += amount;
+    reward = { kind: 'laints', title: '+' + amount + ' лайнтов', detail: 'Кредиты зачислены на баланс' };
+  }
+
+  save('laintWallet', laintWallet);
+  refreshLaints();
+  return reward;
 }
 
 export function purchaseGuide(i) {
