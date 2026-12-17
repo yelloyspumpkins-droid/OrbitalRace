@@ -99,7 +99,7 @@ export function activate() {
   closeSettings();
   setCleanScreen(false);
   document.body.classList.add('raceDisplay');
-  syncTheme(state.race.kind === 'orbit' ? 'orbit' : 'star');
+  syncTheme(state.race.kind === 'orbit' ? 'orbit' : state.race.kind === 'duel' ? 'duel' : 'star');
   document.body.classList.remove('inGarage');
   hideDialog();
   state.race.fields ??= makeFields(state.race.length);
