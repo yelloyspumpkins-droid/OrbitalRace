@@ -79,7 +79,7 @@ def run_target_suite(browser, label: str, url: str):
     assert page.locator("#laintBalance").inner_text().strip() == "100"
     assert_canvas_non_blank(page)
     no_copy = page.evaluate("""() => {
-        const sels = ['body', 'h1', '#bayStatus', '#routeTitle', '#laintBalance'];
+        const sels = ['body', 'h1', '#bayStatus', '#routeCard', '#modeSub', '#laintBalance'];
         const userSelects = sels.map(s => getComputedStyle(document.querySelector(s)).userSelect);
         const selEv = new Event('selectstart', { cancelable: true });
         const copyEv = new Event('copy', { cancelable: true });
@@ -126,8 +126,11 @@ def run_target_suite(browser, label: str, url: str):
     asc_box = page.locator("#garageAscendBadge").bounding_box()
     set_box = page.locator("#settingsToggle").bounding_box()
     assert route_box["y"] + route_box["height"] <= start_box["y"] + 2, (route_box, start_box)
+    assert start_box["width"] > route_box["width"] and start_box["height"] > route_box["height"], (route_box, start_box)
+    assert page.locator("#routeCard").inner_text().strip() == "ТРАССА"
     assert hof_box["y"] + hof_box["height"] <= shop_box["y"] + 2, (hof_box, shop_box)
     assert asc_box["x"] + asc_box["width"] <= set_box["x"] + 2, (asc_box, set_box)
+    assert page.locator(".routeItem.isActiveRoute #pickorbit").count() == 1
     page.click("#garageShopBtn")
     assert page.locator("#panel").evaluate("p => p.open && p.classList.contains('shopModal')")
     assert "МАГАЗИН" in page.locator(".shopTop h2").inner_text()
