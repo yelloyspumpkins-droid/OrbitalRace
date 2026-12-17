@@ -35,15 +35,15 @@ export function buildRoom() {
           panel(roomSurfaces, doorX + 0.16, 0.16 + k * 0.72, doorW - 0.32, 0.62, ROOM_HALF - 0.10, '#38373a');
         }
       }
-      panel(pillarSurfaces, x + 2.8, 8.95, 3.4, 0.075, ROOM_HALF - 0.035, '#bcbcab');
+      panel(pillarSurfaces, x + 0.68, 8.95, 8.32, 0.085, ROOM_HALF - 0.035, '#bcbcab');
     }
     if (side % 2 === 0) {
-      // Panoramic space window spanning the upper half above the 3 entrance doors.
+      // Panoramic space window in the upper half above the horizontal LED strip.
       const wx0 = -17.9;
       const wx1 = 8.9;
-      const wy0 = 5.05;
-      const wy1 = 15.6;
-      panel(roomSurfaces, wx0 - 0.25, wy0 - 0.22, wx1 - wx0 + 0.5, 0.26, ROOM_HALF - 0.06, '#0c0d12');
+      const wy0 = 9.05;
+      const wy1 = 18.5;
+      panel(roomSurfaces, wx0 - 0.25, wy0 - 0.22, wx1 - wx0 + 0.5, 0.24, ROOM_HALF - 0.06, '#0c0d12');
       panel(roomSurfaces, wx0 - 0.25, wy1 - 0.04, wx1 - wx0 + 0.5, 0.28, ROOM_HALF - 0.06, '#0c0d12');
       windowQuads.push([[wx0, wy0, ROOM_HALF - 0.04], [wx1, wy0, ROOM_HALF - 0.04], [wx1, wy1, ROOM_HALF - 0.04], [wx0, wy1, ROOM_HALF - 0.04]].map(point));
     }
