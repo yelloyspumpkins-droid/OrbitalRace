@@ -94,6 +94,7 @@ export function drawHangar() {
     ctx.drawImage(roomCache, 0, 0, W, H);
     return;
   }
+  ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = lights.dark;
   ctx.fillRect(0, 0, W, H);
   const paintMap = {
@@ -126,8 +127,12 @@ export function drawHangar() {
   }
   for (const { points, color } of freightSurfaces) poly(points, color);
   paint();
-  roomCache.width = canvas.width;
-  roomCache.height = canvas.height;
+  if (roomCache.width !== canvas.width || roomCache.height !== canvas.height) {
+    roomCache.width = canvas.width;
+    roomCache.height = canvas.height;
+  } else {
+    roomCache.getContext('2d').clearRect(0, 0, roomCache.width, roomCache.height);
+  }
   roomCache.getContext('2d').drawImage(canvas, 0, 0);
   roomKey = key;
 }

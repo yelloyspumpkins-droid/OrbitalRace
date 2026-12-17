@@ -756,6 +756,21 @@ def run_target_suite(browser, label: str, url: str):
             }""")
             assert scroll_info["overflowY"] == "auto" and scroll_info["scrollable"] and scroll_info["scrolled"], scroll_info
             page.click("#close")
+            page.click("#fleetToggle")
+            page.click('#fleetMenu button[data-page="shop"]')
+            shop_fit = page.evaluate("""() => {
+                const card = document.querySelector('.shopCard').getBoundingClientRect();
+                const btn = document.querySelector('.shopBuyBtn').getBoundingClientRect();
+                return {
+                    cardBottom: card.bottom,
+                    btnBottom: btn.bottom,
+                    vh: window.innerHeight,
+                    fitsCard: btn.bottom <= card.bottom + 1,
+                    fitsViewport: btn.bottom <= window.innerHeight + 1,
+                };
+            }""")
+            assert shop_fit["fitsCard"] and shop_fit["fitsViewport"], shop_fit
+            page.click("#shopBack")
 
         page.click("#start")
         page.wait_for_timeout(80)

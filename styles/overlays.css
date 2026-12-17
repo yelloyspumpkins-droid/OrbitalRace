@@ -429,17 +429,17 @@ body.duelTheme{
 .shopTabs button[aria-pressed=true]{background:linear-gradient(180deg,color-mix(in srgb,var(--ui-accent) 72%,transparent),var(--ui-accent-deep));border-color:var(--ui-accent);color:#fff;box-shadow:0 0 18px color-mix(in srgb,var(--ui-accent) 45%,transparent)}
 .shopTabs button:disabled{opacity:.42;cursor:default;color:#94a3b8;background:rgba(10,14,22,.28)}
 .shopRail{flex:1;min-width:0;display:flex;align-items:center;gap:clamp(14px,2.2vw,24px);padding:clamp(14px,2.6vw,28px);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
-.shopCard{flex:none;width:clamp(250px,36vw,370px);height:min(100%,clamp(330px,68vh,470px));display:flex;flex-direction:column;justify-content:space-between;padding:clamp(12px,1.7vw,20px);border-radius:10px;border:1.5px solid var(--ui-border);background:radial-gradient(circle at 50% 42%,var(--ui-card-a),var(--ui-card-b) 78%);box-shadow:0 10px 30px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.16);scroll-snap-align:start}
-.shopCardHead{text-align:center}
+.shopCard{flex:none;width:clamp(250px,36vw,370px);height:min(100%,clamp(330px,68vh,470px));display:flex;flex-direction:column;justify-content:space-between;gap:6px;padding:clamp(12px,1.7vw,20px);border-radius:10px;border:1.5px solid var(--ui-border);background:radial-gradient(circle at 50% 42%,var(--ui-card-a),var(--ui-card-b) 78%);box-shadow:0 10px 30px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.16);scroll-snap-align:start;overflow:hidden}
+.shopCardHead{flex:none;text-align:center}
 .shopCardHead h3{margin:0 0 6px;font:900 clamp(16px,2vw,22px)/1.12 Arial,sans-serif;text-transform:uppercase;letter-spacing:.03em;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.75)}
 .shopCardHead p{margin:0;font:600 clamp(11px,1.3vw,13.5px)/1.25 monospace;color:color-mix(in srgb,var(--ui-accent) 68%,#fff)}
-.shopCardArt{flex:0 0 auto;width:78%;max-width:236px;aspect-ratio:4/3;margin:auto;border-radius:10px;background-color:rgba(6,10,18,.68);background-size:contain;background-repeat:no-repeat;background-position:center;border:1px solid var(--ui-border);box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 0 18px rgba(2,6,18,.45)}
-.shopCardArt.art-engine,.shopCardArt.art-booster,.shopCardArt.art-thrusters,.shopCardArt.art-guide{width:94%;max-width:296px;aspect-ratio:8/7;background-color:transparent;border:0;border-radius:0;box-shadow:none}
+.shopCardArt{flex:1 1 0;min-height:0;width:78%;max-width:236px;margin:0 auto;border-radius:10px;background-color:rgba(6,10,18,.68);background-size:contain;background-repeat:no-repeat;background-position:center;border:1px solid var(--ui-border);box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 0 18px rgba(2,6,18,.45)}
+.shopCardArt.art-engine,.shopCardArt.art-booster,.shopCardArt.art-thrusters,.shopCardArt.art-guide{width:94%;max-width:296px;background-color:transparent;border:0;border-radius:0;box-shadow:none}
 .shopCardArt.art-engine{background-image:url("../assets/images/shop-engine.png")}
 .shopCardArt.art-booster{background-image:url("../assets/images/shop-booster.png")}
 .shopCardArt.art-thrusters{background-image:url("../assets/images/shop-thrusters.png")}
 .shopCardArt.art-guide{background-image:url("../assets/images/shop-guide.png")}
-.shopCardFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--ui-border)}
+.shopCardFoot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--ui-border)}
 .shopCardMeta{font:700 12px/1.2 monospace;color:#dbe4ef}
 .shopBuyBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:112px;padding:10px 18px;border-radius:6px;border:1.5px solid var(--asc-contrast-hi);background:linear-gradient(180deg,var(--asc-contrast),color-mix(in srgb,var(--asc-contrast) 55%,#080a12));color:#fff;font:900 15px/1 monospace;letter-spacing:.04em;text-shadow:0 1px 2px rgba(0,0,0,.5);box-shadow:0 4px 14px var(--asc-contrast-soft);cursor:pointer}
 .shopBuyBtn:hover:not(:disabled){filter:brightness(1.1)}
@@ -473,7 +473,8 @@ body.duelTheme{
 .ascendTrackWrap{width:100%;padding:14px 0;background:linear-gradient(180deg,transparent,var(--ui-bar),transparent);border-top:1px solid var(--ui-border);border-bottom:1px solid var(--asc-contrast-soft)}
 .ascendTrack{display:flex;align-items:flex-start;padding:28px clamp(24px,8vw,90px) 20px;overflow-x:auto;overflow-y:visible;-webkit-overflow-scrolling:touch}
 .ascendNode{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 26px}
-.ascendNode::before,.ascendNode::after{content:"";position:absolute;top:55px;height:2px;width:26px;background:linear-gradient(90deg,var(--ui-border),var(--asc-contrast-line))}
+.ascendNode::before,.ascendNode::after{content:"";position:absolute;top:55px;height:2px;width:calc(50% - 55px);background:linear-gradient(90deg,var(--ui-border),var(--asc-contrast-line))}
+.ascendNode.isCurrent::before,.ascendNode.isCurrent::after{width:calc(50% - 69px)}
 .ascendNode::before{left:0}
 .ascendNode::after{right:0}
 .ascendNode:first-child::before{display:none}
@@ -511,7 +512,7 @@ body.duelTheme{
 .contractHead b{font:800 13px/1.2 Arial,sans-serif;color:#fff}
 .contractHead span{font:800 11px/1 monospace;color:var(--asc-contrast-hi)}
 .contractBox small{font:11px/1.25 monospace;color:#dbe4ef}
-.skinSwatch{flex:0 0 auto;width:78%;max-width:220px;aspect-ratio:4/3;margin:auto;border-radius:10px;border:1.5px solid var(--ui-border);box-shadow:0 8px 22px rgba(0,0,0,.42),inset 0 0 24px rgba(255,255,255,.18);display:grid;place-items:center;font:900 12px/1 monospace;letter-spacing:.14em;color:rgba(255,255,255,.88);text-shadow:0 2px 6px rgba(0,0,0,.85)}
+.skinSwatch{flex:1 1 0;min-height:0;width:82%;max-width:220px;max-height:150px;margin:0 auto;border-radius:10px;border:1.5px solid var(--ui-border);box-shadow:0 8px 22px rgba(0,0,0,.42),inset 0 0 24px rgba(255,255,255,.18);display:grid;place-items:center;font:900 12px/1 monospace;letter-spacing:.14em;color:rgba(255,255,255,.88);text-shadow:0 2px 6px rgba(0,0,0,.85)}
 .shopBuyBtn.isEquipped{border-color:var(--ui-accent);background:var(--ui-bar);color:var(--ui-accent);box-shadow:none}
 .ascendStats{width:min(860px,92vw);margin:0 auto;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 .ascendStatCard{padding:12px 14px;border-radius:8px;border:1px solid var(--ui-border);background:var(--ui-bar);display:grid;gap:6px}
@@ -603,7 +604,13 @@ body.duelTheme{
   .shipLabel{bottom:max(112px,29dvh)}
   #bayNav button{width:36px;height:48px;font-size:24px}
   #junction{top:18%;bottom:auto}
-  .shopCard{height:min(100%,260px);padding:10px}
+  .shopTop{padding:8px 12px}
+  .shopRail{padding:10px 14px;gap:12px}
+  .shopCard{height:100%;max-height:none;padding:8px 10px;gap:4px}
+  .shopCardHead h3{font-size:14px;margin-bottom:2px}
+  .shopCardHead p{font-size:10.5px}
+  .shopCardFoot{padding-top:6px}
+  .shopBuyBtn{padding:7px 12px;font-size:13px;min-width:92px}
   #panel:not(.finish){max-height:92dvh;padding:16px 24px}
 }
 
