@@ -17,7 +17,7 @@ export const state = {
 
   clock: 0,
   phase: 'garage',
-  yaw: -2.28,
+  yaw: -Math.PI,
   pitch: 0.35,
   zoom: 1,
   touched: false,

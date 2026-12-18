@@ -263,7 +263,7 @@ export function garage() {
   state.shipTilt = 0;
   $('garage').hidden = false;
   $('race').hidden = true;
-  state.yaw = -2.28;
+  state.yaw = -Math.PI;
   state.pitch = 0.35;
   state.zoom = 1;
   updateResume();

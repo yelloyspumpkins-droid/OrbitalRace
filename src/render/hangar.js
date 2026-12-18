@@ -244,7 +244,7 @@ export function pickCrew(x, y) {
 export function showroom() {
   const { W, H, yaw, pitch, zoom, ctx } = state;
   state.pickMeshes = [];
-  cameraAt([-0.85, 0.45, 0], (W / H < 0.85 ? 12.8 : 10.7) * zoom, yaw, pitch, W * 0.5, H * 0.5, Math.min(H * 1.03, W * 1.27));
+  cameraAt([-0.8, 0.5, 0], (W / H < 0.85 ? 12.8 : 10.7) * zoom, yaw, pitch, W * 0.5, H * 0.5, Math.min(H * 1.03, W * 1.27));
   drawHangar();
   const disc = Array.from({ length: 96 }, (_, i) => [5.2 * Math.cos((i * TAU) / 96), HANGAR_FLOOR, 5.2 * Math.sin((i * TAU) / 96)]);
   const deck = clipFace(disc);
@@ -285,7 +285,7 @@ export function showroom() {
     state.displayOffset = [lateral * Math.cos(yaw) - back * Math.sin(yaw), 0, lateral * Math.sin(yaw) + back * Math.cos(yaw)];
     if (slotBayId) {
       // Soft contact shadow and subtle under-glow on the turntable beneath the ship and pilot.
-      const pilotX = W / H < 0.85 ? -2.95 : -3.25;
+      const pilotX = W / H < 0.85 ? -2.75 : -3.05;
       for (const [sx, sz, rx, rz, alpha] of [
         [0, 0.15, 2.75, 3.65, 0.44],
         [pilotX, 0.25, 0.82, 0.78, 0.36],
@@ -340,7 +340,7 @@ export function showroom() {
       let pilotRect = null;
       if (pilotReady) {
         const bot = project([pilotX, HANGAR_FLOOR, 0.25]);
-        const top = project([pilotX, HANGAR_FLOOR + 2.65, 0.25]);
+        const top = project([pilotX, HANGAR_FLOOR + 3.45, 0.25]);
         if (bot && top) {
           const sh = Math.max(28, bot[1] - top[1]);
           const sw = sh * (pilotImg.naturalWidth / pilotImg.naturalHeight);
