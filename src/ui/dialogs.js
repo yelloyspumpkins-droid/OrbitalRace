@@ -327,7 +327,7 @@ function openPilotPreview() {
   const surface = document.createElement('canvas');
   surface.id = 'pilotPortrait';
   surface.tabIndex = 0;
-  surface.setAttribute('aria-label', 'Модель Rill. Вращение мышью, касанием или клавишами со стрелками.');
+  surface.setAttribute('aria-label', 'Портрет пилота Rill.');
   const content = $('content');
   const info = document.createElement('div');
   info.className = 'pilotInfo';
@@ -353,38 +353,7 @@ function openPilotPreview() {
   };
   actions.append(statsBtn, skins);
   content.append(info, surface, actions);
-  const view = (state.pilotView = { surface, angle: Math.PI - 0.22, tilt: 0.08, dirty: true });
-  function rotate(dx, dy) {
-    view.angle += dx;
-    view.tilt = clamp(view.tilt + dy, -0.55, 0.7);
-    view.dirty = true;
-  }
-  let drag = null;
-  surface.onpointerdown = (e) => {
-    if (drag || e.button !== 0) return;
-    surface.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  };
-  surface.onpointermove = (e) => {
-    if (!drag || drag.id !== e.pointerId) return;
-    rotate((e.clientX - drag.x) * 0.012, (e.clientY - drag.y) * 0.009);
-    drag.x = e.clientX;
-    drag.y = e.clientY;
-  };
-  surface.onpointerup =
-    surface.onpointercancel =
-    surface.onlostpointercapture =
-      (e) => {
-        if (drag?.id === e.pointerId) drag = null;
-      };
-  surface.onkeydown = (e) => {
-    const step = { ArrowLeft: [-0.16, 0], ArrowRight: [0.16, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key];
-    if (step) {
-      e.preventDefault();
-      e.stopPropagation();
-      rotate(...step);
-    }
-  };
+  state.pilotView = { surface, angle: Math.PI - 0.22, tilt: 0.08, dirty: true };
 }
 
 export function drawPilotPreview() {
@@ -401,6 +370,23 @@ export function drawPilotPreview() {
   const bw = Math.round(w * density);
   const bh = Math.round(h * density);
   if (!dirty && surface.width === bw && surface.height === bh) return;
+  const img = state.pilotSprite;
+  if (img && img.complete && img.naturalWidth) {
+    surface.width = bw;
+    surface.height = bh;
+    const g = surface.getContext('2d');
+    g.setTransform(density, 0, 0, density, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const pad = 10;
+    const availW = Math.max(1, w - pad * 2);
+    const availH = Math.max(1, h - pad * 2);
+    const sc = Math.min(availW / img.naturalWidth, availH / img.naturalHeight);
+    const dw = img.naturalWidth * sc;
+    const dh = img.naturalHeight * sc;
+    g.drawImage(img, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+    state.pilotView.dirty = false;
+    return;
+  }
   const saved = [
     state.ctx,
     state.W,

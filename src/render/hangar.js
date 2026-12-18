@@ -335,10 +335,34 @@ export function showroom() {
       ship(origin, 1, 0, 0, 0, slotBayId);
       crewSplit = state.faces.length;
       state.modelTransform = null;
-      pilot([pilotX, HANGAR_FLOOR, 0.25]);
+      const pilotImg = state.pilotSprite;
+      const pilotReady = Boolean(pilotImg && pilotImg.complete && pilotImg.naturalWidth);
+      let pilotRect = null;
+      if (pilotReady) {
+        const bot = project([pilotX, HANGAR_FLOOR, 0.25]);
+        const top = project([pilotX, HANGAR_FLOOR + 2.65, 0.25]);
+        if (bot && top) {
+          const sh = Math.max(28, bot[1] - top[1]);
+          const sw = sh * (pilotImg.naturalWidth / pilotImg.naturalHeight);
+          const rx = bot[0] - sw * 0.5;
+          const ry = bot[1] - sh;
+          pilotRect = [rx, ry, sw, sh, bot[2]];
+        }
+      } else {
+        pilot([pilotX, HANGAR_FLOOR, 0.25]);
+      }
       crewVisible = true;
       state.pickMeshes = state.faces.map((f, i) => ({ p: f.p, tab: i < crewSplit ? 'ship' : 'pilot' }));
+      if (pilotRect) {
+        const [rx, ry, sw, sh, pz] = pilotRect;
+        state.pickMeshes.push(
+          { p: [[rx, ry, pz], [rx + sw, ry, pz], [rx + sw, ry + sh, pz]], tab: 'pilot' },
+          { p: [[rx, ry, pz], [rx + sw, ry + sh, pz], [rx, ry + sh, pz]], tab: 'pilot' }
+        );
+      }
+      state._pilotRect = pilotRect;
     } else {
+      state._pilotRect = null;
       const height = cover((slot % 2) + 1);
       labels.push(project([state.displayOffset[0], HANGAR_FLOOR + height + 0.47, state.displayOffset[2]]));
     }
@@ -359,6 +383,15 @@ export function showroom() {
   }
   state.displayOffset = [0, 0, 0];
   paint();
+  if (crewVisible && state._pilotRect && state.pilotSprite?.complete) {
+    const [rx, ry, sw, sh] = state._pilotRect;
+    ctx.save();
+    if (state.hoverGlow.pilot > 0.01) {
+      ctx.filter = `brightness(${(1 + state.hoverGlow.pilot * 1.4).toFixed(2)}) drop-shadow(0 0 8px rgba(255,90,110,${(state.hoverGlow.pilot * 3).toFixed(2)}))`;
+    }
+    ctx.drawImage(state.pilotSprite, rx, ry, sw, sh);
+    ctx.restore();
+  }
   if (crewVisible) drawWireSparks();
   // Ambient floating hangar dust motes / sparks and upgrade-reactive thruster glow.
   ctx.save();

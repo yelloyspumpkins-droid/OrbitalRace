@@ -480,17 +480,9 @@ export function bindInputs() {
       const d = spacing();
       if (d > 2 && pinch > 2) state.zoom = clamp((state.zoom * pinch) / d, 0.72, 1.55);
       pinch = d;
-    } else if (!(state.prefs.lockRaceCam && state.phase === 'race')) {
-      const nextYaw = state.yaw + dx * 0.008;
-      state.yaw =
-        state.phase === 'garage'
-          ? clamp(nextYaw, -Math.PI * 1.38, -Math.PI * 0.62)
-          : nextYaw;
-      state.pitch = clamp(
-        state.pitch + dy * 0.006,
-        state.phase === 'garage' ? 0.30 : -1.43,
-        state.phase === 'garage' ? Math.PI * 0.5 : 1.43
-      );
+    } else if (state.phase !== 'garage' && !state.prefs.lockRaceCam) {
+      state.yaw += dx * 0.008;
+      state.pitch = clamp(state.pitch + dy * 0.006, -1.43, 1.43);
     }
   };
   canvas.onpointerup = (e) => {
