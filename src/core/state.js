@@ -14,7 +14,7 @@ export const state = {
   atlasPixels: null,
   rivalAtlasImages: [null, null, null],
   rivalAtlasPixels: [null, null, null],
-  modelTexImages: [null, null, null, null, null],
+  modelTexImages: [null, null, null, null, null, null],
 
   clock: 0,
   phase: 'garage',

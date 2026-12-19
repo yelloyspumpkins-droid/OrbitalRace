@@ -4,6 +4,7 @@ import { HANGAR_FLOOR, RIVAL_COLORS, getHangarBay } from '../data/constants.js';
 import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../data/hullMesh.js';
 import { pilotMeshRed, pilotMeshBlack } from '../data/pilotMesh.js';
 import { rivalMeshes } from '../data/rivalMeshes.js';
+import { ringSegmentMesh } from '../data/ringMesh.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
 import { clipFace, poly, lamp, tint, project, isOccluded } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
@@ -661,4 +662,18 @@ export function rivalShip(o, index, roll = 0, tilt = 0) {
   for (const side of [-1, 1]) {
     lamp(pt(side * 1.1, 0.12, -2.55));
   }
+}
+
+export function checkpointRingHalf(o, rightSide = false) {
+  state.meshes.push({
+    mesh: ringSegmentMesh,
+    origin: o,
+    scale: 1 / 1000,
+    roll: 0,
+    tilt: 0,
+    flipXZ: rightSide,
+    atlas: 9,
+    modelTransform: state.modelTransform,
+    displayOffset: [...state.displayOffset],
+  });
 }

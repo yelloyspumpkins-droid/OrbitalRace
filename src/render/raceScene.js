@@ -8,7 +8,7 @@ import { cameraAt, project, viewPoint, clipFace, poly, paint, line, isOccluded }
 import { drawSky } from './canvas.js';
 import { hull, box } from './primitives.js';
 import { equippedShipSkin } from '../game/economy.js';
-import { ship, rivalShip, drawWireSparks } from './models.js';
+import { ship, rivalShip, drawWireSparks, checkpointRingHalf } from './models.js';
 
 const wreckageCache = new WeakMap();
 
@@ -1594,6 +1594,25 @@ export function raceScene() {
   if (race.kind === 'orbit' || race.kind === 'duel') drawOrbitGuard();
   drawLaneLamps();
   if (race.kind === 'fork') drawForkSigns();
+  if (race.kind === 'highway' || race.kind === 'fork') {
+    const RING_STEP = 1200;
+    const firstRing = Math.max(1, Math.ceil((player.z - 60) / RING_STEP));
+    const lastRing = Math.floor((player.z + 800) / RING_STEP);
+    const isFork = race.kind === 'fork';
+    for (const branch of isFork ? ['large', 'small'] : ['large']) {
+      if (isFork && race.branch && branch !== race.branch && player.z >= FORK_AT + 1000) continue;
+      const end = isFork ? (branch === 'small' ? 15000 : 30000) : race.length;
+      for (let idx = firstRing; idx <= lastRing; idx++) {
+        const station = idx * RING_STEP;
+        if (station > end - 500) continue;
+        if (isFork && branch === 'small' && station < FORK_AT) continue;
+        const dz = station - player.z;
+        const at = (x) => (isFork ? forkPoint(x, -1.5, dz, branch) : ringPoint(x, -1.5, dz));
+        checkpointRingHalf(at(-14.5), false);
+        checkpointRingHalf(at(14.5), true);
+      }
+    }
+  }
   drawGate();
   drawBoostPads();
   drawFields();

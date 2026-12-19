@@ -13,6 +13,7 @@ export const MODEL_TEXTURE_URLS = [
   './assets/images/rival-blue.jpg',
   './assets/images/rival-green.jpg',
   './assets/images/rival-multi.jpg',
+  './assets/images/ring-segment.jpg',
 ];
 
 function loadAtlasImage(url, onReady) {

@@ -203,7 +203,7 @@ export function initMeshRenderer() {
   gl.bindTexture(gl.TEXTURE_2D, placeholder);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128]));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  const coatings = new Array(9).fill(null);
+  const coatings = new Array(10).fill(null);
   const ext = gl.getExtension('EXT_texture_filter_anisotropic');
   const maxAniso = ext ? Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 0;
   let data = new Float32Array(65536);
@@ -302,7 +302,7 @@ export function initMeshRenderer() {
       const invW2 = 2 / W;
       const invH2 = 2 / H;
       for (const entry of meshes) {
-        const { mesh, origin, scale, roll, tilt, atlas, modelTransform, displayOffset } = entry;
+        const { mesh, origin, scale, roll, tilt, flipXZ, atlas, modelTransform, displayOffset } = entry;
         if (!mesh) continue;
         if (atlas !== boundSlot) {
           flush();
@@ -336,6 +336,12 @@ export function initMeshRenderer() {
           let nx = norms[i3] / 127;
           let ny = norms[i3 + 1] / 127;
           let nz = norms[i3 + 2] / 127;
+          if (flipXZ) {
+            lx = -lx;
+            lz = -lz;
+            nx = -nx;
+            nz = -nz;
+          }
           if (hasRot) {
             const rx = lx * cr - ly * sr;
             const ry0 = lx * sr + ly * cr;
