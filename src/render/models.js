@@ -600,9 +600,9 @@ export function pilot(o) {
   const points = [];
   for (let i = 0; i < coords.length; i += 3) {
     points.push([
-      o[0] + (coords[i] / 10000) * 1.42,
-      o[1] + (coords[i + 1] / 10000) * 1.42,
-      o[2] + (coords[i + 2] / 10000) * 1.42,
+      o[0] + (coords[i] / 10000) * 1.95,
+      o[1] + (coords[i + 1] / 10000) * 1.95,
+      o[2] + (coords[i + 2] / 10000) * 1.95,
     ]);
   }
   for (const [a, b, c, color] of faces) {

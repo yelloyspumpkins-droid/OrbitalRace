@@ -426,7 +426,7 @@ export function drawPilotPreview() {
     state.glints = [];
     state.displayOffset = [0, 0, 0];
     state.modelTransform = null;
-    cameraAt([0, 1.39, 0], 6, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.73, w * 2.9));
+    cameraAt([0, 1.85, 0], 7.8, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.73, w * 2.9));
     pilot([0, 0, 0]);
     paint();
     state.pilotView.dirty = false;
