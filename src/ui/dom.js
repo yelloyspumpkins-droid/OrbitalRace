@@ -8,6 +8,8 @@ export const $ = (id) => document.getElementById(id);
 export function hideDialog() {
   state.finishFilm = null;
   state.hangarView = null;
+  state.shipView = null;
+  state.pilotView = null;
   if ($('panel').open) $('panel').close();
   $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal', 'hangarModal');
   $('panel').style.removeProperty('--finish-sky');

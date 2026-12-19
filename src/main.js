@@ -10,7 +10,7 @@ import { $, updateResume, focusBaseOnBay, syncTheme } from './ui/dom.js';
 import { hud } from './ui/hud.js';
 import { laintWallet, refreshLaints, purchaseGuide, studyGuide, reactionTicks, useHangarKey, grantXp } from './game/economy.js';
 import { startGame, tick, finish, hitField } from './game/simulation.js';
-import { tuning, pause, help, result, showGuideShop, showHangarMap, drawPilotPreview } from './ui/dialogs.js';
+import { tuning, pause, help, result, showGuideShop, showHangarMap, drawPilotPreview, drawShipPreview } from './ui/dialogs.js';
 import { bindInputs } from './ui/input.js';
 
 state.hooks.onResult = result;
@@ -52,6 +52,7 @@ function render(ms) {
   if (state.phase === 'garage') {
     showroom();
     drawPilotPreview();
+    drawShipPreview();
     drawHangarMap();
   } else if (state.phase === 'result' && state.race.kind === 'fork' && $('panel').classList.contains('arrivalFinish')) {
     // Dedicated destination arrival screen keeps the last frame behind the dialog.

@@ -35,11 +35,12 @@ import {
   studyGuide,
   awardLaints,
   openRewardBox,
+  equippedShipSkin,
 } from '../game/economy.js';
 import { $, modal, hideDialog, closeSettings, setCleanScreen, releaseGas, currentBaseBayId, focusBaseOnBay } from './dom.js';
 import { snap, restartRace, garage, assignRivalNames } from '../game/simulation.js';
 import { cameraAt, paint } from '../render/engine3d.js';
-import { pilot } from '../render/models.js';
+import { pilot, ship } from '../render/models.js';
 import { drawHangarMap, focusHangarBay, focusHangarSector, pickHangarBayAtClient, clampHangarCamera } from '../render/hangarMap.js';
 import { photographWinnerLinelead } from '../render/raceScene.js';
 import { playPurchaseSfx, playUiClickSfx, playLevelUpSfx } from '../audio/sound.js';
@@ -429,6 +430,150 @@ export function drawPilotPreview() {
     pilot([0, 0, 0]);
     paint();
     state.pilotView.dirty = false;
+  } finally {
+    [
+      state.ctx,
+      state.W,
+      state.H,
+      state.camera,
+      state.fx,
+      state.fy,
+      state.focal,
+      state.faces,
+      state.glints,
+      state.displayOffset,
+      state.modelTransform,
+    ] = saved;
+  }
+}
+
+function openShipShowcase(bayId) {
+  const content = $('content');
+  const info = document.createElement('div');
+  info.className = 'shipInfo';
+  while (content.firstChild) info.append(content.firstChild);
+
+  const modsCol = document.createElement('aside');
+  modsCol.className = 'shipModsCol';
+  modsCol.setAttribute('aria-label', 'Модификации лайнлида');
+  const skin = equippedShipSkin();
+  const modCards = [
+    ...SHIP_UPGRADES.map((spec) => {
+      const lvl = laintWallet.upgrades[spec.key] ?? 0;
+      const maxed = lvl >= spec.prices.length;
+      return (
+        '<button type="button" class="shipModCard" data-mod-tab="ship">' +
+        '<span class="shipModArt art-' +
+        spec.key +
+        '" aria-hidden="true"></span>' +
+        '<span class="shipModText"><strong>' +
+        spec.title +
+        '</strong><small>' +
+        spec.desc +
+        '</small><em>' +
+        (maxed ? 'МАКС' : 'Ур. ' + lvl + '/' + spec.prices.length) +
+        '</em></span></button>'
+      );
+    }),
+    '<button type="button" class="shipModCard" data-mod-tab="skins">' +
+      '<span class="shipModArt shipModSwatch" style="background:' +
+      skin.swatch +
+      '" aria-hidden="true"></span>' +
+      '<span class="shipModText"><strong>Покрытие</strong><small>' +
+      skin.title +
+      '</small><em>Скин корпуса</em></span></button>',
+  ];
+  modsCol.innerHTML = '<h3>Модификации</h3><div class="shipModsList">' + modCards.join('') + '</div>';
+  modsCol.onclick = (e) => {
+    const card = e.target.closest('[data-mod-tab]');
+    if (!card) return;
+    playUiClickSfx();
+    showGuideShop(card.dataset.modTab);
+  };
+
+  const surface = document.createElement('canvas');
+  surface.id = 'shipPortrait';
+  surface.tabIndex = 0;
+  surface.setAttribute('aria-label', 'Модель лайнлида. Вращение во все стороны мышью, касанием или клавишами со стрелками.');
+  const view = (state.shipView = { surface, bayId, angle: -Math.PI + 0.35, tilt: 0.28, dirty: true });
+  function rotate(dx, dy) {
+    view.angle += dx;
+    view.tilt = clamp(view.tilt + dy, -Math.PI * 0.48, Math.PI * 0.48);
+    view.dirty = true;
+  }
+  let drag = null;
+  surface.onpointerdown = (e) => {
+    if (drag || e.button !== 0) return;
+    surface.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  };
+  surface.onpointermove = (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    rotate((e.clientX - drag.x) * 0.012, (e.clientY - drag.y) * 0.01);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+  };
+  surface.onpointerup =
+    surface.onpointercancel =
+    surface.onlostpointercapture =
+      (e) => {
+        if (drag?.id === e.pointerId) drag = null;
+      };
+  surface.onkeydown = (e) => {
+    const step = { ArrowLeft: [-0.18, 0], ArrowRight: [0.18, 0], ArrowUp: [0, -0.14], ArrowDown: [0, 0.14] }[e.key];
+    if (step) {
+      e.preventDefault();
+      e.stopPropagation();
+      rotate(...step);
+    }
+  };
+
+  content.append(modsCol, surface, info);
+}
+
+export function drawShipPreview() {
+  if (!state.shipView) return;
+  const { surface, bayId, angle, tilt, dirty } = state.shipView;
+  if (!$('panel').open || !surface.isConnected) {
+    state.shipView = null;
+    return;
+  }
+  const w = surface.clientWidth;
+  const h = surface.clientHeight;
+  if (!w || !h) return;
+  const density = Math.min(devicePixelRatio || 1, 2);
+  const bw = Math.round(w * density);
+  const bh = Math.round(h * density);
+  if (!dirty && surface.width === bw && surface.height === bh) return;
+  const saved = [
+    state.ctx,
+    state.W,
+    state.H,
+    state.camera,
+    state.fx,
+    state.fy,
+    state.focal,
+    state.faces,
+    state.glints,
+    state.displayOffset,
+    state.modelTransform,
+  ];
+  try {
+    surface.width = bw;
+    surface.height = bh;
+    state.ctx = surface.getContext('2d');
+    state.ctx.setTransform(density, 0, 0, density, 0, 0);
+    state.W = w;
+    state.H = h;
+    state.faces = [];
+    state.glints = [];
+    state.displayOffset = [0, 0, 0];
+    const origin = [0, 0.35, 0];
+    state.modelTransform = { origin, scale: 1.24 };
+    cameraAt([0, 0.35, 0], 6.4, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.18, w * 1.18));
+    ship(origin, 1, 0, 0, 0, bayId);
+    paint();
+    state.shipView.dirty = false;
   } finally {
     [
       state.ctx,
@@ -1013,11 +1158,13 @@ export function tuning(tab = 'ship') {
         : '')
   );
   if (!shipTab) {
+    state.shipView = null;
     attachGuideInventory();
     openPilotPreview();
   } else {
     state.pilotView = null;
     attachShipStoreLink();
+    openShipShowcase(bayId);
   }
   $('st').onclick = () => tuning();
   $('pt').onclick = () => tuning('pilot');
