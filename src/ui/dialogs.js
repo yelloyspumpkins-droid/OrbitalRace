@@ -541,9 +541,9 @@ export function drawShipPreview() {
   const w = surface.clientWidth;
   const h = surface.clientHeight;
   if (!w || !h) return;
-  const density = Math.min(devicePixelRatio || 1, 2);
-  const bw = Math.round(w * density);
-  const bh = Math.round(h * density);
+  const density = Math.min(devicePixelRatio || 1, 1.5, 480 / Math.max(w, h));
+  const bw = Math.max(1, Math.round(w * density));
+  const bh = Math.max(1, Math.round(h * density));
   if (!dirty && surface.width === bw && surface.height === bh) return;
   const saved = [
     state.ctx,

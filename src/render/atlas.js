@@ -1,7 +1,6 @@
 import { state } from '../core/state.js';
 
 export const SHIP_ATLAS_URL = './assets/images/ship-atlas.png';
-export const PILOT_SPRITE_URL = './assets/images/pilot-rill.png';
 export const RIVAL_ATLAS_URLS = [
   './assets/images/rival-atlas-0.jpg',
   './assets/images/rival-atlas-1.jpg',
@@ -30,10 +29,4 @@ export function initShipAtlas() {
       state.rivalAtlasPixels[index] = pixels;
     });
   });
-  const pilotImg = new Image();
-  pilotImg.onload = () => {
-    if (state.pilotView) state.pilotView.dirty = true;
-  };
-  pilotImg.src = PILOT_SPRITE_URL;
-  state.pilotSprite = pilotImg;
 }

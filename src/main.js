@@ -50,7 +50,7 @@ function render(ms) {
   if (state.phase === 'countdown' && onStartingGrid()) updateGridFeed();
   drawSky();
   if (state.phase === 'garage') {
-    showroom();
+    if (!$('panel').open) showroom();
     drawPilotPreview();
     drawShipPreview();
     drawHangarMap();
