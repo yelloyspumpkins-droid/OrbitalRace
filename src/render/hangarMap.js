@@ -197,6 +197,7 @@ function getTopDownShipSprite(bayId) {
     state.W = size;
     state.H = size;
     state.faces = [];
+    state.meshes = [];
     state.glints = [];
     state.displayOffset = [0, 0, 0];
     state.modelTransform = null;

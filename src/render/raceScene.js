@@ -289,11 +289,13 @@ export function photographWinnerLinelead(botIndex, view = { a: -0.44, e: 0.65, d
   const oldFy = state.fy;
   const oldFocal = state.focal;
   const oldFaces = state.faces;
+  const oldMeshes = state.meshes;
   const oldGlints = state.glints;
   const oldOffset = state.displayOffset;
   const { ctx, canvas, W, H } = state;
   try {
     state.faces = [];
+    state.meshes = [];
     state.glints = [];
     state.displayOffset = [0, 0, 0];
     ctx.save();
@@ -350,6 +352,7 @@ export function photographWinnerLinelead(botIndex, view = { a: -0.44, e: 0.65, d
     state.fy = oldFy;
     state.focal = oldFocal;
     state.faces = oldFaces;
+    state.meshes = oldMeshes;
     state.glints = oldGlints;
     state.displayOffset = oldOffset;
   }
@@ -1499,6 +1502,7 @@ function drawRearMirror() {
     state.W = W;
     state.H = H;
     state.faces = [];
+    state.meshes = [];
     state.glints = [];
     state.yaw = Math.PI;
     state.pitch = 0.06;

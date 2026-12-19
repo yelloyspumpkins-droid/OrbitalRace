@@ -14,6 +14,7 @@ export const state = {
   atlasPixels: null,
   rivalAtlasImages: [null, null, null],
   rivalAtlasPixels: [null, null, null],
+  modelTexImages: [null, null, null, null, null],
 
   clock: 0,
   phase: 'garage',
@@ -23,6 +24,7 @@ export const state = {
   touched: false,
 
   faces: [],
+  meshes: [],
   glints: [],
   camera: null,
   fx: 0,

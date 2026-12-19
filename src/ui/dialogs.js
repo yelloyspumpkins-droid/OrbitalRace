@@ -423,6 +423,7 @@ export function drawPilotPreview() {
     state.W = w;
     state.H = h;
     state.faces = [];
+    state.meshes = [];
     state.glints = [];
     state.displayOffset = [0, 0, 0];
     state.modelTransform = null;
@@ -566,6 +567,7 @@ export function drawShipPreview() {
     state.W = w;
     state.H = h;
     state.faces = [];
+    state.meshes = [];
     state.glints = [];
     state.displayOffset = [0, 0, 0];
     const origin = [0, 0.35, 0];

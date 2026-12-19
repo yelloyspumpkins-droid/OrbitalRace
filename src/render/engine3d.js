@@ -169,14 +169,14 @@ export function initMeshRenderer() {
     program,
     shader(
       gl.VERTEX_SHADER,
-      'attribute vec3 position; attribute vec3 pigment; attribute float emphasis; varying mediump vec3 color; varying mediump float bright; void main(){color=pigment;bright=emphasis;gl_Position=vec4(position,1.0);}'
+      'attribute vec3 position; attribute vec3 pigment; attribute float emphasis; attribute float shade; varying mediump vec3 color; varying mediump float bright; varying mediump float vShade; void main(){color=pigment;bright=emphasis;vShade=shade;gl_Position=vec4(position,1.0);}'
     )
   );
   gl.attachShader(
     program,
     shader(
       gl.FRAGMENT_SHADER,
-      'precision mediump float; varying mediump vec3 color; varying mediump float bright; uniform sampler2D coating; void main(){vec4 surface=color.z<0.0?texture2D(coating,color.xy/(-color.z)):vec4(color,1.0);gl_FragColor=vec4(mix(surface.rgb,vec3(1.0),bright),surface.a);}'
+      'precision mediump float; varying mediump vec3 color; varying mediump float bright; varying mediump float vShade; uniform sampler2D coating; void main(){vec4 surface=color.z<0.0?texture2D(coating,color.xy/(-color.z)):vec4(color,1.0);gl_FragColor=vec4(mix(surface.rgb*vShade,vec3(1.0),bright),surface.a);}'
     )
   );
   gl.linkProgram(program);
@@ -191,10 +191,11 @@ export function initMeshRenderer() {
     ['position', 0, 3],
     ['pigment', 12, 3],
     ['emphasis', 24, 1],
+    ['shade', 28, 1],
   ]) {
     const id = gl.getAttribLocation(program, name);
     gl.enableVertexAttribArray(id);
-    gl.vertexAttribPointer(id, size, gl.FLOAT, false, 28, offset);
+    gl.vertexAttribPointer(id, size, gl.FLOAT, false, 32, offset);
   }
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
@@ -202,10 +203,11 @@ export function initMeshRenderer() {
   gl.bindTexture(gl.TEXTURE_2D, placeholder);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128]));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  const coatings = [null, null, null, null];
+  const coatings = new Array(9).fill(null);
   const ext = gl.getExtension('EXT_texture_filter_anisotropic');
   const maxAniso = ext ? Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 0;
   let data = new Float32Array(65536);
+  let vBuf = new Float32Array(32768 * 6);
 
   function ensureCoating(slot, img, pixelsReady) {
     if (coatings[slot] || !pixelsReady || !img) return coatings[slot];
@@ -223,10 +225,16 @@ export function initMeshRenderer() {
 
   drawHardware = function draw() {
     if (gl.isContextLost()) return false;
-    const { canvas, ctx, W, H, faces, atlasPixels, atlasImage, rivalAtlasImages, rivalAtlasPixels } = state;
+    const { canvas, ctx, W, H, faces, meshes, atlasPixels, atlasImage, rivalAtlasImages, rivalAtlasPixels, modelTexImages, camera, fx, fy, focal } = state;
     ensureCoating(0, atlasImage, atlasPixels);
     for (let s = 0; s < 3; s++) {
       ensureCoating(s + 1, rivalAtlasImages[s], rivalAtlasPixels[s]);
+    }
+    if (modelTexImages) {
+      for (let m = 0; m < modelTexImages.length; m++) {
+        const img = modelTexImages[m];
+        if (img && img.complete && img.naturalWidth > 0) ensureCoating(4 + m, img, true);
+      }
     }
     const targetCanvas = ctx.canvas || canvas;
     if (layer.width !== targetCanvas.width || layer.height !== targetCanvas.height) {
@@ -242,8 +250,16 @@ export function initMeshRenderer() {
     const flush = () => {
       if (!used) return;
       gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, used), gl.DYNAMIC_DRAW);
-      gl.drawArrays(gl.TRIANGLES, 0, used / 7);
+      gl.drawArrays(gl.TRIANGLES, 0, used / 8);
       used = 0;
+    };
+
+    const ensureData = (need) => {
+      while (used + need > data.length) {
+        const next = new Float32Array(data.length * 2);
+        next.set(data);
+        data = next;
+      }
     };
 
     for (const { p, color, glow = 0, atlas = 0 } of faces) {
@@ -258,11 +274,7 @@ export function initMeshRenderer() {
       const g = ((col >>> 8) & 255) / 255;
       const b = ((col >>> 16) & 255) / 255;
       for (let j = 1; j < p.length - 1; j++) {
-        if (used + 21 > data.length) {
-          const next = new Float32Array(data.length * 2);
-          next.set(data);
-          data = next;
-        }
+        ensureData(24);
         for (const pt of [p[0], p[j], p[j + 1]]) {
           data[used++] = (2 * pt[0]) / W - 1;
           data[used++] = 1 - (2 * pt[1]) / H;
@@ -277,6 +289,155 @@ export function initMeshRenderer() {
             data[used++] = pt.length > 3 ? pt[5] / 255 : b;
           }
           data[used++] = glow;
+          data[used++] = 1.0;
+        }
+      }
+    }
+
+    if (meshes && meshes.length && camera) {
+      const camP = camera.p;
+      const camR = camera.r;
+      const camU = camera.up;
+      const camF = camera.front;
+      const invW2 = 2 / W;
+      const invH2 = 2 / H;
+      for (const entry of meshes) {
+        const { mesh, origin, scale, roll, tilt, atlas, modelTransform, displayOffset } = entry;
+        if (!mesh) continue;
+        if (atlas !== boundSlot) {
+          flush();
+          gl.bindTexture(gl.TEXTURE_2D, coatings[atlas] || placeholder);
+          boundSlot = atlas;
+        }
+        const { coords, norms, uvs, faces: mFaces } = mesh;
+        const nVerts = (coords.length / 3) | 0;
+        if (nVerts * 6 > vBuf.length) {
+          vBuf = new Float32Array(nVerts * 6);
+        }
+        const hasRot = Boolean(roll || tilt);
+        const cr = hasRot ? Math.cos(roll) : 1;
+        const sr = hasRot ? Math.sin(roll) : 0;
+        const ct = hasRot ? Math.cos(tilt) : 1;
+        const st = hasRot ? Math.sin(tilt) : 0;
+        const ox = origin[0];
+        const oy = origin[1];
+        const oz = origin[2];
+        const dxOff = displayOffset[0] - camP[0];
+        const dyOff = displayOffset[1] - camP[1];
+        const dzOff = displayOffset[2] - camP[2];
+        const mtOrigin = modelTransform ? modelTransform.origin : null;
+        const mtScale = modelTransform ? modelTransform.scale : 1;
+
+        for (let i = 0, vi = 0; i < nVerts; i++, vi += 6) {
+          const i3 = i * 3;
+          let lx = coords[i3] * scale;
+          let ly = coords[i3 + 1] * scale;
+          let lz = coords[i3 + 2] * scale;
+          let nx = norms[i3] / 127;
+          let ny = norms[i3 + 1] / 127;
+          let nz = norms[i3 + 2] / 127;
+          if (hasRot) {
+            const rx = lx * cr - ly * sr;
+            const ry0 = lx * sr + ly * cr;
+            const ry = ry0 * ct - lz * st;
+            const rz = ry0 * st + lz * ct;
+            lx = rx;
+            ly = ry;
+            lz = rz;
+            const rnx = nx * cr - ny * sr;
+            const rny0 = nx * sr + ny * cr;
+            const rny = rny0 * ct - nz * st;
+            const rnz = rny0 * st + nz * ct;
+            nx = rnx;
+            ny = rny;
+            nz = rnz;
+          }
+          let wx = ox + lx;
+          let wy = oy + ly;
+          let wz = oz + lz;
+          if (mtOrigin) {
+            wx = mtOrigin[0] + (wx - mtOrigin[0]) * mtScale;
+            wy = mtOrigin[1] + (wy - mtOrigin[1]) * mtScale;
+            wz = mtOrigin[2] + (wz - mtOrigin[2]) * mtScale;
+          }
+          const ax = wx + dxOff;
+          const ay = wy + dyOff;
+          const az = wz + dzOff;
+          const vx = ax * camR[0] + ay * camR[1] + az * camR[2];
+          const vy = ax * camU[0] + ay * camU[1] + az * camU[2];
+          const vz = ax * camF[0] + ay * camF[1] + az * camF[2];
+          vBuf[vi] = vx;
+          vBuf[vi + 1] = vy;
+          vBuf[vi + 2] = vz;
+          if (vz > 0.22) {
+            const invZ = 1 / vz;
+            vBuf[vi + 3] = fx + vx * focal * invZ;
+            vBuf[vi + 4] = fy - vy * focal * invZ;
+          } else {
+            vBuf[vi + 3] = 0;
+            vBuf[vi + 4] = 0;
+          }
+          const ndotl = nx * 0.34 + ny * 0.84 + nz * -0.42;
+          vBuf[vi + 5] = clamp(0.66 + 0.34 * ndotl + (ny > 0 ? 0.08 * ny : 0), 0.46, 1.15);
+        }
+
+        const nFaces = mFaces.length;
+        for (let f = 0; f < nFaces; f += 3) {
+          const i0 = mFaces[f];
+          const i1 = mFaces[f + 1];
+          const i2 = mFaces[f + 2];
+          const b0 = i0 * 6;
+          const b1 = i1 * 6;
+          const b2 = i2 * 6;
+          const z0 = vBuf[b0 + 2];
+          const z1 = vBuf[b1 + 2];
+          const z2 = vBuf[b2 + 2];
+          if (z0 <= 0.22 || z1 <= 0.22 || z2 <= 0.22) continue;
+          const sx0 = vBuf[b0 + 3];
+          const sx1 = vBuf[b1 + 3];
+          const sx2 = vBuf[b2 + 3];
+          const sy0 = vBuf[b0 + 4];
+          const sy1 = vBuf[b1 + 4];
+          const sy2 = vBuf[b2 + 4];
+          if ((sx0 < 0 && sx1 < 0 && sx2 < 0) || (sx0 > W && sx1 > W && sx2 > W)) continue;
+          if ((sy0 < 0 && sy1 < 0 && sy2 < 0) || (sy0 > H && sy1 > H && sy2 > H)) continue;
+          ensureData(24);
+          const iz0 = 1 / z0;
+          const iz1 = 1 / z1;
+          const iz2 = 1 / z2;
+          const u0 = uvs[i0 * 2] / 65535;
+          const v0 = uvs[i0 * 2 + 1] / 65535;
+          const u1 = uvs[i1 * 2] / 65535;
+          const v1 = uvs[i1 * 2 + 1] / 65535;
+          const u2 = uvs[i2 * 2] / 65535;
+          const v2 = uvs[i2 * 2 + 1] / 65535;
+
+          data[used++] = sx0 * invW2 - 1;
+          data[used++] = 1 - sy0 * invH2;
+          data[used++] = 1 - 0.44 * iz0;
+          data[used++] = u0 * iz0;
+          data[used++] = v0 * iz0;
+          data[used++] = -iz0;
+          data[used++] = 0;
+          data[used++] = vBuf[b0 + 5];
+
+          data[used++] = sx1 * invW2 - 1;
+          data[used++] = 1 - sy1 * invH2;
+          data[used++] = 1 - 0.44 * iz1;
+          data[used++] = u1 * iz1;
+          data[used++] = v1 * iz1;
+          data[used++] = -iz1;
+          data[used++] = 0;
+          data[used++] = vBuf[b1 + 5];
+
+          data[used++] = sx2 * invW2 - 1;
+          data[used++] = 1 - sy2 * invH2;
+          data[used++] = 1 - 0.44 * iz2;
+          data[used++] = u2 * iz2;
+          data[used++] = v2 * iz2;
+          data[used++] = -iz2;
+          data[used++] = 0;
+          data[used++] = vBuf[b2 + 5];
         }
       }
     }
@@ -327,7 +488,7 @@ const LAMP_PALETTES = [
 ];
 
 export function paint() {
-  if (!state.faces.length) return;
+  if (!state.faces.length && !state.meshes.length) return;
   const { canvas, ctx, W, H, phase, focal } = state;
   const hardware = drawHardware && drawHardware();
   const scale =
@@ -383,6 +544,7 @@ export function paint() {
   lastFaces = lastHardware ? state.faces : [];
   state.glints = [];
   state.faces = [];
+  state.meshes = [];
 }
 
 export function lamp(p, paletteIndex = 0) {

@@ -2,7 +2,7 @@ import { TAU, clamp } from '../core/math.js';
 import { state } from '../core/state.js';
 import { HANGAR_FLOOR, RIVAL_COLORS, getHangarBay } from '../data/constants.js';
 import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../data/hullMesh.js';
-import { pilotCoords, pilotFaces, pilotBlackCoords, pilotBlackFaces } from '../data/pilotMesh.js';
+import { pilotMeshRed, pilotMeshBlack } from '../data/pilotMesh.js';
 import { rivalMeshes } from '../data/rivalMeshes.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
 import { clipFace, poly, lamp, tint, project, isOccluded } from './engine3d.js';
@@ -595,19 +595,17 @@ export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0, bayO
 
 export function pilot(o) {
   const pSkin = equippedPilotSkin();
-  const coords = pSkin.model === 'black' ? pilotBlackCoords : pilotCoords;
-  const faces = pSkin.model === 'black' ? pilotBlackFaces : pilotFaces;
-  const points = [];
-  for (let i = 0; i < coords.length; i += 3) {
-    points.push([
-      o[0] + (coords[i] / 10000) * 1.95,
-      o[1] + (coords[i + 1] / 10000) * 1.95,
-      o[2] + (coords[i + 2] / 10000) * 1.95,
-    ]);
-  }
-  for (const [a, b, c, color] of faces) {
-    poly([points[a], points[b], points[c]], pSkin.tint ? blendHex(color, pSkin.tint, 0.38) : color);
-  }
+  const isBlack = pSkin.model === 'black';
+  state.meshes.push({
+    mesh: isBlack ? pilotMeshBlack : pilotMeshRed,
+    origin: o,
+    scale: 1.95 / 10000,
+    roll: 0,
+    tilt: 0,
+    atlas: isBlack ? 5 : 4,
+    modelTransform: state.modelTransform,
+    displayOffset: [...state.displayOffset],
+  });
 }
 
 export function cover(which) {
@@ -636,7 +634,8 @@ export function cover(which) {
 }
 
 export function rivalShip(o, index, roll = 0, tilt = 0) {
-  const mesh = rivalMeshes[index % rivalMeshes.length];
+  const idx = index % rivalMeshes.length;
+  const mesh = rivalMeshes[idx];
   if (!mesh) return;
   const hasRot = Boolean(roll || tilt);
   const cr = hasRot ? Math.cos(roll) : 1;
@@ -649,14 +648,16 @@ export function rivalShip(o, index, roll = 0, tilt = 0) {
         return [o[0] + rx, o[1] + ry, o[2] + rz];
       }
     : (lx, ly, lz) => [o[0] + lx, o[1] + ly, o[2] + lz];
-  const { coords, faces } = mesh;
-  const points = [];
-  for (let i = 0; i < coords.length; i += 3) {
-    points.push(pt(coords[i] / 2000, coords[i + 1] / 2000, coords[i + 2] / 2000));
-  }
-  for (const [a, b, c, color] of faces) {
-    poly([points[a], points[b], points[c]], color);
-  }
+  state.meshes.push({
+    mesh,
+    origin: o,
+    scale: 1 / 2000,
+    roll,
+    tilt,
+    atlas: 6 + idx,
+    modelTransform: state.modelTransform,
+    displayOffset: [...state.displayOffset],
+  });
   for (const side of [-1, 1]) {
     lamp(pt(side * 1.1, 0.12, -2.55));
   }
