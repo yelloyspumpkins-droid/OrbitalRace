@@ -370,23 +370,6 @@ export function drawPilotPreview() {
   const bw = Math.round(w * density);
   const bh = Math.round(h * density);
   if (!dirty && surface.width === bw && surface.height === bh) return;
-  const img = state.pilotSprite;
-  if (img && img.complete && img.naturalWidth) {
-    surface.width = bw;
-    surface.height = bh;
-    const g = surface.getContext('2d');
-    g.setTransform(density, 0, 0, density, 0, 0);
-    g.clearRect(0, 0, w, h);
-    const pad = 10;
-    const availW = Math.max(1, w - pad * 2);
-    const availH = Math.max(1, h - pad * 2);
-    const sc = Math.min(availW / img.naturalWidth, availH / img.naturalHeight);
-    const dw = img.naturalWidth * sc;
-    const dh = img.naturalHeight * sc;
-    g.drawImage(img, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
-    state.pilotView.dirty = false;
-    return;
-  }
   const saved = [
     state.ctx,
     state.W,
