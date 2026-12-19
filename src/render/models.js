@@ -599,7 +599,7 @@ export function pilot(o) {
   state.meshes.push({
     mesh: isBlack ? pilotMeshBlack : pilotMeshRed,
     origin: o,
-    scale: 1.95 / 10000,
+    scale: 2.55 / 10000,
     roll: 0,
     tilt: 0,
     atlas: isBlack ? 5 : 4,

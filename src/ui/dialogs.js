@@ -427,7 +427,7 @@ export function drawPilotPreview() {
     state.glints = [];
     state.displayOffset = [0, 0, 0];
     state.modelTransform = null;
-    cameraAt([0, 1.85, 0], 7.8, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.73, w * 2.9));
+    cameraAt([0, 2.42, 0], 10.2, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.73, w * 2.9));
     pilot([0, 0, 0]);
     paint();
     state.pilotView.dirty = false;
@@ -1398,7 +1398,7 @@ export function result() {
       alias: bot.alias,
       z: bot.z,
       finishedAt: bot.finishedAt ?? (bot.z >= race.length ? race.time : Infinity),
-      botIndex: i,
+      botIndex: bot.profileIndex ?? i,
       isPlayer: false,
       dnf: bot.destroyedAt != null,
     })),

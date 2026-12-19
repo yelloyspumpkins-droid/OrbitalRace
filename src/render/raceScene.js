@@ -177,7 +177,7 @@ export function updateGridFeed() {
         cameraAt([0, 1.7, 0], 29, angle, shot === 0 ? 0.31 : 0.65, state.W * 0.5, state.H * 0.57, 295);
         for (let edge = -1.5; edge <= 1.5; edge++) line([edge * LANE, -1.5, -22], [edge * LANE, -1.5, 30], '#377b92', 1);
         for (const [i, b] of state.bots.entries()) {
-          if (b.destroyedAt == null) rivalShip([b.x * LANE, b.y * LEVEL, b.z - state.player.z], i % 3);
+          if (b.destroyedAt == null) rivalShip([b.x * LANE, b.y * LEVEL, b.z - state.player.z], b.profileIndex ?? (i % 3));
         }
         ship([state.player.x * LANE, state.player.y * LEVEL, 0]);
         ctx.globalAlpha = 0.64;
@@ -1615,7 +1615,7 @@ export function raceScene() {
       }
       continue;
     }
-    if (Math.abs(z) < 800) rivalShip(track(b.x * LANE, b.y * LEVEL, z), i % 3, b.roll ?? 0, b.tilt ?? 0);
+    if (Math.abs(z) < 800) rivalShip(track(b.x * LANE, b.y * LEVEL, z), b.profileIndex ?? (i % 3), b.roll ?? 0, b.tilt ?? 0);
   }
   const finishAge = phase === 'result' && finishFilm ? finishFilm.age : null;
   const swayAmount = finishAge === null ? 1 : clamp(1 - finishAge / 10, 0, 1);
