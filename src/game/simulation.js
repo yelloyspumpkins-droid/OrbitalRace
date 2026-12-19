@@ -264,7 +264,7 @@ export function garage() {
   $('garage').hidden = false;
   $('race').hidden = true;
   state.yaw = -Math.PI;
-  state.pitch = 0.35;
+  state.pitch = 0.23;
   state.zoom = 1;
   updateResume();
 }

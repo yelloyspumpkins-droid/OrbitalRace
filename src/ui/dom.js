@@ -215,7 +215,7 @@ export function focusBaseOnBay(bayId) {
   state.bayTarget = idx;
   state.bayClock = state.clock - 2;
   state.yaw = -Math.PI;
-  state.pitch = 0.35;
+  state.pitch = 0.23;
   state.zoom = 1;
   syncBaseLabels();
   return true;
