@@ -2,7 +2,8 @@ import { TAU, clamp } from '../core/math.js';
 import { state } from '../core/state.js';
 import { HANGAR_FLOOR, RIVAL_COLORS, getHangarBay } from '../data/constants.js';
 import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../data/hullMesh.js';
-import { pilotCoords, pilotFaces } from '../data/pilotMesh.js';
+import { pilotCoords, pilotFaces, pilotBlackCoords, pilotBlackFaces } from '../data/pilotMesh.js';
+import { rivalMeshes } from '../data/rivalMeshes.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
 import { clipFace, poly, lamp, tint, project, isOccluded } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
@@ -594,15 +595,17 @@ export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0, bayO
 
 export function pilot(o) {
   const pSkin = equippedPilotSkin();
+  const coords = pSkin.model === 'black' ? pilotBlackCoords : pilotCoords;
+  const faces = pSkin.model === 'black' ? pilotBlackFaces : pilotFaces;
   const points = [];
-  for (let i = 0; i < pilotCoords.length; i += 3) {
+  for (let i = 0; i < coords.length; i += 3) {
     points.push([
-      o[0] + (pilotCoords[i] / 10000) * 1.42,
-      o[1] + (pilotCoords[i + 1] / 10000) * 1.42,
-      o[2] + (pilotCoords[i + 2] / 10000) * 1.42,
+      o[0] + (coords[i] / 10000) * 1.42,
+      o[1] + (coords[i + 1] / 10000) * 1.42,
+      o[2] + (coords[i + 2] / 10000) * 1.42,
     ]);
   }
-  for (const [a, b, c, color] of pilotFaces) {
+  for (const [a, b, c, color] of faces) {
     poly([points[a], points[b], points[c]], pSkin.tint ? blendHex(color, pSkin.tint, 0.38) : color);
   }
 }
@@ -633,41 +636,28 @@ export function cover(which) {
 }
 
 export function rivalShip(o, index, roll = 0, tilt = 0) {
-  const color = RIVAL_COLORS[index];
+  const mesh = rivalMeshes[index % rivalMeshes.length];
+  if (!mesh) return;
   const hasRot = Boolean(roll || tilt);
   const cr = hasRot ? Math.cos(roll) : 1;
   const sr = hasRot ? Math.sin(roll) : 0;
   const ct = hasRot ? Math.cos(tilt) : 1;
   const st = hasRot ? Math.sin(tilt) : 0;
-  const xf = hasRot
+  const pt = hasRot
     ? (lx, ly, lz) => {
         const [rx, ry, rz] = rotateLocal(lx, ly, lz, cr, sr, ct, st);
         return [o[0] + rx, o[1] + ry, o[2] + rz];
       }
-    : null;
-  const pt = xf || ((lx, ly, lz) => [o[0] + lx, o[1] + ly, o[2] + lz]);
-  let outline;
-  if (index === 0) {
-    outline = Array.from({ length: 32 }, (_, i) => [1.79 * Math.cos((i * TAU) / 32), 2.68 * Math.sin((i * TAU) / 32)]);
-  } else if (index === 1) {
-    outline = [[-1.42, -2.62], [1.42, -2.62], [1.05, -0.3], [0.39, 2.68], [0.12, 3.65], [-0.12, 3.65], [-0.39, 2.68], [-1.05, -0.3]];
-  } else {
-    outline = [[-1.59, -2.51], [1.59, -2.51], [1.83, -2.14], [1.83, 0.68], [1.13, 1.41], [0, 3.50], [-1.13, 1.41], [-1.83, 0.68], [-1.83, -2.14]];
+    : (lx, ly, lz) => [o[0] + lx, o[1] + ly, o[2] + lz];
+  const { coords, faces } = mesh;
+  const points = [];
+  for (let i = 0; i < coords.length; i += 3) {
+    points.push(pt(coords[i] / 2000, coords[i + 1] / 2000, coords[i + 2] / 2000));
   }
-  const top = index === 1 ? 0.26 : 0.44;
-  hull(o, outline, -0.21, 0.08, '#30323a', 0.99, xf);
-  hull(o, outline, 0.08, top, color, 0.9, xf);
-  if (index === 2) {
-    const tip = pt(0, 0.09, 3.52);
-    const ridge = pt(0, 0.64, 1.02);
-    for (const side of [-1, 1]) {
-      poly([pt(side * 0.68, top, 1.12), ridge, tip], side < 0 ? '#8ac4a2' : '#497d66');
-    }
+  for (const [a, b, c, color] of faces) {
+    poly([points[a], points[b], points[c]], color);
   }
-  orb(o, 0, top, index === 1 ? 0.10 : -0.16, index === 2 ? 0.70 : 0.48, index === 1 ? 0.24 : 0.41, index === 1 ? 1.70 : 1.25, '#344956', xf);
   for (const side of [-1, 1]) {
-    box(o, side * 1.31, -2.17, 0.36, 0.60, -0.07, 0.25, '#41424a', 0.90, xf);
-    box(o, side * 1.31, -2.475, 0.23, 0.045, 0.02, 0.16, '#9effe9', 1, xf);
-    lamp(pt(side * 1.31, 0.1, -2.51));
+    lamp(pt(side * 1.1, 0.12, -2.55));
   }
 }
