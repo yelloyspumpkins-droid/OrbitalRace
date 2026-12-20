@@ -189,9 +189,13 @@ def run_target_suite(browser, label: str, url: str):
     assert "Статистика Rill" in stats_txt and "Чистых финишей" in stats_txt, stats_txt
     page.click("#pilotStatsBack")
     assert page.locator("#panel").get_attribute("data-window") == "pilot"
-    page.click("#st")
+    page.evaluate("window.__ORBITAL_RACE__.tuning('ship')")
     assert page.locator("#panel").get_attribute("data-window") == "ship"
     assert "Самосбор MK.I" in page.locator("#content h2").inner_text()
+    assert "Универсал" in page.locator("#content").inner_text()
+    page.click("#lt")
+    assert "Дорожное министерство" in page.locator("#content").inner_text()
+    page.click("#st")
     assert "Универсал" in page.locator("#content").inner_text()
     page.click("#close")
 
@@ -264,6 +268,7 @@ def run_target_suite(browser, label: str, url: str):
     # Open specs/modifications of the placeholder linelid on Base, then restore baseline wallet state
     page.evaluate("window.__ORBITAL_RACE__.tuning('ship')")
     assert "Прототип" in page.locator("#content h2").inner_text()
+    page.click("#lt")
     assert "Временная заглушка" in page.locator("#content").inner_text()
     page.click("#close")
     page.evaluate("""() => {

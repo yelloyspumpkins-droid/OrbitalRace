@@ -1597,7 +1597,7 @@ export function raceScene() {
   drawLaneLamps();
   if (race.kind === 'fork') drawForkSigns();
   if (race.kind === 'highway' || race.kind === 'fork') {
-    const RING_STEP = 1200;
+    const RING_STEP = 450;
     const firstRing = Math.max(1, Math.ceil((player.z - 60) / RING_STEP));
     const lastRing = Math.floor((player.z + 800) / RING_STEP);
     const isFork = race.kind === 'fork';

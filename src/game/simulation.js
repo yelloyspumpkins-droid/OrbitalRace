@@ -714,15 +714,14 @@ function stepScatteredDebris(dt, checkHit) {
   race.maxKmh = Math.max(race.maxKmh ?? 0, player.v * 3.6);
   const sens = clamp(state.prefs?.sensitivity ?? 1, 0.5, 1.8);
   stepFreeMove(player, state.steer.x * sens, state.steer.y * sens, dt, race, reactionTicks() / 10000, stats.maneuverBoost);
-  if (race.kind === 'highway' || race.kind === 'fork' || race.kind === 'duel') {
-    const isDuel = race.kind === 'duel';
-    const [sx0, sy0] = isDuel ? duelOffset(old[0][2]) : starOffset(old[0][2]);
-    const [sx1, sy1] = isDuel ? duelOffset(player.z) : starOffset(player.z);
-    const waveFactor = isDuel ? 0.48 : 0.24;
-    const maxX = isDuel ? 12.5 : 8.0;
-    const maxY = isDuel ? 8.6 : 5.5;
+  if (race.kind === 'duel') {
+    const [sx0, sy0] = duelOffset(old[0][2]);
+    const [sx1, sy1] = duelOffset(player.z);
+    const waveFactor = 0.48;
+    const maxX = 12.5;
+    const maxY = 8.6;
     const dx = clamp((sx1 - sx0) * waveFactor, -maxX * dt, maxX * dt);
-    const dy = race.kind === 'fork' && race.branch === 'small' ? 0 : clamp((sy1 - sy0) * waveFactor, -maxY * dt, maxY * dt);
+    const dy = clamp((sy1 - sy0) * waveFactor, -maxY * dt, maxY * dt);
     player.x -= dx / LANE;
     player.y -= dy / LEVEL;
   }

@@ -367,12 +367,8 @@ function attachGuideInventory() {
         '>Применить</button></div>'
       : ''
   ).join('');
-  list.innerHTML = '<h3>Руководства по скорости</h3>' + (owned || '<p>Пока нет руководств.</p>') + '<button data-store>В магазин</button>';
+  list.innerHTML = '<h3>Руководства по скорости</h3>' + (owned || '<p>Пока нет руководств.</p>');
   list.onclick = (e) => {
-    if (e.target.closest('[data-store]')) {
-      showGuideShop('pilot');
-      return;
-    }
     const button = e.target.closest('[data-study]');
     if (button && studyGuide(Number(button.dataset.study))) tuning('pilot');
   };
@@ -509,7 +505,7 @@ export function drawPilotPreview() {
     state.glints = [];
     state.displayOffset = [0, 0, 0];
     state.modelTransform = null;
-    cameraAt([0, 2.42, 0], 10.2, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.73, w * 2.9));
+    cameraAt([0, 1.75, 0], 10.2, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.73, w * 2.9));
     pilot([0, 0, 0]);
     paint();
     state.pilotView.dirty = false;
@@ -624,7 +620,7 @@ export function drawShipPreview() {
   const w = surface.clientWidth;
   const h = surface.clientHeight;
   if (!w || !h) return;
-  const density = Math.min(devicePixelRatio || 1, 1.5, 480 / Math.max(w, h));
+  const density = Math.min(devicePixelRatio || 1, 2);
   const bw = Math.max(1, Math.round(w * density));
   const bh = Math.max(1, Math.round(h * density));
   if (!dirty && surface.width === bw && surface.height === bh) return;
@@ -1199,7 +1195,9 @@ export function tuning(tab = 'ship') {
     if (hint) hint.hidden = true;
   }
   const bay = getHangarBay(bayId);
-  const shipTab = tab === 'ship';
+  const isPilot = tab === 'pilot';
+  const isLore = tab === 'lore';
+  const isSpecs = !isPilot && !isLore;
   const stats = playerStats(bayId);
   const refStats = bayId !== laintWallet.activeBay ? playerStats(laintWallet.activeBay) : null;
   const deltaBadge = (diff, unit, higherIsBetter = true) => {
@@ -1208,14 +1206,14 @@ export function tuning(tab = 'ship') {
     const sign = diff > 0 ? '+' : '';
     return ` <span class="${good ? 'deltaGood' : 'deltaBad'}">${sign}${diff}${unit}</span>`;
   };
-  const story = shipTab
+  const story = !isPilot
     ? bay.isStarter
       ? 'Свой первый лайнлид Rill собрал вместе с другом. За основу взяли старый транспорт, который Дорожное министерство списало в плачевном состоянии. Он готов развалиться в любой момент, но Rill им дорожит. Именно на нём он выиграл свою первую гонку.'
       : 'Временная заглушка корпуса (' +
         bay.label +
         '). Серийный облик этого лайнлида ещё в разработке, но открытое ключом шасси уже переведено на базу: его можно покрутить, изучить характеристики, установить улучшения и вывести на трассу.'
     : 'Загадочный гонщик, чья личность остаётся тайной для всех. Rill ворвался в мир гонок на самосборном лайнлиде и поразил всех своим мастерством.';
-  const values = shipTab
+  const values = !isPilot
     ? [
         ['Сектор ангара', bay.label],
         ['Класс шасси', stats.profileTitle],
@@ -1227,30 +1225,35 @@ export function tuning(tab = 'ship') {
         ...(stats.slipstreamBonus > 0 ? [['Аэродинамика', '+' + Math.round(stats.slipstreamBonus * 100) + '% к слипстриму']] : []),
       ]
     : [['Пауза реакции', secondsText(reactionTicks())]];
-  modal(
-    '<small>ХАРАКТЕРИСТИКИ ЭКИПАЖА</small><h2>' +
-      (shipTab ? bay.shipTitle : 'Rill') +
-      '</h2><div class="row"><button id="st" aria-pressed="' +
-      shipTab +
-      '">Лайнлид</button><button id="pt" aria-pressed="' +
-      !shipTab +
-      '">Пилот</button></div><p>' +
+  const tabsHtml = !isPilot
+    ? '<div class="row"><button id="st" aria-pressed="' +
+      isSpecs +
+      '">Характеристики</button><button id="lt" aria-pressed="' +
+      isLore +
+      '">Лор</button></div>'
+    : '';
+  const bodyHtml = isPilot
+    ? '<p>' +
       story +
-      '</p>' +
-      (values.length
-        ? '<dl class="specs">' + values.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>'
-        : '')
-  );
-  if (!shipTab) {
+      '</p><dl class="specs">' +
+      values.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') +
+      '</dl>'
+    : isLore
+      ? '<p>' + story + '</p>'
+      : '<dl class="specs">' + values.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>';
+  modal('<h2>' + (isPilot ? 'Rill' : bay.shipTitle) + '</h2>' + tabsHtml + bodyHtml);
+  if (isPilot) {
     state.shipView = null;
     attachGuideInventory();
     openPilotPreview();
+    $('panel').dataset.window = 'pilot';
   } else {
     state.pilotView = null;
     openShipShowcase(bayId);
+    $('panel').dataset.window = 'ship';
   }
-  $('st').onclick = () => tuning();
-  $('pt').onclick = () => tuning('pilot');
+  if ($('st')) $('st').onclick = () => tuning('ship');
+  if ($('lt')) $('lt').onclick = () => tuning('lore');
 }
 
 function pauseSettings(prev) {
