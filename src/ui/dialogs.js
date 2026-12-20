@@ -140,6 +140,30 @@ function skinPreviewUrl(kind, skinId) {
   }
 }
 
+const UPGRADE_IMAGES = {
+  engine: [
+    './assets/images/upgrades/engine-1.png',
+    './assets/images/upgrades/engine-2.png',
+    './assets/images/upgrades/engine-3.png',
+    './assets/images/upgrades/engine-4.png',
+    './assets/images/upgrades/engine-5.png',
+  ],
+  booster: [
+    './assets/images/upgrades/booster-1.png',
+    './assets/images/upgrades/booster-2.png',
+    './assets/images/upgrades/booster-3.png',
+    './assets/images/upgrades/booster-4.png',
+    './assets/images/upgrades/booster-5.png',
+  ],
+  thrusters: [
+    './assets/images/upgrades/thrusters-1.png',
+    './assets/images/upgrades/thrusters-2.png',
+    './assets/images/upgrades/thrusters-3.png',
+    './assets/images/upgrades/thrusters-4.png',
+    './assets/images/upgrades/thrusters-5.png',
+  ],
+};
+
 export function showGuideShop(tab = 'ship') {
   const isShip = tab === 'ship';
   const isPilot = tab === 'pilot';
@@ -202,6 +226,7 @@ export function showGuideShop(tab = 'ship') {
         const price = maxed ? 0 : spec.prices[lvl];
         const minLvl = maxed ? 1 : (spec.minLevels?.[lvl] ?? 1);
         const locked = !maxed && laintWallet.level < minLvl;
+        const tierImg = UPGRADE_IMAGES[spec.key]?.[Math.min(4, lvl)] || '';
         return (
           '<article class="shopCard">' +
           '<div class="shopCardHead"><h3>' +
@@ -209,9 +234,10 @@ export function showGuideShop(tab = 'ship') {
           '</h3><p>' +
           spec.desc +
           '</p></div>' +
-          '<div class="shopCardArt art-' +
-          spec.key +
-          '" role="img" aria-label="' +
+          '<div class="shopCardArt">' +
+          '<img class="shopCardArtImg" src="' +
+          tierImg +
+          '" alt="' +
           spec.title +
           '"></div>' +
           '<div class="shopCardFoot"><span class="shopCardMeta">Уровень ' +
@@ -535,28 +561,22 @@ function openShipShowcase(bayId) {
   const modCards = [
     ...SHIP_UPGRADES.map((spec) => {
       const lvl = laintWallet.upgrades[spec.key] ?? 0;
-      const maxed = lvl >= spec.prices.length;
+      const tierImg = UPGRADE_IMAGES[spec.key]?.[Math.max(0, lvl - 1)] || '';
       return (
         '<button type="button" class="shipModCard" data-mod-tab="ship">' +
-        '<span class="shipModArt art-' +
-        spec.key +
-        '" aria-hidden="true"></span>' +
+        '<span class="shipModArt" aria-hidden="true"><img class="shipModArtImg" src="' +
+        tierImg +
+        '" alt=""></span>' +
         '<span class="shipModText"><strong>' +
         spec.title +
-        '</strong><small>' +
-        spec.desc +
-        '</small><em>' +
-        (maxed ? 'МАКС' : 'Ур. ' + lvl + '/' + spec.prices.length) +
-        '</em></span></button>'
+        '</strong></span></button>'
       );
     }),
     '<button type="button" class="shipModCard" data-mod-tab="skins">' +
       '<span class="shipModArt shipModSwatch" style="background:' +
       skin.swatch +
       '" aria-hidden="true"></span>' +
-      '<span class="shipModText"><strong>Покрытие</strong><small>' +
-      skin.title +
-      '</small><em>Скин корпуса</em></span></button>',
+      '<span class="shipModText"><strong>Покрытие</strong></span></button>',
   ];
   modsCol.innerHTML = '<h3>Модификации</h3><div class="shipModsList">' + modCards.join('') + '</div>';
   modsCol.onclick = (e) => {
