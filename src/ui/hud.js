@@ -171,9 +171,15 @@ export function hud() {
     g.font = 'bold 24px monospace';
     if (!fork) g.fillText(race.length / 1000 + ' км', 215, 155);
     const alertBox = $('alert');
-    if (state.meteorNoticeTimer > 0 && state.phase === 'race') {
+    if (state.phase === 'race' && state.meteorNoticeTimer > 0) {
       alertBox.hidden = false;
       alertBox.textContent = 'Вы вошли в зону метеоритного дождя';
+    } else if (state.phase === 'race' && state.magneticTimer > 0) {
+      alertBox.hidden = false;
+      alertBox.textContent = 'Магнитный поток +10%';
+    } else if (state.phase === 'race' && state.checkpointBoostTimer > 0.75) {
+      alertBox.hidden = false;
+      alertBox.textContent = 'Кольцо чекпоинта +15 лаинтов!';
     } else {
       alertBox.hidden = true;
     }
@@ -239,7 +245,13 @@ export function hud() {
   g.font = '18px monospace';
   g.fillText(race.length / 1000 + ' км', 160, 191);
   const next = race.fields.find((f) => f.z >= player.z - 24 && f.z - player.z < 1300);
-  $('alert').hidden = !next;
+  const eventMsg =
+    state.phase === 'race' && state.magneticTimer > 0
+      ? 'Магнитный поток +10%'
+      : state.phase === 'race' && state.turbulenceTimer > 0
+        ? 'Зона турбулентности!'
+        : '';
+  $('alert').hidden = !next && !eventMsg;
   if (next) {
     $('alert').textContent =
       '◆ Завал · ярусы ' +
@@ -253,5 +265,7 @@ export function hud() {
       ' · ' +
       Math.max(0, Math.round(next.z - player.z)) +
       ' м';
+  } else if (eventMsg) {
+    $('alert').textContent = eventMsg;
   }
 }

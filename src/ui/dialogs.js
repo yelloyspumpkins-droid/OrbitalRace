@@ -91,8 +91,8 @@ function skinPreviewUrl(kind, skinId) {
   ];
   try {
     laintWallet.equipped[kind] = skinId;
-    const w = 280;
-    const h = 160;
+    const w = 320;
+    const h = 200;
     const surf = document.createElement('canvas');
     surf.width = w;
     surf.height = h;
@@ -108,11 +108,11 @@ function skinPreviewUrl(kind, skinId) {
     if (kind === 'ship') {
       const origin = [0, 0.35, 0];
       state.modelTransform = { origin, scale: 1.24 };
-      cameraAt(origin, 5.4, -Math.PI + 0.45, 0.3, w * 0.5, h * 0.52, Math.min(h * 1.18, w * 1.18));
+      cameraAt(origin, 6.4, -Math.PI + 0.45, 0.3, w * 0.5, h * 0.52, Math.min(h * 1.18, w * 1.18));
       ship(origin, 1, 0, 0, 0, bayId);
     } else {
       state.modelTransform = null;
-      cameraAt([0, 2.25, 0], 6.6, -Math.PI + 0.32, 0.14, w * 0.5, h * 0.52, Math.min(h * 1.73, w * 2.9));
+      cameraAt([0, 2.25, 0], 7.6, -Math.PI + 0.32, 0.14, w * 0.5, h * 0.52, Math.min(h * 1.73, w * 2.9));
       pilot([0, 0, 0]);
     }
     paint();
@@ -666,7 +666,7 @@ export function drawShipPreview() {
     state.displayOffset = [0, 0, 0];
     const origin = [0, 0.35, 0];
     state.modelTransform = { origin, scale: 1.24 };
-    cameraAt([0, 0.35, 0], 8.6, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.18, w * 1.18));
+    cameraAt([0, 0.35, 0], 9.5, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.18, w * 1.18));
     ship(origin, 1, 0, 0, 0, bayId);
     paint();
     state.shipView.dirty = false;

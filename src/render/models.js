@@ -2,9 +2,9 @@ import { TAU, clamp } from '../core/math.js';
 import { state } from '../core/state.js';
 import { HANGAR_FLOOR, RIVAL_COLORS, getHangarBay } from '../data/constants.js';
 import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../data/hullMesh.js';
-import { pilotMeshRed, pilotMeshBlack } from '../data/pilotMesh.js';
-import { rivalMeshes } from '../data/rivalMeshes.js';
-import { ringSegmentMesh } from '../data/ringMesh.js';
+import { getPilotMesh } from '../data/pilotMesh.js';
+import { getRivalMesh } from '../data/rivalMeshes.js';
+import { getRingMesh } from '../data/ringMesh.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
 import { clipFace, poly, lamp, tint, project, isOccluded } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
@@ -91,19 +91,22 @@ export function drawWireSparks() {
     const burst = Math.sin(clock * (19 + n * 5.3) + n * 2.1) * Math.sin(clock * (7.4 + n * 2.7) + 1.3);
     const threshold = activeRace ? 0.12 : 0.34;
     if (burst < threshold) continue;
-    const intensity = clamp((burst - threshold) / (1 - threshold), 0.25, 1);
+    const upg = laintWallet.upgrades || {};
+    const engLvl = clamp(upg.engine || 0, 0, 5);
+    const thrLvl = clamp(upg.thrusters || 0, 0, 5);
+    const intensity = clamp((burst - threshold) / (1 - threshold), 0.25, 1) * (1 + (engLvl + thrLvl) * 0.04);
     const unit = clamp(focal / Math.max(p0[2], 1.5), 14, 160);
-    const glowR = clamp(unit * (0.045 + 0.055 * intensity), 3, 18);
+    const glowR = clamp(unit * (0.045 + 0.055 * intensity) * (1 + (engLvl + thrLvl) * 0.05), 3, 22);
     const g = ctx.createRadialGradient(p0[0], p0[1], 0, p0[0], p0[1], glowR);
-    g.addColorStop(0, `rgba(255,250,220,${(0.92 * intensity).toFixed(2)})`);
-    g.addColorStop(0.35, `rgba(128,244,255,${(0.65 * intensity).toFixed(2)})`);
+    g.addColorStop(0, `rgba(255,250,220,${clamp(0.92 * intensity, 0, 1).toFixed(2)})`);
+    g.addColorStop(0.35, `rgba(128,244,255,${clamp(0.65 * intensity, 0, 1).toFixed(2)})`);
     g.addColorStop(1, 'rgba(255,176,72,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(p0[0], p0[1], glowR, 0, TAU);
     ctx.fill();
 
-    const sparkCount = activeRace ? 3 : 2;
+    const sparkCount = (activeRace ? 3 : 2) + (engLvl >= 3 ? 1 : 0);
     for (let s = 0; s < sparkCount; s++) {
       const seed = clock * 27 + n * 13.7 + s * 4.9;
       const a1 = Math.sin(seed * 3.1) * 1.35 + (n - 1) * 0.45;
@@ -559,6 +562,11 @@ export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0, bayO
       points.push([o[0] + lx, o[1] + ly, o[2] + lz]);
     }
   }
+  const upg = laintWallet.upgrades || {};
+  const engLvl = clamp(upg.engine || 0, 0, 5);
+  const boostLvl = clamp(upg.booster || 0, 0, 5);
+  const thrLvl = clamp(upg.thrusters || 0, 0, 5);
+  const upgGlowBoost = 1 + thrLvl * 0.08 + engLvl * 0.04;
   const useAtlas = Boolean(state.atlasPixels && !skin.hullTint);
   for (let i = 0, tile = 0; i < hullPanels.byteLength; i += 9, tile++) {
     const indices = [0, 2, 4, 6].map((offset) => hullPanels.getUint16(i + offset, true));
@@ -575,7 +583,7 @@ export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0, bayO
         const proximity = Math.max(
           ...lowerSockets.map(([x, y, z]) => Math.exp(-((localX - x) ** 2 + (localY - y) ** 2 + (localZ - z) ** 2) / 1.3))
         );
-        glow = underLight * clamp((0.09 - localY) / 0.30, 0, 1) * (0.035 + 0.12 * proximity);
+        glow = underLight * upgGlowBoost * clamp((0.09 - localY) / 0.30, 0, 1) * (0.035 + 0.12 * proximity);
       }
       const baseColor = hullEnamel[hullPanels.getUint8(i + 8)];
       const color = skin.hullTint ? blendHex(baseColor, skin.hullTint, 0.42) : baseColor;
@@ -583,12 +591,25 @@ export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0, bayO
     }
   }
   lowerWires(o, swayAmount, underLight, roll, tilt);
+  const nozzleCol = skin.nozzle || (boostLvl >= 3 ? '#ffe08a' : engLvl >= 3 ? '#6ff4ff' : '#a8fff3');
   for (const [x, y, z] of hullOutlets) {
     if (!hasRot) {
-      box(o, x, z - 0.027, 0.25, 0.06, y - 0.034, y + 0.034, skin.nozzle || '#a8fff3');
-      lamp([o[0] + x, o[1] + y, o[2] + z - 0.061]);
+      box(
+        o,
+        x,
+        z - 0.027 - engLvl * 0.008,
+        0.25 + thrLvl * 0.015,
+        0.06 + boostLvl * 0.008,
+        y - 0.034 - engLvl * 0.003,
+        y + 0.034 + engLvl * 0.003,
+        nozzleCol
+      );
+      lamp([o[0] + x, o[1] + y, o[2] + z - 0.061 - engLvl * 0.01]);
+      if (thrLvl >= 2) {
+        lamp([o[0] + (x < 0 ? -1.48 : 1.48), o[1] + y * 0.8, o[2] + z + 0.65]);
+      }
     } else {
-      const [rx, ry, rz] = rotateLocal(x, y, z - 0.061, cr, sr, ct, st);
+      const [rx, ry, rz] = rotateLocal(x, y, z - 0.061 - engLvl * 0.01, cr, sr, ct, st);
       lamp([o[0] + rx, o[1] + ry, o[2] + rz]);
     }
   }
@@ -598,7 +619,7 @@ export function pilot(o) {
   const pSkin = equippedPilotSkin();
   const isBlack = pSkin.model === 'black';
   state.meshes.push({
-    mesh: isBlack ? pilotMeshBlack : pilotMeshRed,
+    mesh: getPilotMesh(isBlack),
     origin: o,
     scale: 2.55 / 10000,
     roll: 0,
@@ -635,8 +656,8 @@ export function cover(which) {
 }
 
 export function rivalShip(o, index, roll = 0, tilt = 0) {
-  const idx = index % rivalMeshes.length;
-  const mesh = rivalMeshes[idx];
+  const idx = index % 3;
+  const mesh = getRivalMesh(idx);
   if (!mesh) return;
   const hasRot = Boolean(roll || tilt);
   const cr = hasRot ? Math.cos(roll) : 1;
@@ -666,7 +687,7 @@ export function rivalShip(o, index, roll = 0, tilt = 0) {
 
 export function checkpointRingHalf(o, rightSide = false, basis = null) {
   state.meshes.push({
-    mesh: ringSegmentMesh,
+    mesh: getRingMesh(),
     origin: o,
     scale: 1.18 / 1000,
     roll: 0,

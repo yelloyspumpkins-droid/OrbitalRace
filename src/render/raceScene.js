@@ -7,7 +7,7 @@ import { $ } from '../ui/dom.js';
 import { cameraAt, project, viewPoint, clipFace, poly, paint, line, isOccluded } from './engine3d.js';
 import { drawSky } from './canvas.js';
 import { hull, box } from './primitives.js';
-import { equippedShipSkin } from '../game/economy.js';
+import { equippedShipSkin, laintWallet } from '../game/economy.js';
 import { ship, rivalShip, drawWireSparks, checkpointRingHalf } from './models.js';
 
 const wreckageCache = new WeakMap();
@@ -1109,15 +1109,17 @@ function drawEngineBloom(px, py) {
   const skin = equippedShipSkin();
   const coreCol = skin.trailCore || '134,255,240';
   const glowCol = skin.trailGlow || '34,235,213';
+  const upg = laintWallet.upgrades || {};
+  const upgScale = 1 + clamp(upg.engine || 0, 0, 5) * 0.05 + clamp(upg.booster || 0, 0, 5) * 0.06;
   const speedFrac = clamp(player.v / 250, 0.18, 1.15);
-  const boost = (race.gas > 0 ? 1 : 0.45) + (slipstream > 0.1 ? 0.35 : 0);
+  const boost = ((race.gas > 0 ? 1 : 0.45) + (slipstream > 0.1 ? 0.35 : 0) + (state.checkpointBoostTimer > 0 ? 0.35 : 0)) * upgScale;
   const pulse = 0.9 + 0.1 * Math.sin(clock * 38);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const out of hullOutlets) {
     const p = project([px + out[0], py + out[1], out[2] - 0.18]);
     if (!p || isOccluded(p[0], p[1], p[2], 0.18)) continue;
-    const rad = clamp((focal * 0.72 * speedFrac * boost * pulse) / Math.max(p[2], 1.5), 10, 86);
+    const rad = clamp((focal * 0.72 * speedFrac * boost * pulse) / Math.max(p[2], 1.5), 10, 96);
     const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], rad);
     g.addColorStop(0, `rgba(255,255,255,${clamp(0.68 * boost, 0, 0.9).toFixed(2)})`);
     g.addColorStop(0.24, `rgba(${coreCol},${clamp(0.56 * boost, 0, 0.85).toFixed(2)})`);
@@ -1564,6 +1566,12 @@ function drawRearMirror() {
 
 export function raceScene() {
   const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
+  state.fogColor =
+    race.kind === 'duel'
+      ? [0.24, 0.14, 0.05, 0.88]
+      : race.kind === 'orbit'
+        ? [0.06, 0.04, 0.13, 0.88]
+        : [0.04, 0.09, 0.18, 0.88];
   const px = player.x * LANE;
   const py = player.y * LEVEL;
   const followX = clamp(1 - (W / (W + H)) * 0.58, 0.56, 0.86);

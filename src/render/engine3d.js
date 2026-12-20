@@ -169,14 +169,14 @@ export function initMeshRenderer() {
     program,
     shader(
       gl.VERTEX_SHADER,
-      'attribute vec3 position; attribute vec3 pigment; attribute float emphasis; attribute float shade; varying mediump vec3 color; varying mediump float bright; varying mediump float vShade; void main(){color=pigment;bright=emphasis;vShade=shade;gl_Position=vec4(position,1.0);}'
+      'attribute vec3 position; attribute vec3 pigment; attribute float emphasis; attribute float shade; varying mediump vec3 color; varying mediump float bright; varying mediump float vShade; varying mediump float vFog; uniform mediump vec4 uFogColor; void main(){color=pigment;bright=emphasis;vShade=shade;float invZ=max(1.0-position.z,0.0001)/0.44;float dist=1.0/invZ;vFog=uFogColor.a*smoothstep(460.0,820.0,dist);gl_Position=vec4(position,1.0);}'
     )
   );
   gl.attachShader(
     program,
     shader(
       gl.FRAGMENT_SHADER,
-      'precision mediump float; varying mediump vec3 color; varying mediump float bright; varying mediump float vShade; uniform sampler2D coating; uniform vec4 uMeshTint; void main(){vec4 surface=color.z<0.0?texture2D(coating,color.xy/(-color.z)):vec4(color,1.0);vec3 lit=mix(surface.rgb*vShade,uMeshTint.rgb,uMeshTint.a);gl_FragColor=vec4(mix(lit,vec3(1.0),bright),surface.a);}'
+      'precision mediump float; varying mediump vec3 color; varying mediump float bright; varying mediump float vShade; varying mediump float vFog; uniform sampler2D coating; uniform vec4 uMeshTint; uniform mediump vec4 uFogColor; void main(){vec4 surface=color.z<0.0?texture2D(coating,color.xy/(-color.z)):vec4(color,1.0);vec3 lit=mix(surface.rgb*vShade,uMeshTint.rgb,uMeshTint.a);vec3 baseCol=mix(lit,vec3(1.0),bright);gl_FragColor=vec4(mix(baseCol,uFogColor.rgb,vFog),surface.a);}'
     )
   );
   gl.linkProgram(program);
@@ -186,6 +186,7 @@ export function initMeshRenderer() {
   }
   gl.useProgram(program);
   const uMeshTintLoc = gl.getUniformLocation(program, 'uMeshTint');
+  const uFogColorLoc = gl.getUniformLocation(program, 'uFogColor');
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   for (const [name, offset, size] of [
@@ -249,6 +250,11 @@ export function initMeshRenderer() {
     let boundSlot = -1;
     let tintKey = '';
     if (uMeshTintLoc) gl.uniform4f(uMeshTintLoc, 0, 0, 0, 0);
+    if (uFogColorLoc) {
+      const fc = state.phase !== 'garage' ? state.fogColor : null;
+      if (fc) gl.uniform4f(uFogColorLoc, fc[0], fc[1], fc[2], fc[3]);
+      else gl.uniform4f(uFogColorLoc, 0, 0, 0, 0);
+    }
 
     const flush = () => {
       if (!used) return;

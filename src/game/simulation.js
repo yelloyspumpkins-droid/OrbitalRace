@@ -24,7 +24,7 @@ import {
   playMeteorFlybySfx,
   playLevelUpSfx,
 } from '../audio/sound.js';
-import { reactionTicks, newRaceId, playerStats, rivalDifficultyFactor } from './economy.js';
+import { reactionTicks, newRaceId, playerStats, rivalDifficultyFactor, laintWallet, refreshLaints } from './economy.js';
 import {
   playerProfile,
   profile,
@@ -42,6 +42,7 @@ import {
   spawnMeteorSalvo,
   makeBoostPads,
   makeIonZones,
+  makeDynamicEvents,
   starOffset,
   duelOffset,
 } from './physics.js';
@@ -172,6 +173,7 @@ export function startGame(resume = false) {
     state.race.kind ??= 'orbit';
     state.race.boostPads ??= makeBoostPads(state.race.kind, state.race.length);
     state.race.ionZones ??= makeIonZones(state.race.kind, state.race.length);
+    state.race.dynamicEvents ??= makeDynamicEvents(state.race.kind, state.race.length);
     if (state.race.kind === 'highway' && state.bots.some((b) => b.cruise == null)) state.bots = traffic();
   } else {
     const routeVal = $('route').value;
@@ -198,6 +200,7 @@ export function startGame(resume = false) {
       maxKmh: 0,
       boostPads: makeBoostPads(kind, length),
       ionZones: makeIonZones(kind, length),
+      dynamicEvents: makeDynamicEvents(kind, length),
     };
     state.player = vehicle(0, 0, 0);
     state.bots =
@@ -210,6 +213,10 @@ export function startGame(resume = false) {
     save('checkpoint', null);
   }
   state.boostPadTimer = 0;
+  state.checkpointBoostTimer = 0;
+  state.lastCheckpointRing = -1;
+  state.magneticTimer = 0;
+  state.turbulenceTimer = 0;
   const trajOffset = Math.floor(Math.random() * RIVAL_TRAJECTORIES.length);
   state.bots.forEach((b, i) => {
     b.profileIndex = b.isAce ? 2 : i % 3;
@@ -659,8 +666,54 @@ function stepScatteredDebris(dt, checkHit) {
   race.time += dt;
   if (state.raceBannerTimer > 0) state.raceBannerTimer = Math.max(0, state.raceBannerTimer - dt);
   if (state.boostPadTimer > 0) state.boostPadTimer = Math.max(0, state.boostPadTimer - dt);
+  if (state.checkpointBoostTimer > 0) state.checkpointBoostTimer = Math.max(0, state.checkpointBoostTimer - dt);
+  if (state.magneticTimer > 0) state.magneticTimer = Math.max(0, state.magneticTimer - dt);
+  if (state.turbulenceTimer > 0) state.turbulenceTimer = Math.max(0, state.turbulenceTimer - dt);
   if (state.hullFlashTimer > 0) state.hullFlashTimer = Math.max(0, state.hullFlashTimer - dt);
   if (state.gateFlashTimer > 0) state.gateFlashTimer = Math.max(0, state.gateFlashTimer - dt);
+  if (race.kind === 'highway' || race.kind === 'fork') {
+    const ringIdx = Math.floor((player.z + 18) / 450);
+    if (
+      ringIdx > 0 &&
+      ringIdx * 450 < race.length - 300 &&
+      ringIdx !== state.lastCheckpointRing &&
+      Math.abs(player.z - ringIdx * 450) < 20 &&
+      !isOffStarTrack(player, race)
+    ) {
+      state.lastCheckpointRing = ringIdx;
+      state.checkpointBoostTimer = 1.5;
+      state.hullFlashColor = '#46e8ff';
+      state.hullFlashTimer = 0.35;
+      player.v = Math.max(player.v, Math.min(stats.maxSpeed * 1.12, player.v * 1.05 + 10));
+      player.driveSpeed = player.v;
+      laintWallet.balance += 15;
+      save('laintWallet', laintWallet);
+      refreshLaints();
+      haptic(12);
+    }
+  }
+  if (race.dynamicEvents?.magnetic?.length) {
+    for (const ev of race.dynamicEvents.magnetic) {
+      if (player.z >= ev.z && player.z <= ev.z + ev.len) {
+        if (!ev.triggered) {
+          ev.triggered = true;
+          state.hullFlashColor = '#40f0ff';
+          state.hullFlashTimer = 0.4;
+          playLevelUpSfx();
+          haptic(14);
+        }
+        state.magneticTimer = Math.max(state.magneticTimer, 0.35);
+      }
+    }
+  }
+  if (race.dynamicEvents?.turbulence?.length) {
+    for (const ev of race.dynamicEvents.turbulence) {
+      if (player.z >= ev.z && player.z <= ev.z + ev.len) {
+        state.turbulenceTimer = Math.max(state.turbulenceTimer, 0.35);
+        player.x += Math.sin(state.clock * 9 + ev.z * 0.01) * ev.strength * dt;
+      }
+    }
+  }
   if (race.kind !== 'orbit' && race.boostPads?.length) {
     for (const pad of race.boostPads) {
       if (
@@ -706,8 +759,10 @@ function stepScatteredDebris(dt, checkHit) {
   const slipMult = 1 + (0.1 + (stats.slipstreamBonus || 0)) * state.slipstream;
   const padMult = state.boostPadTimer > 0 ? 1.15 : 1;
   const padAcc = state.boostPadTimer > 0 ? 1.25 : 1;
-  const target = braking ? 0 : ((stats.maxSpeed * race.gas) / 100) * slipMult * padMult;
-  const acc = (stats.maxSpeed / stats.accelerationTime) * (1 + 0.18 * state.slipstream) * padAcc;
+  const ringMult = state.checkpointBoostTimer > 0 ? 1.05 : 1;
+  const eventMult = state.magneticTimer > 0 ? 1.1 : state.turbulenceTimer > 0 ? 0.94 : 1;
+  const target = braking ? 0 : ((stats.maxSpeed * race.gas) / 100) * slipMult * padMult * ringMult * eventMult;
+  const acc = (stats.maxSpeed / stats.accelerationTime) * (1 + 0.18 * state.slipstream) * padAcc * ringMult;
   const decel = braking ? 55 : 4.2;
   const old = [player, ...bots].map((v) => [v.x * LANE, v.y * LEVEL, v.z]);
   advance(player, target, acc, decel, dt);
@@ -802,6 +857,10 @@ function stepScatteredDebris(dt, checkHit) {
   if (race.kind !== 'orbit') {
     if (state.meteorNoticeTimer > 0) state.meteorNoticeTimer = Math.max(0, state.meteorNoticeTimer - dt);
     for (const zone of race.meteorZones || []) {
+      if (!zone.warned && (race.kind === 'highway' || race.kind === 'fork') && zone.z - player.z <= 520 && zone.z - player.z > 120) {
+        zone.warned = true;
+        state.meteorNoticeTimer = Math.max(state.meteorNoticeTimer, 2.2);
+      }
       if (!zone.triggered && zone.z - player.z <= 850 && zone.z - player.z >= 150) {
         zone.triggered = true;
         if (!state.meteorNoticeShown) {

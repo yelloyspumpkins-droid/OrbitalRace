@@ -303,4 +303,21 @@ export function makeIonZones(kind, length, rng = Math.random) {
   return zones;
 }
 
+export function makeDynamicEvents(kind, length, rng = Math.random) {
+  const magnetic = [];
+  const turbulence = [];
+  if (kind !== 'orbit') {
+    for (let z = 3200; z < length - 1200; z += 3800 + Math.round(rng() * 700)) {
+      if (kind === 'fork' && Math.abs(z - FORK_AT) < 320) continue;
+      magnetic.push({ z: Math.round(z), len: 220, triggered: false });
+    }
+  }
+  if (kind === 'orbit' || kind === 'duel') {
+    for (let z = 2600; z < length - 1200; z += 4300 + Math.round(rng() * 900)) {
+      turbulence.push({ z: Math.round(z), len: 260, strength: 0.42 });
+    }
+  }
+  return { magnetic, turbulence };
+}
+
 
