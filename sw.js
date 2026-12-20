@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orbital-race-v3';
+const CACHE_NAME = 'orbital-race-v4';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -37,7 +37,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isCodeOrDoc) {
     event.respondWith(
-      fetch(req, { cache: 'no-cache' })
+      fetch(req.url, { cache: 'no-cache' })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
@@ -45,7 +45,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((r) => r || caches.match('./')))
+        .catch(async () => (await caches.match(req)) || (await caches.match('./')) || fetch(req))
     );
     return;
   }
