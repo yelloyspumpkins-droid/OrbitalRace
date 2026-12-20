@@ -97,11 +97,7 @@ function skinPreviewUrl(kind, skinId) {
     surf.width = w;
     surf.height = h;
     const g = surf.getContext('2d');
-    const bg = g.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, w * 0.65);
-    bg.addColorStop(0, '#162238');
-    bg.addColorStop(1, '#070b14');
-    g.fillStyle = bg;
-    g.fillRect(0, 0, w, h);
+    g.clearRect(0, 0, w, h);
     state.ctx = g;
     state.W = w;
     state.H = h;
