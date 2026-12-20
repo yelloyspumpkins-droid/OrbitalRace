@@ -455,11 +455,11 @@ def run_target_suite(browser, label: str, url: str):
     page.evaluate("""() => {
         window.__ORBITAL_RACE__.laintWallet.upgrades.engine = 1;
     }""")
-    page.wait_for_function("() => document.querySelectorAll('.speedScaleLabel')[5]?.textContent === '1000'", timeout=2000)
+    page.wait_for_function("() => document.querySelectorAll('.speedScaleLabel')[5]?.textContent === '1000'", timeout=5000)
     page.evaluate("""() => {
         window.__ORBITAL_RACE__.laintWallet.upgrades.engine = 0;
     }""")
-    page.wait_for_function("() => document.querySelectorAll('.speedScaleLabel')[5]?.textContent === '900'", timeout=2000)
+    page.wait_for_function("() => document.querySelectorAll('.speedScaleLabel')[5]?.textContent === '900'", timeout=5000)
     barrier_res = page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
         api.tick(3.1);

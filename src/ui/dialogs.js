@@ -68,6 +68,82 @@ function windowCard(type, title, html) {
   );
 }
 
+const skinPreviewCache = new Map();
+
+function skinPreviewUrl(kind, skinId) {
+  const bayId = currentBaseBayId();
+  const key = `${kind}:${skinId}:${bayId}`;
+  if (skinPreviewCache.has(key)) return skinPreviewCache.get(key);
+  const prevEquipped = laintWallet.equipped[kind];
+  const saved = [
+    state.ctx,
+    state.W,
+    state.H,
+    state.camera,
+    state.fx,
+    state.fy,
+    state.focal,
+    state.faces,
+    state.meshes,
+    state.glints,
+    state.displayOffset,
+    state.modelTransform,
+  ];
+  try {
+    laintWallet.equipped[kind] = skinId;
+    const w = 280;
+    const h = 160;
+    const surf = document.createElement('canvas');
+    surf.width = w;
+    surf.height = h;
+    const g = surf.getContext('2d');
+    const bg = g.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, w * 0.65);
+    bg.addColorStop(0, '#162238');
+    bg.addColorStop(1, '#070b14');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    state.ctx = g;
+    state.W = w;
+    state.H = h;
+    state.faces = [];
+    state.meshes = [];
+    state.glints = [];
+    state.displayOffset = [0, 0, 0];
+    if (kind === 'ship') {
+      const origin = [0, 0.35, 0];
+      state.modelTransform = { origin, scale: 1.24 };
+      cameraAt(origin, 7.6, -Math.PI + 0.45, 0.3, w * 0.5, h * 0.52, Math.min(h * 1.18, w * 1.18));
+      ship(origin, 1, 0, 0, 0, bayId);
+    } else {
+      state.modelTransform = null;
+      cameraAt([0, 2.35, 0], 9.4, -Math.PI + 0.32, 0.14, w * 0.5, h * 0.52, Math.min(h * 1.73, w * 2.9));
+      pilot([0, 0, 0]);
+    }
+    paint();
+    const url = surf.toDataURL('image/png');
+    skinPreviewCache.set(key, url);
+    return url;
+  } catch {
+    return '';
+  } finally {
+    laintWallet.equipped[kind] = prevEquipped;
+    [
+      state.ctx,
+      state.W,
+      state.H,
+      state.camera,
+      state.fx,
+      state.fy,
+      state.focal,
+      state.faces,
+      state.meshes,
+      state.glints,
+      state.displayOffset,
+      state.modelTransform,
+    ] = saved;
+  }
+}
+
 export function showGuideShop(tab = 'ship') {
   const isShip = tab === 'ship';
   const isPilot = tab === 'pilot';
@@ -88,6 +164,16 @@ export function showGuideShop(tab = 'ship') {
             : locked
               ? 'Ур. ' + minLvl
               : '<span class="laint-chip" aria-hidden="true"></span>' + moneyText(s.price);
+        const previewUrl = skinPreviewUrl(kind, s.id);
+        const previewHtml = previewUrl
+          ? '<div class="skinPreviewWrap"><img class="skinPreviewImg" src="' +
+            previewUrl +
+            '" alt="' +
+            s.title +
+            '"><span>' +
+            tag +
+            '</span></div>'
+          : '<div class="skinSwatch" style="background:' + s.swatch + '"><span>' + tag + '</span></div>';
         return (
           '<article class="shopCard">' +
           '<div class="shopCardHead"><h3>' +
@@ -95,11 +181,7 @@ export function showGuideShop(tab = 'ship') {
           '</h3><p>' +
           s.desc +
           '</p></div>' +
-          '<div class="skinSwatch" style="background:' +
-          s.swatch +
-          '"><span>' +
-          tag +
-          '</span></div>' +
+          previewHtml +
           '<div class="shopCardFoot"><span class="shopCardMeta">' +
           (owned ? (equipped ? 'Активный скин' : 'В коллекции') : tag) +
           '</span><button type="button" class="shopBuyBtn' +
@@ -572,7 +654,7 @@ export function drawShipPreview() {
     state.displayOffset = [0, 0, 0];
     const origin = [0, 0.35, 0];
     state.modelTransform = { origin, scale: 1.24 };
-    cameraAt([0, 0.35, 0], 6.4, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.18, w * 1.18));
+    cameraAt([0, 0.35, 0], 8.6, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.18, w * 1.18));
     ship(origin, 1, 0, 0, 0, bayId);
     paint();
     state.shipView.dirty = false;

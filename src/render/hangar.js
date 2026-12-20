@@ -453,8 +453,26 @@ export function showroom() {
       crewSplit = state.faces.length;
       state.modelTransform = null;
       pilot([pilotX, HANGAR_FLOOR, 0.25]);
+      const pilotMeshIdx = state.meshes.length - 1;
       crewVisible = true;
       state.pickMeshes = state.faces.map((f, i) => ({ p: f.p, tab: i < crewSplit ? 'ship' : 'pilot' }));
+      const px0 = pilotX - 0.95;
+      const px1 = pilotX + 0.95;
+      const py0 = HANGAR_FLOOR;
+      const py1 = HANGAR_FLOOR + 3.5;
+      const pz0 = 0.25 - 0.95;
+      const pz1 = 0.25 + 0.95;
+      for (const quad of [
+        [[px0, py0, pz0], [px1, py0, pz0], [px1, py1, pz0], [px0, py1, pz0]],
+        [[px1, py0, pz1], [px0, py0, pz1], [px0, py1, pz1], [px1, py1, pz1]],
+        [[px0, py0, pz1], [px0, py0, pz0], [px0, py1, pz0], [px0, py1, pz1]],
+        [[px1, py0, pz0], [px1, py0, pz1], [px1, py1, pz1], [px1, py1, pz0]],
+        [[px0, py1, pz0], [px1, py1, pz0], [px1, py1, pz1], [px0, py1, pz1]],
+      ]) {
+        const p = clipFace(quad);
+        if (p.length >= 3) state.pickMeshes.push({ p, tab: 'pilot' });
+      }
+      if (state.meshes[pilotMeshIdx]) state.meshes[pilotMeshIdx].glow = state.hoverGlow.pilot;
     } else {
       const height = cover((slot % 2) + 1);
       labels.push(project([state.displayOffset[0], HANGAR_FLOOR + height + 0.47, state.displayOffset[2]]));
@@ -473,6 +491,7 @@ export function showroom() {
     for (let i = 0; i < state.faces.length; i++) {
       state.faces[i].glow = i < crewSplit ? state.hoverGlow.ship : state.hoverGlow.pilot;
     }
+    if (state.meshes.length) state.meshes[state.meshes.length - 1].glow = state.hoverGlow.pilot;
   }
   state.displayOffset = [0, 0, 0];
   paint();

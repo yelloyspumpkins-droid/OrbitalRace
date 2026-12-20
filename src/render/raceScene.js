@@ -1609,9 +1609,29 @@ export function raceScene() {
         if (station > end - 500) continue;
         if (isFork && branch === 'small' && station < FORK_AT) continue;
         const dz = station - player.z;
-        const at = (x) => (isFork ? forkPoint(x, -1.5, dz, branch) : ringPoint(x, -1.5, dz));
-        checkpointRingHalf(at(-22), false);
-        checkpointRingHalf(at(22), true);
+        const atZ = (x, y, d) => (isFork ? forkPoint(x, y, d, branch) : ringPoint(x, y, d));
+        const center = atZ(0, -1.5, dz);
+        const ahead = atZ(0, -1.5, dz + 6);
+        const rightPt = atZ(1, -1.5, dz);
+        const tx = ahead[0] - center[0];
+        const ty = ahead[1] - center[1];
+        const tz = ahead[2] - center[2];
+        const tLen = Math.hypot(tx, ty, tz) || 1;
+        const T = [tx / tLen, ty / tLen, tz / tLen];
+        let rx = T[2];
+        let rz = -T[0];
+        const rLen = Math.hypot(rx, rz) || 1;
+        rx /= rLen;
+        rz /= rLen;
+        if (rx * (rightPt[0] - center[0]) + rz * (rightPt[2] - center[2]) < 0) {
+          rx = -rx;
+          rz = -rz;
+        }
+        const R = [rx, 0, rz];
+        const U = [T[1] * R[2] - T[2] * R[1], T[2] * R[0] - T[0] * R[2], T[0] * R[1] - T[1] * R[0]];
+        const rad = 19.5;
+        checkpointRingHalf([center[0] - rad * R[0], center[1] - rad * R[1], center[2] - rad * R[2]], false, [R, U, T]);
+        checkpointRingHalf([center[0] + rad * R[0], center[1] + rad * R[1], center[2] + rad * R[2]], true, [R, U, T]);
       }
     }
   }

@@ -664,20 +664,28 @@ export function rivalShip(o, index, roll = 0, tilt = 0) {
   }
 }
 
-export function checkpointRingHalf(o, rightSide = false) {
+export function checkpointRingHalf(o, rightSide = false, basis = null) {
   state.meshes.push({
     mesh: ringSegmentMesh,
     origin: o,
-    scale: 1.45 / 1000,
+    scale: 1.18 / 1000,
     roll: 0,
     tilt: 0,
     flipXZ: rightSide,
+    basis,
     atlas: 9,
     tint: [0.16, 0.58, 0.96, 0.36],
     modelTransform: state.modelTransform,
     displayOffset: [...state.displayOffset],
   });
-  const tipX = o[0] + (rightSide ? -11.5 : 11.5);
-  lamp([tipX, o[1] + 22, o[2]], 2);
-  lamp([tipX, o[1] - 22, o[2]], 2);
+  const tx = rightSide ? -9.5 : 9.5;
+  const ty = 19.5;
+  if (basis) {
+    const [bR, bU] = basis;
+    lamp([o[0] + tx * bR[0] + ty * bU[0], o[1] + tx * bR[1] + ty * bU[1], o[2] + tx * bR[2] + ty * bU[2]], 2);
+    lamp([o[0] + tx * bR[0] - ty * bU[0], o[1] + tx * bR[1] - ty * bU[1], o[2] + tx * bR[2] - ty * bU[2]], 2);
+  } else {
+    lamp([o[0] + tx, o[1] + ty, o[2]], 2);
+    lamp([o[0] + tx, o[1] - ty, o[2]], 2);
+  }
 }

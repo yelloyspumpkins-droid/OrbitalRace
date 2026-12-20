@@ -305,7 +305,7 @@ export function initMeshRenderer() {
       const invW2 = 2 / W;
       const invH2 = 2 / H;
       for (const entry of meshes) {
-        const { mesh, origin, scale, roll, tilt, flipXZ, atlas, tint: mTint, modelTransform, displayOffset } = entry;
+        const { mesh, origin, scale, roll, tilt, flipXZ, basis, glow: mGlow = 0, atlas, tint: mTint, modelTransform, displayOffset } = entry;
         if (!mesh) continue;
         const nextTintKey = mTint ? mTint.join(',') : '';
         if (atlas !== boundSlot || nextTintKey !== tintKey) {
@@ -332,6 +332,9 @@ export function initMeshRenderer() {
         const sr = hasRot ? Math.sin(roll) : 0;
         const ct = hasRot ? Math.cos(tilt) : 1;
         const st = hasRot ? Math.sin(tilt) : 0;
+        const bR = basis ? basis[0] : null;
+        const bU = basis ? basis[1] : null;
+        const bT = basis ? basis[2] : null;
         const ox = origin[0];
         const oy = origin[1];
         const oz = origin[2];
@@ -370,6 +373,20 @@ export function initMeshRenderer() {
             nx = rnx;
             ny = rny;
             nz = rnz;
+          }
+          if (bR) {
+            const bx = lx * bR[0] + ly * bU[0] + lz * bT[0];
+            const by = lx * bR[1] + ly * bU[1] + lz * bT[1];
+            const bz = lx * bR[2] + ly * bU[2] + lz * bT[2];
+            lx = bx;
+            ly = by;
+            lz = bz;
+            const bnx = nx * bR[0] + ny * bU[0] + nz * bT[0];
+            const bny = nx * bR[1] + ny * bU[1] + nz * bT[1];
+            const bnz = nx * bR[2] + ny * bU[2] + nz * bT[2];
+            nx = bnx;
+            ny = bny;
+            nz = bnz;
           }
           let wx = ox + lx;
           let wy = oy + ly;
@@ -437,7 +454,7 @@ export function initMeshRenderer() {
           data[used++] = u0 * iz0;
           data[used++] = v0 * iz0;
           data[used++] = -iz0;
-          data[used++] = 0;
+          data[used++] = mGlow;
           data[used++] = vBuf[b0 + 5];
 
           data[used++] = sx1 * invW2 - 1;
@@ -446,7 +463,7 @@ export function initMeshRenderer() {
           data[used++] = u1 * iz1;
           data[used++] = v1 * iz1;
           data[used++] = -iz1;
-          data[used++] = 0;
+          data[used++] = mGlow;
           data[used++] = vBuf[b1 + 5];
 
           data[used++] = sx2 * invW2 - 1;
@@ -455,7 +472,7 @@ export function initMeshRenderer() {
           data[used++] = u2 * iz2;
           data[used++] = v2 * iz2;
           data[used++] = -iz2;
-          data[used++] = 0;
+          data[used++] = mGlow;
           data[used++] = vBuf[b2 + 5];
         }
       }
