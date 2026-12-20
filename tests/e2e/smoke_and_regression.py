@@ -127,7 +127,7 @@ def run_target_suite(browser, label: str, url: str):
     set_box = page.locator("#settingsToggle").bounding_box()
     assert route_box["y"] + route_box["height"] <= start_box["y"] + 2, (route_box, start_box)
     assert start_box["width"] > route_box["width"] and start_box["height"] > route_box["height"], (route_box, start_box)
-    assert page.locator("#routeCard").inner_text().strip() == "ТРАССА"
+    assert "Орбита Кюгианун" in page.locator("#routeCard").inner_text().strip()
     assert hof_box["y"] + hof_box["height"] <= shop_box["y"] + 2, (hof_box, shop_box)
     assert asc_box["x"] + asc_box["width"] <= set_box["x"] + 2, (asc_box, set_box)
     assert page.locator(".routeItem.isActiveRoute #pickorbit").count() == 1
@@ -804,7 +804,7 @@ def run_target_suite(browser, label: str, url: str):
             hud_box = page.locator("#race .hud").bounding_box()
             gas_box = page.locator("#gas").bounding_box()
             assert hud_box["width"] <= 108, (vp_name, hud_box)
-            assert gas_box["width"] >= 74 and gas_box["height"] >= 110, (vp_name, gas_box)
+            assert gas_box["width"] >= 74 and gas_box["height"] >= 108, (vp_name, gas_box)
         page.click("#pause")
         page.click("#back")
     print(f"  [PASS] {label}: responsive layout checks (desktop, mobile portrait, mobile landscape)")

@@ -102,10 +102,10 @@ export function syncTheme(route) {
   $('route').value = route;
   document.body.classList.toggle('starTheme', route === 'star');
   document.body.classList.toggle('duelTheme', route === 'duel');
-  if ($('routeTitle')) {
-    $('routeTitle').textContent =
-      route === 'star' ? 'Звездная трасса 435-4-3' : route === 'duel' ? 'Янтарный рубеж' : 'Орбита Кюгианун';
-  }
+  const routeName =
+    route === 'star' ? 'Звездная трасса 435-4-3' : route === 'duel' ? 'Янтарный рубеж' : 'Орбита Кюгианун';
+  if ($('routeTitle')) $('routeTitle').textContent = routeName;
+  if ($('routeCard')) $('routeCard').textContent = routeName;
   for (const r of ['orbit', 'star', 'duel']) {
     $('pick' + r)?.closest('.routeItem')?.classList.toggle('isActiveRoute', r === route);
   }

@@ -119,7 +119,7 @@ export function hud() {
   const g = $('trackmap').getContext('2d');
   g.clearRect(0, 0, 320, 320);
   const fork = race.kind === 'fork';
-  $('botLegend').hidden = bots.length === 0;
+  if ($('botLegend')) $('botLegend').hidden = bots.length === 0;
   if (race.kind !== 'orbit') {
     const drawLine = (x, y, u, v, col) => {
       g.beginPath();

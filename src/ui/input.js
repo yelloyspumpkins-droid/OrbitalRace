@@ -1,5 +1,5 @@
 import { clamp } from '../core/math.js';
-import { save } from '../core/storage.js';
+import { read, save } from '../core/storage.js';
 import { state } from '../core/state.js';
 import { snap, startGame } from '../game/simulation.js';
 import { pickCrew } from '../render/hangar.js';
@@ -528,4 +528,95 @@ export function bindInputs() {
   window.addEventListener('pagehide', () => {
     if (['race', 'countdown', 'paused'].includes(state.phase)) save('checkpoint', snap());
   });
+
+  const hudLayout = read('hudLayout', {}) || {};
+  const hudTargets = [
+    ['hud', document.querySelector('#race .hud')],
+    ['radar', $('radar')],
+    ['rearMirror', $('rearMirror')],
+    ['raceActions', document.querySelector('#race .raceActions')],
+  ];
+  const applyHudPos = (el, pos) => {
+    if (!el || !pos || typeof pos.left !== 'number' || typeof pos.top !== 'number') return;
+    el.style.left = `${pos.left}px`;
+    el.style.top = `${pos.top}px`;
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+  };
+  for (const [key, el] of hudTargets) {
+    if (hudLayout[key]) applyHudPos(el, hudLayout[key]);
+    if (!el) continue;
+    let holdTimer = null;
+    let dragging = false;
+    let suppressClick = false;
+    let startX = 0;
+    let startY = 0;
+    let origLeft = 0;
+    let origTop = 0;
+    let pid = null;
+    el.addEventListener('pointerdown', (e) => {
+      if (!['race', 'countdown'].includes(state.phase) || e.button > 0) return;
+      pid = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      dragging = false;
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        const parent = $('race').getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
+        origLeft = rect.left - parent.left;
+        origTop = rect.top - parent.top;
+        dragging = true;
+        suppressClick = true;
+        el.classList.add('isHudDragging');
+        try {
+          el.setPointerCapture(pid);
+        } catch {
+          // ignore
+        }
+      }, 350);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (pid !== e.pointerId) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!dragging) {
+        if (Math.hypot(dx, dy) > 10) {
+          clearTimeout(holdTimer);
+          pid = null;
+        }
+        return;
+      }
+      e.preventDefault();
+      const parent = $('race').getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      const left = clamp(Math.round(origLeft + dx), 4, Math.max(4, Math.round(parent.width - rect.width - 4)));
+      const top = clamp(Math.round(origTop + dy), 4, Math.max(4, Math.round(parent.height - rect.height - 4)));
+      applyHudPos(el, { left, top });
+      hudLayout[key] = { left, top };
+    });
+    const finishDrag = (e) => {
+      if (pid !== e.pointerId) return;
+      clearTimeout(holdTimer);
+      if (dragging) {
+        dragging = false;
+        el.classList.remove('isHudDragging');
+        save('hudLayout', hudLayout);
+      }
+      pid = null;
+    };
+    el.addEventListener('pointerup', finishDrag);
+    el.addEventListener('pointercancel', finishDrag);
+    el.addEventListener(
+      'click',
+      (e) => {
+        if (suppressClick) {
+          suppressClick = false;
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      },
+      true
+    );
+  }
 }
