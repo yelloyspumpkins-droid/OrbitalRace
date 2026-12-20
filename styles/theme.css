@@ -8,18 +8,22 @@ body.starTheme{--ink-ff626b:#62fff6;--ink-ff9298:#92fff8;--ink-250d12:#0d2524;--
   --frame-red:url("../assets/images/frame-red.png");
   --frame-cyan:url("../assets/images/frame-cyan.png");
   --frame-amber:url("../assets/images/frame-amber.png");
+  --finish-red:url("../assets/images/frame-finish-red.png");
+  --finish-cyan:url("../assets/images/frame-finish-cyan.png");
   --window-frame:var(--frame-red);
+  --finish-frame:var(--finish-red);
   --window-glass:rgba(19,8,14,.10);
 }
 body.starTheme {
   --window-frame:var(--frame-cyan);
+  --finish-frame:var(--finish-cyan);
   --window-glass:rgba(4,25,30,.10);
 }
 /* The base game controls the modal layout and show/hide behavior. */
 #panel:not(.finish){
-  width:min(560px,94vw);
+  width:min(580px,94vw);
   max-height:88dvh;
-  padding:clamp(22px,4.5vw,44px);
+  padding:clamp(32px,5.5vw,56px);
   background:var(--window-glass)!important;
   border:0!important;
   border-radius:0;
@@ -45,6 +49,11 @@ body.starTheme {
   border-image-slice:92 108 92 108 fill;
   border-image-width:clamp(24px,3.8vw,44px);
   border-image-repeat:stretch;
+}
+#panel.finish #content::before{
+  border-image-source:var(--finish-frame);
+  border-image-slice:50 58 52 58 fill;
+  border-image-width:clamp(20px,3vw,35px);
 }
 #panel:not(.finish)>*{position:relative;z-index:1}
 #panel:not(.finish) #close{

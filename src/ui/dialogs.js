@@ -108,11 +108,11 @@ function skinPreviewUrl(kind, skinId) {
     if (kind === 'ship') {
       const origin = [0, 0.35, 0];
       state.modelTransform = { origin, scale: 1.24 };
-      cameraAt(origin, 7.6, -Math.PI + 0.45, 0.3, w * 0.5, h * 0.52, Math.min(h * 1.18, w * 1.18));
+      cameraAt(origin, 5.4, -Math.PI + 0.45, 0.3, w * 0.5, h * 0.52, Math.min(h * 1.18, w * 1.18));
       ship(origin, 1, 0, 0, 0, bayId);
     } else {
       state.modelTransform = null;
-      cameraAt([0, 2.35, 0], 9.4, -Math.PI + 0.32, 0.14, w * 0.5, h * 0.52, Math.min(h * 1.73, w * 2.9));
+      cameraAt([0, 2.25, 0], 6.6, -Math.PI + 0.32, 0.14, w * 0.5, h * 0.52, Math.min(h * 1.73, w * 2.9));
       pilot([0, 0, 0]);
     }
     paint();
