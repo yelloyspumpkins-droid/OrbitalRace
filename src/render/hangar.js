@@ -12,6 +12,8 @@ const pillarSurfaces = [];
 const windowQuads = [];
 const freightSurfaces = [];
 const roomCache = document.createElement('canvas');
+const pillarCache = document.createElement('canvas');
+let windowPolys = [];
 let roomKey = '';
 
 export function buildRoom() {
@@ -154,6 +156,102 @@ function drawPanoramicSpace(ctx, route, polyPts) {
   ctx.restore();
 }
 
+const FLYBY_PRESETS = [
+  { hull: '#94e2ff', accent: '#38bdf8', glow: '#7dd3fc', x0: -0.12, y0: 0.62, x1: 1.14, y1: 0.34, scale: 1.0, tilt: -0.12 },
+  { hull: '#648ed6', accent: '#93c5fd', glow: '#60a5fa', x0: 1.14, y0: 0.28, x1: -0.14, y1: 0.56, scale: 1.18, tilt: 0.16 },
+  { hull: '#65bb94', accent: '#a7f3d0', glow: '#34d399', x0: -0.12, y0: 0.78, x1: 1.12, y1: 0.18, scale: 0.86, tilt: -0.24 },
+  { hull: '#ceb166', accent: '#fde68a', glow: '#fbbf24', x0: 1.14, y0: 0.16, x1: -0.14, y1: 0.72, scale: 1.08, tilt: 0.22 },
+];
+
+function drawWindowFlybyShips(ctx, clock) {
+  if (!windowPolys.length) return;
+  const period = 4.8;
+  const activeDur = 2.2;
+  const phase = clock % period;
+  if (phase >= activeDur) return;
+  const t = phase / activeDur;
+  const preset = FLYBY_PRESETS[Math.floor(clock / period) % FLYBY_PRESETS.length];
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const polyPts of windowPolys) {
+    for (const [x, y] of polyPts) {
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  const ww = Math.max(1, maxX - minX);
+  const wh = Math.max(1, maxY - minY);
+  const px = minX + mix(preset.x0, preset.x1, t) * ww;
+  const py = minY + mix(preset.y0, preset.y1, t) * wh;
+  const dx = (preset.x1 - preset.x0) * ww;
+  const dy = (preset.y1 - preset.y0) * wh;
+  const angle = Math.atan2(dy, dx);
+  const s = Math.max(11, Math.min(ww * 0.042, wh * 0.19)) * preset.scale;
+
+  ctx.save();
+  ctx.beginPath();
+  for (const polyPts of windowPolys) {
+    polyPts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+  }
+  ctx.clip();
+  ctx.translate(px, py);
+  ctx.rotate(angle);
+  ctx.transform(1, 0, preset.tilt, 0.88, 0, 0);
+
+  // Engine contrail
+  const trail = ctx.createLinearGradient(-s * 5.4, 0, -s * 0.8, 0);
+  trail.addColorStop(0, 'rgba(0,0,0,0)');
+  trail.addColorStop(1, preset.glow);
+  ctx.globalAlpha = 0.42;
+  ctx.fillStyle = trail;
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.85, -s * 0.14);
+  ctx.lineTo(-s * 5.4, -s * 0.02);
+  ctx.lineTo(-s * 5.4, s * 0.02);
+  ctx.lineTo(-s * 0.85, s * 0.14);
+  ctx.closePath();
+  ctx.fill();
+
+  // Thruster core
+  ctx.globalAlpha = 0.92;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(-s * 0.92, 0, s * 0.24, s * 0.11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wings & hull silhouette
+  ctx.globalAlpha = 0.94;
+  ctx.fillStyle = preset.hull;
+  ctx.beginPath();
+  ctx.moveTo(s * 1.35, 0);
+  ctx.lineTo(s * 0.15, -s * 0.28);
+  ctx.lineTo(-s * 0.72, -s * 0.68);
+  ctx.lineTo(-s * 0.95, -s * 0.22);
+  ctx.lineTo(-s * 0.95, s * 0.22);
+  ctx.lineTo(-s * 0.72, s * 0.68);
+  ctx.lineTo(s * 0.15, s * 0.28);
+  ctx.closePath();
+  ctx.fill();
+
+  // Dorsal canopy / accent stripe
+  ctx.fillStyle = preset.accent;
+  ctx.beginPath();
+  ctx.moveTo(s * 0.92, 0);
+  ctx.lineTo(-s * 0.25, -s * 0.15);
+  ctx.lineTo(-s * 0.78, 0);
+  ctx.lineTo(-s * 0.25, s * 0.15);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
 export function drawHangar() {
   const lights = activeLights();
   const route = $('route').value || 'orbit';
@@ -162,6 +260,8 @@ export function drawHangar() {
   const key = [lights.core, route, hasSky, canvas.width, canvas.height, W, H, yaw, pitch, zoom].join(',');
   if (roomKey === key) {
     ctx.drawImage(roomCache, 0, 0, W, H);
+    drawWindowFlybyShips(ctx, state.clock);
+    ctx.drawImage(pillarCache, 0, 0, W, H);
     return;
   }
   ctx.clearRect(0, 0, W, H);
@@ -176,12 +276,14 @@ export function drawHangar() {
   };
   for (const { points, color } of roomSurfaces) poly(points, paintMap[color] || color);
   paint();
+  windowPolys = [];
   for (const quad of windowQuads) {
     const projected = clipFace(quad);
-    if (projected.length >= 3) drawPanoramicSpace(ctx, route, projected);
+    if (projected.length >= 3) {
+      windowPolys.push(projected);
+      drawPanoramicSpace(ctx, route, projected);
+    }
   }
-  for (const { points, color } of pillarSurfaces) poly(points, paintMap[color] || color);
-  paint();
   const floor = clipFace([
     [-ROOM_HALF, HANGAR_FLOOR, -ROOM_HALF],
     [-ROOM_HALF, HANGAR_FLOOR, ROOM_HALF],
@@ -211,6 +313,21 @@ export function drawHangar() {
     roomCache.getContext('2d').clearRect(0, 0, roomCache.width, roomCache.height);
   }
   roomCache.getContext('2d').drawImage(canvas, 0, 0);
+
+  if (pillarCache.width !== canvas.width || pillarCache.height !== canvas.height) {
+    pillarCache.width = canvas.width;
+    pillarCache.height = canvas.height;
+  } else {
+    pillarCache.getContext('2d').clearRect(0, 0, pillarCache.width, pillarCache.height);
+  }
+  ctx.clearRect(0, 0, W, H);
+  for (const { points, color } of pillarSurfaces) poly(points, paintMap[color] || color);
+  paint();
+  pillarCache.getContext('2d').drawImage(canvas, 0, 0);
+
+  ctx.drawImage(roomCache, 0, 0, W, H);
+  drawWindowFlybyShips(ctx, state.clock);
+  ctx.drawImage(pillarCache, 0, 0, W, H);
   roomKey = key;
 }
 

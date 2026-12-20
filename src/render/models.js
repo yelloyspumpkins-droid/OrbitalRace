@@ -668,12 +668,16 @@ export function checkpointRingHalf(o, rightSide = false) {
   state.meshes.push({
     mesh: ringSegmentMesh,
     origin: o,
-    scale: 1 / 1000,
+    scale: 1.45 / 1000,
     roll: 0,
     tilt: 0,
     flipXZ: rightSide,
     atlas: 9,
+    tint: [0.16, 0.58, 0.96, 0.36],
     modelTransform: state.modelTransform,
     displayOffset: [...state.displayOffset],
   });
+  const tipX = o[0] + (rightSide ? -11.5 : 11.5);
+  lamp([tipX, o[1] + 22, o[2]], 2);
+  lamp([tipX, o[1] - 22, o[2]], 2);
 }

@@ -88,10 +88,10 @@ function guardBlend() {
   return smooth(t);
 }
 
-function curvePoint(x, y, distance, offsetFn, yScale = 1) {
+function curvePoint(x, y, distance, offsetFn, yScale = 1, targetOffsetFn = offsetFn) {
   const z = state.player.z;
   const [cx0, cy0] = offsetFn(z);
-  const [cx1, cy1] = offsetFn(z + distance);
+  const [cx1, cy1] = targetOffsetFn(z + distance);
   const [cxP, cyP] = offsetFn(z + 2);
   const [cxM, cyM] = offsetFn(Math.max(0, z - 2));
   const denom = z >= 2 ? 4 : Math.max(2, z + 2);
@@ -112,16 +112,18 @@ export function forkPoint(x, y, distance, branch) {
   const { race } = state;
   const current = race.branch || 'large';
   const yScale = current === 'small' ? 0.35 : 1;
-  return curvePoint(
-    x,
-    y,
-    distance,
-    (z) => {
-      const [sx, sy] = starOffset(z);
-      return [forkOffset(z, branch === current ? current : z > state.player.z ? branch : current) + sx, sy];
-    },
-    yScale
-  );
+  const curFn = (z) => {
+    const [sx, sy] = starOffset(z);
+    return [forkOffset(z, current) + sx, sy];
+  };
+  const tgtFn =
+    branch === current
+      ? curFn
+      : (z) => {
+          const [sx, sy] = starOffset(z);
+          return [forkOffset(z, branch) + sx, sy];
+        };
+  return curvePoint(x, y, distance, curFn, yScale, tgtFn);
 }
 
 export function ringPoint(x, y, distance) {
@@ -1608,8 +1610,8 @@ export function raceScene() {
         if (isFork && branch === 'small' && station < FORK_AT) continue;
         const dz = station - player.z;
         const at = (x) => (isFork ? forkPoint(x, -1.5, dz, branch) : ringPoint(x, -1.5, dz));
-        checkpointRingHalf(at(-14.5), false);
-        checkpointRingHalf(at(14.5), true);
+        checkpointRingHalf(at(-22), false);
+        checkpointRingHalf(at(22), true);
       }
     }
   }

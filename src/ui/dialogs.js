@@ -1165,7 +1165,6 @@ export function tuning(tab = 'ship') {
     openPilotPreview();
   } else {
     state.pilotView = null;
-    attachShipStoreLink();
     openShipShowcase(bayId);
   }
   $('st').onclick = () => tuning();
