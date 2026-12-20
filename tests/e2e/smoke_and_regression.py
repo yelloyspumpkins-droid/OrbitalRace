@@ -795,7 +795,7 @@ def run_target_suite(browser, label: str, url: str):
 
         page.click("#start")
         page.wait_for_timeout(80)
-        for sel in ["#stick", "#gas", "#brake", "#pause", "#radar"]:
+        for sel in ["#stick", "#gas", "#pause", "#radar"]:
             box = page.locator(sel).bounding_box()
             assert box and box["width"] > 20 and box["height"] > 20, f"Bad race HUD box for {sel} on {vp_name}: {box}"
             assert box["x"] >= -1 and box["x"] + box["width"] <= w + 2, f"{sel} clipped horizontally on {vp_name}: {box}"
@@ -803,11 +803,8 @@ def run_target_suite(browser, label: str, url: str):
         if vp_name.startswith("mobile"):
             hud_box = page.locator("#race .hud").bounding_box()
             gas_box = page.locator("#gas").bounding_box()
-            brake_box = page.locator("#brake").bounding_box()
             assert hud_box["width"] <= 108, (vp_name, hud_box)
             assert gas_box["width"] >= 74 and gas_box["height"] >= 110, (vp_name, gas_box)
-            assert brake_box["width"] >= 62 and brake_box["height"] >= 82, (vp_name, brake_box)
-            assert brake_box["x"] + brake_box["width"] <= gas_box["x"], (vp_name, brake_box, gas_box)
         page.click("#pause")
         page.click("#back")
     print(f"  [PASS] {label}: responsive layout checks (desktop, mobile portrait, mobile landscape)")

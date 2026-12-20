@@ -231,7 +231,7 @@
     <div id="slipstreamBadge" hidden>⚡ СЛИПСТРИМ +10%</div>
     <div id="rearMirror" hidden>
       <div class="rearHead"><span>ЗАДНЯЯ КАМЕРА</span><span id="rearDist">ЧИСТО</span></div>
-      <canvas id="rearCam" width="220" height="124"></canvas>
+      <canvas id="rearCam" width="320" height="180"></canvas>
     </div>
     <div id="collisionNotice" hidden>Столкновение!</div>
     <div id="rivalElimNotice" hidden></div>
@@ -246,11 +246,12 @@
       <span class="stRight">›</span>
       <span class="stDown">⌄</span>
     </div>
-    <button id="brake" class="airbrake" aria-label="Тормоз — удерживать" aria-pressed="false" title="Удерживай тормоз, Shift или Ctrl">
-      <i aria-hidden="true"></i>ТОРМОЗ
-    </button>
     <button id="gas" class="throttle" aria-label="Газ — удерживать" aria-pressed="false" title="Удерживай педаль или пробел">
-      <i aria-hidden="true"></i>ГАЗ
+      <svg class="gasBoomerang" viewBox="0 0 140 160" aria-hidden="true">
+        <path class="gasWing" d="M122 14 C128 14 132 22 128 34 L100 100 C92 118 78 130 60 138 L22 150 C10 154 4 146 10 136 L44 102 C58 88 68 72 78 50 L98 18 C104 12 114 14 122 14 Z"/>
+        <path class="gasRib" d="M106 32 L82 86 C76 99 66 110 52 118 L30 128"/>
+      </svg>
+      <span class="gasLabel">ГАЗ</span>
     </button>
     <div id="count"></div>
   </div>
