@@ -1344,6 +1344,154 @@ export function help(returnPhase = null) {
   }
 }
 
+const SETTINGS_SENS_LEVELS = [
+  { val: 0.7, label: '70%' },
+  { val: 1.0, label: '100%' },
+  { val: 1.3, label: '130%' },
+  { val: 1.6, label: '160%' },
+];
+
+export function startHudLayoutEditor() {
+  hideDialog();
+  state.hudEditing = true;
+  document.body.classList.add('isEditingHud');
+  const raceEl = $('race');
+  const rearEl = $('rearMirror');
+  const editBar = $('hudEditBar');
+  if (raceEl) raceEl.hidden = false;
+  if (rearEl) rearEl.hidden = false;
+  if (editBar) editBar.hidden = false;
+}
+
+export function finishHudLayoutEditor() {
+  state.hudEditing = false;
+  document.body.classList.remove('isEditingHud');
+  const raceEl = $('race');
+  const editBar = $('hudEditBar');
+  if (editBar) editBar.hidden = true;
+  if (state.phase === 'garage' && raceEl) raceEl.hidden = true;
+  openSettingsWindow('interface');
+}
+
+export function openSettingsWindow(initialTab = 'sound') {
+  closeSettings();
+  let activeTab = initialTab;
+  modal('', true, { win: 'settings' });
+  const content = $('content');
+
+  const navCol = document.createElement('aside');
+  navCol.className = 'settingsNavCol';
+  navCol.innerHTML =
+    '<h3>Настройки</h3>' +
+    '<div class="settingsNavGrid">' +
+    '<button type="button" class="settingsNavCard" data-tab="sound"><strong>Звук</strong><small>Эффекты и музыка</small></button>' +
+    '<button type="button" class="settingsNavCard" data-tab="controls"><strong>Управление</strong><small>Руль и камера</small></button>' +
+    '<button type="button" class="settingsNavCard" data-tab="interface"><strong>Интерфейс</strong><small>Блоки HUD и сейв</small></button>' +
+    '<button type="button" class="settingsNavCard" data-tab="info"><strong>Инфо</strong><small>Гайды и механики</small></button>' +
+    '</div>';
+
+  const body = document.createElement('div');
+  body.className = 'settingsBody';
+
+  const renderTab = () => {
+    navCol.querySelectorAll('.settingsNavCard').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.tab === activeTab));
+    });
+    if (activeTab === 'sound') {
+      const soundOn = Boolean(state.sound);
+      const musicOn = Boolean(state.prefs?.music);
+      body.innerHTML =
+        '<small>АУДИОСИСТЕМА</small><h2>Звук</h2>' +
+        '<div class="settingsList">' +
+        '<button type="button" class="settingsOpt" id="setSoundBtn" aria-pressed="' + soundOn + '"><span>Звуковые эффекты</span><strong>' + (soundOn ? 'Вкл' : 'Выкл') + '</strong></button>' +
+        '<button type="button" class="settingsOpt" id="setMusicBtn" aria-pressed="' + musicOn + '"><span>Музыка в базе и гонке</span><strong>' + (musicOn ? 'Вкл' : 'Выкл') + '</strong></button>' +
+        '</div>';
+      $('setSoundBtn').onclick = () => {
+        $('sound')?.click();
+        renderTab();
+      };
+      $('setMusicBtn').onclick = () => {
+        state.prefs.music = !state.prefs.music;
+        save('pref_music', state.prefs.music);
+        renderTab();
+      };
+    } else if (activeTab === 'controls') {
+      const curSens = SETTINGS_SENS_LEVELS.find((s) => Math.abs(s.val - (state.prefs?.sensitivity ?? 1)) < 0.05) || SETTINGS_SENS_LEVELS[1];
+      body.innerHTML =
+        '<small>ПИЛОТИРОВАНИЕ</small><h2>Управление</h2>' +
+        '<div class="settingsList">' +
+        '<button type="button" class="settingsOpt" id="setInvertYBtn" aria-pressed="' + Boolean(state.prefs?.invertY) + '"><span>Инверсия оси Y</span><strong>' + (state.prefs?.invertY ? 'Вкл' : 'Выкл') + '</strong></button>' +
+        '<button type="button" class="settingsOpt" id="setSensBtn"><span>Чувствительность руля</span><strong>' + curSens.label + '</strong></button>' +
+        '<button type="button" class="settingsOpt" id="setLockCamBtn" aria-pressed="' + Boolean(state.prefs?.lockRaceCam) + '"><span>Камера в гонке</span><strong>' + (state.prefs?.lockRaceCam ? 'Фикс.' : 'Свободная') + '</strong></button>' +
+        '<button type="button" class="settingsOpt" id="setFloatStickBtn" aria-pressed="' + Boolean(state.prefs?.floatingStick) + '"><span>Джойстик</span><strong>' + (state.prefs?.floatingStick ? 'Плавающий' : 'Фикс.') + '</strong></button>' +
+        '</div>';
+      $('setInvertYBtn').onclick = () => {
+        state.prefs.invertY = !state.prefs.invertY;
+        save('pref_invertY', state.prefs.invertY);
+        renderTab();
+      };
+      $('setSensBtn').onclick = () => {
+        const idx = SETTINGS_SENS_LEVELS.findIndex((s) => Math.abs(s.val - state.prefs.sensitivity) < 0.05);
+        const next = SETTINGS_SENS_LEVELS[(idx + 1) % SETTINGS_SENS_LEVELS.length];
+        state.prefs.sensitivity = next.val;
+        save('pref_sensitivity', next.val);
+        renderTab();
+      };
+      $('setLockCamBtn').onclick = () => {
+        state.prefs.lockRaceCam = !state.prefs.lockRaceCam;
+        save('pref_lockRaceCam', state.prefs.lockRaceCam);
+        renderTab();
+      };
+      $('setFloatStickBtn').onclick = () => {
+        state.prefs.floatingStick = !state.prefs.floatingStick;
+        save('pref_floatingStick', state.prefs.floatingStick);
+        renderTab();
+      };
+    } else if (activeTab === 'interface') {
+      const cleanOn = Boolean(state.cleanRaceUI);
+      body.innerHTML =
+        '<small>ВИЗУАЛ И ДАННЫЕ</small><h2>Интерфейс</h2>' +
+        '<div class="settingsList">' +
+        '<button type="button" class="settingsOpt primaryOpt" id="setHudEditBtn"><span>Расположение блоков в гонке</span><strong>Настроить →</strong></button>' +
+        '<button type="button" class="settingsOpt" id="setHudResetBtn"><span>Позиции блоков HUD</span><strong>Сбросить</strong></button>' +
+        '<button type="button" class="settingsOpt" id="setCleanBtn" aria-pressed="' + cleanOn + '"><span>Очистить экран в гонке</span><strong>' + (cleanOn ? 'Вкл' : 'Выкл') + '</strong></button>' +
+        '<button type="button" class="settingsOpt" id="setSaveBtn"><span>Сохранение (Экспорт / Импорт)</span><strong>Открыть</strong></button>' +
+        '</div>' +
+        '<p class="settingsHint">Во время гонки блоки интерфейса закреплены и не сдвигаются. Менять их положение можно только здесь.</p>';
+      $('setHudEditBtn').onclick = () => startHudLayoutEditor();
+      $('setHudResetBtn').onclick = () => {
+        window.dispatchEvent(new CustomEvent('orbital:resetHudLayout'));
+        $('setHudResetBtn').querySelector('strong').textContent = 'Сброшено!';
+      };
+      $('setCleanBtn').onclick = () => {
+        setCleanScreen(!document.body.classList.contains('cleanRaceUI'));
+        renderTab();
+      };
+      $('setSaveBtn').onclick = () => showSaveTransfer();
+    } else {
+      body.innerHTML =
+        '<small>СПРАВОЧНИК ПИЛОТА</small><h2>Инфо и механики</h2>' +
+        '<div class="infoGuides">' +
+        '<div class="infoCard"><h4>1. Полёт и управление</h4><p>Джойстик слева (или WASD / стрелки) отвечает за смещение по 3 полосам и 3 ярусам, педаль справа (или Пробел) — за тягу. На изгибах трассы нос лайнлида выравнивается параллельно разметке.</p></div>' +
+        '<div class="infoCard"><h4>2. Слипстрим и ускорители</h4><p>Удерживайтесь позади соперника на дистанции 15–75 м, чтобы поймать слипстрим (+10% скорости). На трассах также встречаются импульсные площадки (+15%) и кольца чекпоинтов на Звёздном шоссе (+5% и +15 лаинтов).</p></div>' +
+        '<div class="infoCard"><h4>3. Трассы и события</h4><p><b>Орбита Кюгианун:</b> кольцо 15 км и 60 км (4 круга с ионным ветром и турбулентностью).<br><b>Звёздная трасса:</b> шоссе 20 км и Развилка 32 км (магнитный поток, метеоритный дождь).<br><b>Янтарная дуэль:</b> 19 км 1 на 1 с повышенными заносами, барьерами и задней камерой.</p></div>' +
+        '<div class="infoCard"><h4>4. Препятствия и карта</h4><p>Ячейки под спидометром подсвечивают завалы и метеориты на вашей полосе. Осколки мусора замедляют на 5%, удар о барьер — на 20%. Нажмите на угол мини-карты (⤢), чтобы поставить паузу и открыть полную карту.</p></div>' +
+        '<div class="infoCard"><h4>5. Ангар, Зал славы и Возвышение</h4><p>Улучшайте двигатель, форсаж, сопла и гайды в магазине — прогресс виден прямо на 3D-корпусе. На уровнях 5, 15 и 25 открываются ключи ангара, а победы приносят боксы в Зале славы.</p></div>' +
+        '</div>';
+    }
+  };
+
+  navCol.onclick = (e) => {
+    const btn = e.target.closest('.settingsNavCard');
+    if (!btn) return;
+    activeTab = btn.dataset.tab;
+    renderTab();
+  };
+
+  content.append(navCol, body);
+  renderTab();
+}
+
 function finishCameraInput() {
   const surface = $('content').querySelector('.finish-desktop');
   let drag = null;

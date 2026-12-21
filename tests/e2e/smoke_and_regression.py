@@ -170,7 +170,9 @@ def run_target_suite(browser, label: str, url: str):
 
     # Settings Save Export/Import dialog
     page.click("#settingsToggle")
-    page.click("#saveTransferBtn")
+    assert page.locator('#panel[data-window="settings"]').is_visible()
+    page.click('.settingsNavCard[data-tab="interface"]')
+    page.click("#setSaveBtn")
     assert page.locator("#saveText").is_visible()
     assert '"balance":100' in page.locator("#saveText").input_value()
     page.click("#close")
@@ -377,7 +379,7 @@ def run_target_suite(browser, label: str, url: str):
             v: s.player.v,
             z: s.player.z,
             speed: Number(document.getElementById('speed').textContent),
-            odo: document.getElementById('odo').textContent,
+            progress: document.getElementById('progress').textContent,
         };
     }""")
     assert race_metrics["v"] > 10 and race_metrics["z"] > 10 and race_metrics["speed"] > 30, race_metrics
@@ -702,9 +704,9 @@ def run_target_suite(browser, label: str, url: str):
     small_grid = page.evaluate("""() => {
         const pg = document.getElementById('posGrid');
         const vis = [...pg.querySelectorAll('.pgCells i')].filter((el) => getComputedStyle(el).display !== 'none').length;
-        return { single: pg.classList.contains('isSingleRow'), vis, lbl: document.getElementById('posLabel').textContent };
+        return { single: pg.classList.contains('isSingleRow'), vis };
     }""")
-    assert small_grid["single"] is True and small_grid["vis"] == 3 and small_grid["lbl"].startswith("Я1 · П"), small_grid
+    assert small_grid["single"] is True and small_grid["vis"] == 3, small_grid
     page.evaluate("""() => {
         const api = window.__ORBITAL_RACE__;
         api.state.player.z = 15000;
@@ -760,17 +762,16 @@ def run_target_suite(browser, label: str, url: str):
             if vp_name == "mobile_portrait":
                 assert ship_box["y"] + ship_box["height"] <= right_dock["y"] + 2, (vp_name, ship_box, right_dock)
             page.click("#settingsToggle")
-            menu_box = page.locator("#settingsMenu").bounding_box()
-            last_btn_box = page.locator("#saveTransferBtn").bounding_box()
-            assert menu_box and last_btn_box, (vp_name, menu_box, last_btn_box)
-            assert menu_box["x"] >= 0 and menu_box["x"] + menu_box["width"] <= w + 1, (vp_name, menu_box)
-            assert last_btn_box["y"] + last_btn_box["height"] <= h + 1, (vp_name, last_btn_box)
-            page.click("#settingsToggle")
+            panel_box = page.locator('#panel[data-window="settings"]').bounding_box()
+            assert panel_box, (vp_name, panel_box)
+            assert panel_box["x"] >= 0 and panel_box["x"] + panel_box["width"] <= w + 1, (vp_name, panel_box)
+            assert panel_box["y"] + panel_box["height"] <= h + 1, (vp_name, panel_box)
+            page.click("#close")
         if vp_name == "mobile_landscape":
             page.click("#settingsToggle")
-            page.click("#openHelp")
+            page.click('.settingsNavCard[data-tab="info"]')
             scroll_info = page.evaluate("""() => {
-                const c = document.getElementById('content');
+                const c = document.querySelector('#panel .settingsBody');
                 const cs = getComputedStyle(c);
                 const prev = c.scrollTop;
                 c.scrollTop = 40;

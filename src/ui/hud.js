@@ -114,62 +114,15 @@ export function hud() {
   });
   $('speed').textContent = kmh;
   $('needle').setAttribute('transform', 'rotate(' + (150 + (240 * clamp(kmh, 0, speedMax)) / speedMax) + ' 80 78)');
-  $('odo').textContent = String(Math.floor(m / 1000)).padStart(3, '0') + '.' + String(m % 1000).padStart(3, '0') + ' км';
-  $('progress').textContent = (race.kind === 'orbit' ? 'Круг 1/1 · ' : 'Путь · ') + ((m / race.length) * 100).toFixed(1) + '%';
-  const g = $('trackmap').getContext('2d');
-  g.clearRect(0, 0, 320, 320);
-  const fork = race.kind === 'fork';
-  if ($('botLegend')) $('botLegend').hidden = bots.length === 0;
+  const lapsTotal = race.kind === 'orbit' && race.length >= 60000 ? 4 : 1;
+  const curLap = lapsTotal > 1 ? Math.min(lapsTotal, Math.floor(m / 15000) + 1) : 1;
+  $('progress').textContent = 'Круг ' + curLap + '/' + lapsTotal + ' · ' + ((m / race.length) * 100).toFixed(1) + '%';
+
+  drawZoomedTrackMap($('trackmap'));
+  const fullDlg = $('fullMapDialog');
+  if (fullDlg && fullDlg.open) drawFullTrackMap($('fullTrackmap'));
+
   if (race.kind !== 'orbit') {
-    const drawLine = (x, y, u, v, col) => {
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(u, v);
-      g.strokeStyle = col;
-      g.lineWidth = 6;
-      g.stroke();
-    };
-    const point = (z, branch = race.branch || race.choice) => {
-      const f = clamp(z / race.length, 0, 1);
-      if (!fork) return [105, 288 - f * 249];
-      if (z <= FORK_AT) return [160, 288 - (61 * z) / FORK_AT];
-      const t = clamp((z - FORK_AT) / (race.length - FORK_AT), 0, 1);
-      return [160 + (branch === 'small' ? 76 : -76) * t, 227 - 188 * t];
-    };
-    if (fork) {
-      drawLine(160, 288, 160, 227, '#9fd0d8');
-      drawLine(160, 227, 84, 39, '#bc88ee');
-      drawLine(160, 227, 236, 39, '#75dcca');
-    } else {
-      drawLine(105, 288, 105, 39, '#86cad5');
-    }
-    bots.forEach((b, i) => {
-      if (b.destroyedAt != null) return;
-      const [x, y] = point(b.z);
-      g.fillStyle = RIVAL_COLORS[i % 3];
-      g.beginPath();
-      g.arc(x + b.x * 13, y, 4, 0, TAU);
-      g.fill();
-    });
-    for (const m of state.meteors || []) {
-      const [mx, my] = point(clamp(m.z, 0, race.length));
-      g.fillStyle = '#ff9848';
-      g.beginPath();
-      g.arc(mx + clamp(m.x / 8, -2, 2) * 10, my, 3.6, 0, TAU);
-      g.fill();
-    }
-    const [x, y] = point(player.z);
-    g.fillStyle = '#8afff5';
-    g.beginPath();
-    g.moveTo(x, y - 10);
-    g.lineTo(x - 7, y + 7);
-    g.lineTo(x + 7, y + 7);
-    g.closePath();
-    g.fill();
-    g.textAlign = 'center';
-    g.fillStyle = '#fff';
-    g.font = 'bold 24px monospace';
-    if (!fork) g.fillText(race.length / 1000 + ' км', 215, 155);
     const alertBox = $('alert');
     if (state.phase === 'race' && state.meteorNoticeTimer > 0) {
       alertBox.hidden = false;
@@ -183,6 +136,238 @@ export function hud() {
     } else {
       alertBox.hidden = true;
     }
+    return;
+  }
+
+  const next = race.fields.find((f) => f.z >= player.z - 24 && f.z - player.z < 1300);
+  const eventMsg =
+    state.phase === 'race' && state.magneticTimer > 0
+      ? 'Магнитный поток +10%'
+      : state.phase === 'race' && state.turbulenceTimer > 0
+        ? 'Зона турбулентности!'
+        : '';
+  $('alert').hidden = !next && !eventMsg;
+  if (next) {
+    $('alert').textContent =
+      '◆ Завал · ярусы ' +
+      (next.row + 2) +
+      '–' +
+      (next.row + 3) +
+      ' · полосы ' +
+      (next.col + 2) +
+      '–' +
+      (next.col + 3) +
+      ' · ' +
+      Math.max(0, Math.round(next.z - player.z)) +
+      ' м';
+  } else if (eventMsg) {
+    $('alert').textContent = eventMsg;
+  }
+}
+
+function drawPlayerShipIcon(g, x, y, angle = 0, scale = 1, col = '#74eaff') {
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+  g.scale(scale, scale);
+  g.shadowColor = col;
+  g.shadowBlur = 10;
+  g.beginPath();
+  g.moveTo(0, -18);
+  g.lineTo(13, 10);
+  g.lineTo(4, 6);
+  g.lineTo(0, 14);
+  g.lineTo(-4, 6);
+  g.lineTo(-13, 10);
+  g.closePath();
+  g.fillStyle = col;
+  g.fill();
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 2;
+  g.stroke();
+  g.restore();
+}
+
+export function drawZoomedTrackMap(canvas) {
+  if (!canvas || !state.race || !state.player) return;
+  const { race, player, bots } = state;
+  const g = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  g.clearRect(0, 0, W, H);
+  const fork = race.kind === 'fork';
+
+  if (race.kind !== 'orbit') {
+    const viewBehind = 520;
+    const viewAhead = 2100;
+    const span = viewBehind + viewAhead;
+    const zToY = (z) => H - 36 - ((z - (player.z - viewBehind)) / span) * (H - 56);
+    const trackX = (z, xNorm) => {
+      let cx = W * 0.5;
+      if (fork && z > FORK_AT) {
+        const branch = race.branch || race.choice;
+        cx += (branch === 'small' ? 56 : -56) * clamp((z - FORK_AT) / 1400, 0, 1);
+      }
+      return cx + xNorm * 32;
+    };
+
+    // Draw zoomed track corridor
+    g.strokeStyle = race.kind === 'duel' ? 'rgba(255,200,90,0.45)' : 'rgba(134,202,213,0.48)';
+    g.lineWidth = 84;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (let s = 0; s <= 16; s++) {
+      const z = clamp(player.z - viewBehind + (span * s) / 16, 0, race.length);
+      const x = trackX(z, 0);
+      const y = zToY(z);
+      if (s === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+
+    // Center dashed lane guide
+    g.save();
+    g.setLineDash([10, 12]);
+    g.strokeStyle = 'rgba(255,255,255,0.28)';
+    g.lineWidth = 2;
+    g.stroke();
+    g.restore();
+
+    // Meteors in range
+    for (const m of state.meteors || []) {
+      if (m.z < player.z - viewBehind || m.z > player.z + viewAhead) continue;
+      const mx = trackX(m.z, clamp(m.x / LANE, -1.5, 1.5));
+      const my = zToY(m.z);
+      g.fillStyle = '#ff9848';
+      g.beginPath();
+      g.arc(mx, my, 6, 0, TAU);
+      g.fill();
+    }
+
+    // Rivals in range
+    bots.forEach((b, i) => {
+      if (b.destroyedAt != null) return;
+      if (b.z < player.z - viewBehind || b.z > player.z + viewAhead) return;
+      const bx = trackX(b.z, b.x);
+      const by = zToY(b.z);
+      drawPlayerShipIcon(g, bx, by, 0, 0.72, RIVAL_COLORS[i % 3]);
+    });
+
+    // Player zoomed-in icon
+    const px = trackX(player.z, player.x);
+    const py = zToY(player.z);
+    drawPlayerShipIcon(g, px, py, clamp((player.vx || 0) * 0.14, -0.35, 0.35), 1.08, '#74eaff');
+    return;
+  }
+
+  // Orbit: zoomed-in curved ring following the player
+  const R = 520;
+  const cx = W * 0.5 - R;
+  const cy = H * 0.58;
+  const pt = (z, lat = 0) => {
+    let dz = (z - player.z) % race.length;
+    if (dz > race.length * 0.5) dz -= race.length;
+    if (dz < -race.length * 0.5) dz += race.length;
+    const da = (dz / race.length) * TAU;
+    const r = R + lat * 26;
+    return [cx + r * Math.cos(da), cy - r * Math.sin(da), da];
+  };
+
+  for (const lat of [-1.45, 1.45]) {
+    g.beginPath();
+    for (let s = -14; s <= 24; s++) {
+      const da = s * 0.025;
+      const r = R + lat * 26;
+      const x = cx + r * Math.cos(da);
+      const y = cy - r * Math.sin(da);
+      if (s === -14) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.strokeStyle = 'rgba(216, 114, 152, 0.65)';
+    g.lineWidth = 4;
+    g.stroke();
+  }
+
+  for (const f of race.fields) {
+    const [fx, fy, da] = pt(f.z, f.col + 0.5);
+    if (Math.abs(da) > 0.65) continue;
+    g.fillStyle = '#ff6b3d';
+    g.fillRect(fx - 12, fy - 12, 24, 24);
+  }
+
+  bots.forEach((b, i) => {
+    if (b.destroyedAt != null) return;
+    const [bx, by, da] = pt(b.z, b.x);
+    if (Math.abs(da) > 0.65) return;
+    drawPlayerShipIcon(g, bx, by, -da, 0.72, RIVAL_COLORS[i % 3]);
+  });
+
+  const [px, py] = pt(player.z, player.x);
+  drawPlayerShipIcon(g, px, py, clamp((player.vx || 0) * 0.14, -0.35, 0.35), 1.08, '#ff426a');
+
+  const aheadBots = bots.filter(
+    (b) =>
+      b.destroyedAt == null &&
+      (b.z > player.z ||
+        (b.z === player.z && b.v > player.v) ||
+        (state.phase === 'race' && race.time > 0 && player.z === 0 && player.v === 0))
+  ).length;
+  const activeTotal = 1 + bots.filter((b) => b.destroyedAt == null).length;
+  g.fillStyle = '#fff';
+  g.textAlign = 'left';
+  g.font = 'bold 26px monospace';
+  g.fillText(1 + aheadBots + '/' + activeTotal, 14, 34);
+}
+
+export function drawFullTrackMap(canvas) {
+  if (!canvas || !state.race || !state.player) return;
+  const { race, player, bots } = state;
+  const g = canvas.getContext('2d');
+  g.save();
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.scale(canvas.width / 320, canvas.height / 320);
+  const fork = race.kind === 'fork';
+  if (race.kind !== 'orbit') {
+    const drawLine = (x, y, u, v, col) => {
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(u, v);
+      g.strokeStyle = col;
+      g.lineWidth = 6;
+      g.stroke();
+    };
+    const point = (z, branch = race.branch || race.choice) => {
+      const f = clamp(z / race.length, 0, 1);
+      if (!fork) return [160, 288 - f * 249];
+      if (z <= FORK_AT) return [160, 288 - (61 * z) / FORK_AT];
+      const t = clamp((z - FORK_AT) / (race.length - FORK_AT), 0, 1);
+      return [160 + (branch === 'small' ? 76 : -76) * t, 227 - 188 * t];
+    };
+    if (fork) {
+      drawLine(160, 288, 160, 227, '#9fd0d8');
+      drawLine(160, 227, 84, 39, '#bc88ee');
+      drawLine(160, 227, 236, 39, '#75dcca');
+    } else {
+      drawLine(160, 288, 160, 39, race.kind === 'duel' ? '#ffd06b' : '#86cad5');
+    }
+    bots.forEach((b, i) => {
+      if (b.destroyedAt != null) return;
+      const [x, y] = point(b.z);
+      g.fillStyle = RIVAL_COLORS[i % 3];
+      g.beginPath();
+      g.arc(x + b.x * 13, y, 4.5, 0, TAU);
+      g.fill();
+    });
+    for (const m of state.meteors || []) {
+      const [mx, my] = point(clamp(m.z, 0, race.length));
+      g.fillStyle = '#ff9848';
+      g.beginPath();
+      g.arc(mx + clamp(m.x / 8, -2, 2) * 10, my, 3.6, 0, TAU);
+      g.fill();
+    }
+    const [x, y] = point(player.z);
+    drawPlayerShipIcon(g, x, y, 0, 0.72, '#8afff5');
+    g.restore();
     return;
   }
   const pos = (z, r) => {
@@ -216,23 +401,10 @@ export function hud() {
     g.fill();
   });
   const [x, y] = pos(player.z, 114);
-  g.save();
-  g.translate(x, y);
-  g.rotate((player.z / race.length) * TAU);
-  g.beginPath();
-  g.moveTo(12, 0);
-  g.lineTo(-8, -8);
-  g.lineTo(-8, 8);
-  g.closePath();
-  g.fillStyle = '#ff426a';
-  g.fill();
-  g.strokeStyle = 'white';
-  g.lineWidth = 2;
-  g.stroke();
-  g.restore();
+  drawPlayerShipIcon(g, x, y, (player.z / race.length) * TAU + Math.PI / 2, 0.78, '#ff426a');
   g.fillStyle = '#fff';
   g.textAlign = 'center';
-  g.font = 'bold 32px monospace';
+  g.font = 'bold 28px monospace';
   const aheadBots = bots.filter(
     (b) =>
       b.destroyedAt == null &&
@@ -242,30 +414,7 @@ export function hud() {
   ).length;
   const activeTotal = 1 + bots.filter((b) => b.destroyedAt == null).length;
   g.fillText(1 + aheadBots + ' / ' + activeTotal, 160, 164);
-  g.font = '18px monospace';
-  g.fillText(race.length / 1000 + ' км', 160, 191);
-  const next = race.fields.find((f) => f.z >= player.z - 24 && f.z - player.z < 1300);
-  const eventMsg =
-    state.phase === 'race' && state.magneticTimer > 0
-      ? 'Магнитный поток +10%'
-      : state.phase === 'race' && state.turbulenceTimer > 0
-        ? 'Зона турбулентности!'
-        : '';
-  $('alert').hidden = !next && !eventMsg;
-  if (next) {
-    $('alert').textContent =
-      '◆ Завал · ярусы ' +
-      (next.row + 2) +
-      '–' +
-      (next.row + 3) +
-      ' · полосы ' +
-      (next.col + 2) +
-      '–' +
-      (next.col + 3) +
-      ' · ' +
-      Math.max(0, Math.round(next.z - player.z)) +
-      ' м';
-  } else if (eventMsg) {
-    $('alert').textContent = eventMsg;
-  }
+  g.font = '16px monospace';
+  g.fillText(race.length / 1000 + ' км', 160, 188);
+  g.restore();
 }

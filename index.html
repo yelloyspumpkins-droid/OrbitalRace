@@ -201,36 +201,61 @@
         <text x="80" y="101" text-anchor="middle" id="speed">0</text>
         <text x="80" y="115" text-anchor="middle">км/ч</text>
       </svg>
-      <output id="odo">000.000 км</output>
-      <div id="progress"></div>
-      <div id="posGrid" aria-label="Позиция по полосам и ярусам">
-        <div class="pgCells">
-          <i data-r="1" data-c="-1"></i><i data-r="1" data-c="0"></i><i data-r="1" data-c="1"></i>
-          <i data-r="0" data-c="-1"></i><i data-r="0" data-c="0"></i><i data-r="0" data-c="1"></i>
-          <i data-r="-1" data-c="-1"></i><i data-r="-1" data-c="0"></i><i data-r="-1" data-c="1"></i>
-          <b id="posDot" aria-hidden="true"></b>
-        </div>
-        <span id="posLabel">Я2 · П2</span>
+    </div>
+    <div id="posGrid" aria-label="Позиция по полосам и ярусам">
+      <div class="pgCells">
+        <i data-r="1" data-c="-1"></i><i data-r="1" data-c="0"></i><i data-r="1" data-c="1"></i>
+        <i data-r="0" data-c="-1"></i><i data-r="0" data-c="0"></i><i data-r="0" data-c="1"></i>
+        <i data-r="-1" data-c="-1"></i><i data-r="-1" data-c="0"></i><i data-r="-1" data-c="1"></i>
+        <b id="posDot" aria-hidden="true"></b>
       </div>
     </div>
+    <div id="radar">
+      <canvas id="trackmap" width="320" height="320" aria-label="Карта орбиты с позициями кораблей и завалами"></canvas>
+      <button type="button" id="mapExpandBtn" aria-label="Полная карта" title="Открыть полную карту">⤢</button>
+    </div>
     <div class="raceActions">
-      <button id="pause">Ⅱ Пауза</button>
+      <div id="progress">Круг 1/1 · 0%</div>
+      <button id="pause">Ⅱ</button>
     </div>
     <button id="exitCleanBtn" aria-label="Вернуть интерфейс" title="Вернуть интерфейс">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M8 10h8M8 14h5"/>
       </svg>
     </button>
-    <div id="radar">
-      <canvas id="trackmap" width="320" height="320" aria-label="Карта орбиты с позициями кораблей и завалами"></canvas>
-    </div>
     <div id="raceModeBanner" hidden></div>
     <div id="alert" hidden></div>
     <div id="slipstreamBadge" hidden>⚡ СЛИПСТРИМ +10%</div>
     <div id="rearMirror" hidden>
-      <div class="rearHead"><span>ЗАДНЯЯ КАМЕРА</span><span id="rearDist">ЧИСТО</span></div>
-      <canvas id="rearCam" width="320" height="180"></canvas>
+      <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+        <defs>
+          <clipPath id="rearCutClip" clipPathUnits="objectBoundingBox">
+            <path d="M0.05,0 L0.95,0 Q1,0 1,0.08 L1,0.88 Q1,0.96 0.94,0.96 L0.69,0.96 Q0.64,0.96 0.62,0.89 A0.13,0.22 0 0 0 0.38,0.89 Q0.36,0.96 0.31,0.96 L0.06,0.96 Q0,0.96 0,0.88 L0,0.08 Q0,0 0.05,0 Z"/>
+          </clipPath>
+        </defs>
+      </svg>
+      <div class="rearBody">
+        <div class="rearHead"><span>ЗАДНЯЯ КАМЕРА</span><span id="rearDist">ЧИСТО</span></div>
+        <canvas id="rearCam" width="320" height="180"></canvas>
+      </div>
+      <svg class="rearFrame" viewBox="0 0 240 135" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M12,1.5 L228,1.5 Q238.5,1.5 238.5,11 L238.5,119 Q238.5,129.5 225.5,129.5 L165.5,129.5 Q154,129.5 149,120 A31,29.5 0 0 0 91,120 Q86,129.5 74.5,129.5 L14.5,129.5 Q1.5,129.5 1.5,119 L1.5,11 Q1.5,1.5 12,1.5 Z"/>
+      </svg>
     </div>
+    <div id="hudEditBar" hidden>
+      <span>Перетащите блоки интерфейса на нужные места</span>
+      <div class="row">
+        <button type="button" id="hudEditReset">Сбросить</button>
+        <button type="button" class="primary" id="hudEditDone">Закрепить</button>
+      </div>
+    </div>
+    <dialog id="fullMapDialog" aria-labelledby="fullMapTitle">
+      <div class="fullMapHead">
+        <h3 id="fullMapTitle">ПОЛНАЯ КАРТА ТРАССЫ</h3>
+        <button type="button" id="fullMapClose" aria-label="Закрыть и продолжить">×</button>
+      </div>
+      <canvas id="fullTrackmap" width="520" height="520" aria-label="Полная карта трассы"></canvas>
+    </dialog>
     <div id="collisionNotice" hidden>Столкновение!</div>
     <div id="rivalElimNotice" hidden></div>
     <div id="offTrackNotice" hidden>

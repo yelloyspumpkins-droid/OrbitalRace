@@ -21,7 +21,8 @@ import {
   focusBaseOnBay,
 } from './dom.js';
 import { laintWallet } from '../game/economy.js';
-import { tuning, pause, help, showGuideShop, showAscension, showMissions, showSaveTransfer, showHangarMap, showTrackRecords, showHallOfFame } from './dialogs.js';
+import { tuning, pause, help, showGuideShop, showAscension, showMissions, showSaveTransfer, showHangarMap, showTrackRecords, showHallOfFame, openSettingsWindow, finishHudLayoutEditor } from './dialogs.js';
+import { drawFullTrackMap } from './hud.js';
 
 const SENS_LEVELS = [
   { val: 0.7, label: '70% (плавная)' },
@@ -116,6 +117,10 @@ export function bindInputs() {
 
   $('settingsToggle').onclick = () => {
     closeFleet();
+    if (state.phase === 'garage') {
+      openSettingsWindow();
+      return;
+    }
     const open = $('settingsMenu').hidden;
     $('settingsMenu').hidden = !open;
     $('settingsToggle').setAttribute('aria-expanded', String(open));
@@ -532,6 +537,7 @@ export function bindInputs() {
   const hudLayout = read('hudLayout', {}) || {};
   const hudTargets = [
     ['hud', document.querySelector('#race .hud')],
+    ['posGrid', $('posGrid')],
     ['radar', $('radar')],
     ['rearMirror', $('rearMirror')],
     ['raceActions', document.querySelector('#race .raceActions')],
@@ -542,52 +548,85 @@ export function bindInputs() {
     el.style.top = `${pos.top}px`;
     el.style.right = 'auto';
     el.style.bottom = 'auto';
+    el.style.transform = 'none';
   };
+  const resetHudPositions = () => {
+    for (const [key, el] of hudTargets) {
+      delete hudLayout[key];
+      if (!el) continue;
+      el.style.left = '';
+      el.style.top = '';
+      el.style.right = '';
+      el.style.bottom = '';
+      el.style.transform = '';
+    }
+    save('hudLayout', hudLayout);
+  };
+  window.addEventListener('orbital:resetHudLayout', resetHudPositions);
+  if ($('hudEditReset')) $('hudEditReset').onclick = resetHudPositions;
+  if ($('hudEditDone')) $('hudEditDone').onclick = finishHudLayoutEditor;
+
+  let fullMapPrevPhase = null;
+  const openFullMap = (e) => {
+    if (e) e.stopPropagation();
+    if (state.hudEditing || !['race', 'countdown'].includes(state.phase)) return;
+    const dlg = $('fullMapDialog');
+    if (!dlg || dlg.open) return;
+    fullMapPrevPhase = state.phase;
+    releaseGas();
+    state.phase = 'paused';
+    drawFullTrackMap($('fullTrackmap'));
+    dlg.showModal();
+  };
+  const closeFullMap = () => {
+    const dlg = $('fullMapDialog');
+    if (dlg && dlg.open) dlg.close();
+    if (fullMapPrevPhase) {
+      state.phase = fullMapPrevPhase;
+      fullMapPrevPhase = null;
+    }
+  };
+  if ($('mapExpandBtn')) $('mapExpandBtn').onclick = openFullMap;
+  if ($('fullMapClose')) $('fullMapClose').onclick = closeFullMap;
+  if ($('fullMapDialog')) {
+    $('fullMapDialog').addEventListener('cancel', (e) => {
+      e.preventDefault();
+      closeFullMap();
+    });
+  }
+
   for (const [key, el] of hudTargets) {
     if (hudLayout[key]) applyHudPos(el, hudLayout[key]);
     if (!el) continue;
-    let holdTimer = null;
     let dragging = false;
-    let suppressClick = false;
     let startX = 0;
     let startY = 0;
     let origLeft = 0;
     let origTop = 0;
     let pid = null;
     el.addEventListener('pointerdown', (e) => {
-      if (!['race', 'countdown'].includes(state.phase) || e.button > 0) return;
+      if (!state.hudEditing || e.button > 0) return;
+      e.preventDefault();
       pid = e.pointerId;
       startX = e.clientX;
       startY = e.clientY;
-      dragging = false;
-      clearTimeout(holdTimer);
-      holdTimer = setTimeout(() => {
-        const parent = $('race').getBoundingClientRect();
-        const rect = el.getBoundingClientRect();
-        origLeft = rect.left - parent.left;
-        origTop = rect.top - parent.top;
-        dragging = true;
-        suppressClick = true;
-        el.classList.add('isHudDragging');
-        try {
-          el.setPointerCapture(pid);
-        } catch {
-          // ignore
-        }
-      }, 350);
+      const parent = $('race').getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      origLeft = rect.left - parent.left;
+      origTop = rect.top - parent.top;
+      dragging = true;
+      el.classList.add('isHudDragging');
+      try {
+        el.setPointerCapture(pid);
+      } catch {
+        // ignore
+      }
     });
     el.addEventListener('pointermove', (e) => {
-      if (pid !== e.pointerId) return;
+      if (!dragging || pid !== e.pointerId) return;
+      e.preventDefault();
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
-      if (!dragging) {
-        if (Math.hypot(dx, dy) > 10) {
-          clearTimeout(holdTimer);
-          pid = null;
-        }
-        return;
-      }
-      e.preventDefault();
       const parent = $('race').getBoundingClientRect();
       const rect = el.getBoundingClientRect();
       const left = clamp(Math.round(origLeft + dx), 4, Math.max(4, Math.round(parent.width - rect.width - 4)));
@@ -597,7 +636,6 @@ export function bindInputs() {
     });
     const finishDrag = (e) => {
       if (pid !== e.pointerId) return;
-      clearTimeout(holdTimer);
       if (dragging) {
         dragging = false;
         el.classList.remove('isHudDragging');
@@ -607,16 +645,5 @@ export function bindInputs() {
     };
     el.addEventListener('pointerup', finishDrag);
     el.addEventListener('pointercancel', finishDrag);
-    el.addEventListener(
-      'click',
-      (e) => {
-        if (suppressClick) {
-          suppressClick = false;
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      },
-      true
-    );
   }
 }

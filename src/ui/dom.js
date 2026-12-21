@@ -15,8 +15,10 @@ export function hideDialog() {
   $('panel').style.removeProperty('--finish-sky');
 }
 
-export function modal(html, closeable = true) {
-  $('panel').dataset.window = html.includes('ХАРАКТЕРИСТИКИ ЭКИПАЖА')
+export function modal(html, closeable = true, opts = {}) {
+  $('panel').dataset.window = opts.win
+    ? opts.win
+    : html.includes('ХАРАКТЕРИСТИКИ ЭКИПАЖА')
     ? html.includes('>Rill</h2>')
       ? 'pilot'
       : 'ship'
