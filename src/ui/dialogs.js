@@ -813,7 +813,7 @@ export function openDamageReport({ bayId = currentBaseBayId(), fromRace = true, 
         ? 'Починен (100%)'
         : !canAfford && integrity <= 10
           ? 'Аварийный ремонт (до 25% · бесплатно)'
-          : 'Починить (' + moneyText(cost) + ' л.)';
+          : 'Починить (<span class="laint-chip inlineChip" aria-hidden="true"></span>' + moneyText(cost) + ')';
     info.innerHTML =
       '<small>' +
       (blocked ? 'ДОПУСК ЗАБЛОКИРОВАН' : fromRace ? 'ОСМОТР ПОСЛЕ ЗАЕЗДА' : 'ТЕХОСМОТР') +
@@ -847,7 +847,7 @@ export function openDamageReport({ bayId = currentBaseBayId(), fromRace = true, 
             '%</strong></td><td><span>' +
             r.impactText +
             '</span></td><td><span>' +
-            (r.costShare > 0 ? moneyText(r.costShare) + ' л.' : '—') +
+            (r.costShare > 0 ? '<span class="laint-chip inlineChip" aria-hidden="true"></span>' + moneyText(r.costShare) : '—') +
             '</span></td></tr>'
         )
         .join('') +
@@ -963,7 +963,7 @@ export function showMissions() {
     '<div class="row" style="margin-top:8px"><button type="button" id="swapContractBtn"' +
     (swapDisabled ? ' disabled' : '') +
     '>' +
-    (contract.freeSwap ? 'Сменить контракт (бесплатно)' : 'Сменить контракт (25 л.)') +
+    (contract.freeSwap ? 'Сменить контракт (бесплатно)' : 'Сменить контракт (<span class="laint-chip inlineChip" aria-hidden="true"></span>25)') +
     '</button></div>' +
     '</div>';
   const rows = RACE_MISSIONS.map((m) => {

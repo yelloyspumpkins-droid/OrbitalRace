@@ -282,6 +282,7 @@
 .laint-chip{display:inline-block;flex:none;width:20px;height:20px;position:relative;vertical-align:middle;border:1px solid #98edff;border-radius:2px;background:linear-gradient(135deg,#b4f5ff85,#23b9ec38 48%,#65dfff88);box-shadow:inset 0 0 6px #76e9ff90,0 0 7px #35d6ff66}
 .laint-chip:before{content:"";position:absolute;inset:4px;border:1px solid #c6faffaa;background:#58cfff33;box-shadow:0 0 4px #79e8ff80}
 .laint-chip:after{content:"";position:absolute;inset:2px;background:linear-gradient(90deg,transparent 35%,#bdf8ff77 35% 42%,transparent 42% 58%,#bdf8ff77 58% 65%,transparent 65%);opacity:.55}
+.laint-chip.inlineChip{width:14px;height:14px;margin:0 4px 1px 2px}
 body:not(.inGarage) header .laint-wallet{position:absolute;right:3%;top:5px}
 body:not(.inGarage) header .tools{margin-right:0}
 body.cleanRaceUI header .laint-wallet{visibility:hidden}
