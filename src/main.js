@@ -49,7 +49,8 @@ function render(ms) {
     bank -= 1 / 60;
   }
   if (state.phase === 'countdown' && onStartingGrid()) updateGridFeed();
-  drawSky();
+  const settingsOpen = $('panel').open && $('panel').dataset.window === 'settings';
+  if (!settingsOpen) drawSky();
   if (state.phase === 'garage') {
     if (!$('panel').open) showroom();
     drawPilotPreview();
@@ -58,7 +59,7 @@ function render(ms) {
     drawHangarMap();
   } else if (state.phase === 'result' && state.race.kind === 'fork' && $('panel').classList.contains('arrivalFinish')) {
     // Dedicated destination arrival screen keeps the last frame behind the dialog.
-  } else {
+  } else if (!settingsOpen) {
     raceScene();
     drawDamagePreview();
     $('count').textContent = state.phase === 'countdown' && !onStartingGrid() ? String(Math.ceil(state.elapsed)) : '';

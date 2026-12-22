@@ -1609,30 +1609,111 @@ export function finishHudLayoutEditor() {
   openSettingsWindow('interface');
 }
 
+const INFO_TOPICS = [
+  {
+    short: '1. Полёт',
+    title: '1. Полёт и управление',
+    html: 'Джойстик слева (или WASD / стрелки) отвечает за смещение по 3 полосам и 3 ярусам, педаль справа (или Пробел) — за тягу. На изгибах трассы нос лайнлида выравнивается параллельно разметке, а короткий сброс газа на повороте даёт дрифт-импульс.',
+    video: './assets/videos/tutorial_1.mp4',
+  },
+  {
+    short: '2. Слипстрим',
+    title: '2. Слипстрим, форсаж и ускорители',
+    html: 'Удерживайтесь позади соперника на дистанции 12–85 м, чтобы поймать слипстрим (+12% скорости). Следите за температурой форсажа под спидометром: сброс газа при нагреве ≥65% даёт охлаждающий импульс (+8%), а 100% вызывает перегрев. На трассах также есть буст-пады (+15%) и кольца чекпоинтов (+5% и +15 лаинтов).',
+    video: './assets/videos/tutorial_2.mp4',
+  },
+  {
+    short: '3. Трассы',
+    title: '3. Трассы и события',
+    html: '<b>Орбита Кюгианун:</b> кольцо 15 км и 60 км (4 круга с ионным ветром и турбулентностью).<br><b>Звёздная трасса:</b> шоссе 40 км и Развилка 32 км (магнитный поток, метеоритный дождь).<br><b>Янтарная дуэль:</b> 19 км 1 на 1 с повышенными заносами, барьерами и задней камерой.',
+    video: './assets/videos/tutorial_3.mp4',
+  },
+  {
+    short: '4. Карта',
+    title: '4. Препятствия и карта',
+    html: 'Ячейки под спидометром подсвечивают завалы и метеориты на вашей полосе. Осколки мусора замедляют на 5%, удар о барьер — на 20%. Нажмите на угол мини-карты (⤢), чтобы поставить паузу и открыть полную карту.',
+    video: './assets/videos/tutorial_4.mp4',
+  },
+  {
+    short: '5. Ангар',
+    title: '5. Ангар, Зал славы и Возвышение',
+    html: 'Улучшайте двигатель, форсаж, сопла и гайды в магазине — прогресс виден на 3D-корпусе. На уровнях 5, 15 и 25 открываются ключи ангара, победы приносят боксы в Зале славы, а после гонки доступна диагностика и ремонт узлов.',
+    video: './assets/videos/tutorial_5.mp4',
+  },
+];
+
 export function openSettingsWindow(initialTab = 'sound') {
   closeSettings();
   let activeTab = initialTab;
+  let openInfoIdx = null;
   modal('', true, { win: 'settings' });
   const content = $('content');
 
+  const shell = document.createElement('div');
+  shell.className = 'shopShell settingsShell';
+  shell.innerHTML =
+    '<div class="shopTop settingsTop">' +
+    '<button type="button" id="settingsBack" aria-label="Назад">←</button>' +
+    '<div class="shopCrumbs"><h2>НАСТРОЙКИ</h2><span class="shopCrumbSep">/</span><span class="shopCrumb" id="settingsCrumb">ЗВУК</span></div>' +
+    '</div>';
+
+  const bodyWrap = document.createElement('div');
+  bodyWrap.className = 'shopBody settingsShopBody';
+
   const navCol = document.createElement('aside');
-  navCol.className = 'settingsNavCol';
+  navCol.className = 'settingsNavCol shopTabs';
   navCol.innerHTML =
-    '<h3>Настройки</h3>' +
-    '<div class="settingsNavGrid">' +
-    '<button type="button" class="settingsNavCard" data-tab="sound"><strong>Звук</strong><small>Эффекты и музыка</small></button>' +
-    '<button type="button" class="settingsNavCard" data-tab="controls"><strong>Управление</strong><small>Руль и камера</small></button>' +
-    '<button type="button" class="settingsNavCard" data-tab="interface"><strong>Интерфейс</strong><small>Блоки HUD и сейв</small></button>' +
-    '<button type="button" class="settingsNavCard" data-tab="info"><strong>Инфо</strong><small>Гайды и механики</small></button>' +
+    '<button type="button" class="settingsNavCard" data-tab="sound">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>' +
+    '<strong>Звук</strong></button>' +
+    '<button type="button" class="settingsNavCard" data-tab="controls">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M4.5 16.5l5.3-3.1M19.5 16.5l-5.3-3.1"/></svg>' +
+    '<strong>Управление</strong></button>' +
+    '<button type="button" class="settingsNavCard" data-tab="interface">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>' +
+    '<strong>Интерфейс</strong></button>' +
+    '<button type="button" class="settingsNavCard" data-tab="info">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>' +
+    '<strong>Инфо</strong></button>' +
+    '<div class="settingsSubNav" id="infoSubNav" hidden>' +
+    INFO_TOPICS.map(
+      (t, idx) =>
+        '<button type="button" class="settingsSubBtn" data-info-idx="' +
+        idx +
+        '">' +
+        t.short +
+        '</button>'
+    ).join('') +
     '</div>';
 
   const body = document.createElement('div');
   body.className = 'settingsBody';
 
+  const tabTitles = {
+    sound: 'ЗВУК',
+    controls: 'УПРАВЛЕНИЕ',
+    interface: 'ИНТЕРФЕЙС',
+    info: 'ИНФО И ГАЙДЫ',
+  };
+
   const renderTab = () => {
+    const crumb = $('settingsCrumb');
+    if (crumb) {
+      crumb.textContent =
+        activeTab === 'info' && openInfoIdx !== null
+          ? 'ИНФО · ' + INFO_TOPICS[openInfoIdx].short.toUpperCase()
+          : tabTitles[activeTab] || 'НАСТРОЙКИ';
+    }
     navCol.querySelectorAll('.settingsNavCard').forEach((btn) => {
       btn.setAttribute('aria-pressed', String(btn.dataset.tab === activeTab));
     });
+    const subNav = navCol.querySelector('#infoSubNav');
+    if (subNav) {
+      subNav.hidden = activeTab !== 'info';
+      subNav.querySelectorAll('.settingsSubBtn').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(Number(btn.dataset.infoIdx) === openInfoIdx));
+      });
+    }
     if (activeTab === 'sound') {
       const soundOn = Boolean(state.sound);
       const musicOn = Boolean(state.prefs?.music);
@@ -1707,24 +1788,68 @@ export function openSettingsWindow(initialTab = 'sound') {
     } else {
       body.innerHTML =
         '<small>СПРАВОЧНИК ПИЛОТА</small><h2>Инфо и механики</h2>' +
+        '<p class="settingsHint">Выберите нужный подпункт — одновременно открывается только один гайд с видео-туториалом.</p>' +
         '<div class="infoGuides">' +
-        '<div class="infoCard"><h4>1. Полёт и управление</h4><p>Джойстик слева (или WASD / стрелки) отвечает за смещение по 3 полосам и 3 ярусам, педаль справа (или Пробел) — за тягу. На изгибах трассы нос лайнлида выравнивается параллельно разметке.</p><video class="infoVideo" src="./assets/videos/tutorial_1.mp4" controls muted loop playsinline preload="metadata"></video></div>' +
-        '<div class="infoCard"><h4>2. Слипстрим и ускорители</h4><p>Удерживайтесь позади соперника на дистанции 15–75 м, чтобы поймать слипстрим (+10% скорости). На трассах также встречаются импульсные площадки (+15%) и кольца чекпоинтов на Звёздном шоссе (+5% и +15 лаинтов).</p><video class="infoVideo" src="./assets/videos/tutorial_2.mp4" controls muted loop playsinline preload="metadata"></video></div>' +
-        '<div class="infoCard"><h4>3. Трассы и события</h4><p><b>Орбита Кюгианун:</b> кольцо 15 км и 60 км (4 круга с ионным ветром и турбулентностью).<br><b>Звёздная трасса:</b> шоссе 20 км и Развилка 32 км (магнитный поток, метеоритный дождь).<br><b>Янтарная дуэль:</b> 19 км 1 на 1 с повышенными заносами, барьерами и задней камерой.</p><video class="infoVideo" src="./assets/videos/tutorial_3.mp4" controls muted loop playsinline preload="metadata"></video></div>' +
-        '<div class="infoCard"><h4>4. Препятствия и карта</h4><p>Ячейки под спидометром подсвечивают завалы и метеориты на вашей полосе. Осколки мусора замедляют на 5%, удар о барьер — на 20%. Нажмите на угол мини-карты (⤢), чтобы поставить паузу и открыть полную карту.</p><video class="infoVideo" src="./assets/videos/tutorial_4.mp4" controls muted loop playsinline preload="metadata"></video></div>' +
-        '<div class="infoCard"><h4>5. Ангар, Зал славы и Возвышение</h4><p>Улучшайте двигатель, форсаж, сопла и гайды в магазине — прогресс виден прямо на 3D-корпусе. На уровнях 5, 15 и 25 открываются ключи ангара, а победы приносят боксы в Зале славы.</p><video class="infoVideo" src="./assets/videos/tutorial_5.mp4" controls muted loop playsinline preload="metadata"></video></div>' +
+        INFO_TOPICS.map((t, idx) => {
+          const isOpen = openInfoIdx === idx;
+          return (
+            '<div class="infoSubItem' +
+            (isOpen ? ' open' : '') +
+            '">' +
+            '<button type="button" class="infoSubBtn" data-info-idx="' +
+            idx +
+            '" aria-expanded="' +
+            isOpen +
+            '"><span>' +
+            t.title +
+            '</span><strong>' +
+            (isOpen ? '−' : '+') +
+            '</strong></button>' +
+            (isOpen
+              ? '<div class="infoSubBody"><p>' +
+                t.html +
+                '</p><video class="infoVideo" src="' +
+                t.video +
+                '" controls autoplay muted loop playsinline preload="auto"></video></div>'
+              : '') +
+            '</div>'
+          );
+        }).join('') +
         '</div>';
+      body.querySelectorAll('.infoSubBtn').forEach((btn) => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.infoIdx);
+          openInfoIdx = openInfoIdx === idx ? null : idx;
+          renderTab();
+          if (openInfoIdx !== null) {
+            body.querySelector('.infoSubItem.open')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          }
+        };
+      });
     }
   };
 
   navCol.onclick = (e) => {
+    const subBtn = e.target.closest('.settingsSubBtn');
+    if (subBtn) {
+      const idx = Number(subBtn.dataset.infoIdx);
+      activeTab = 'info';
+      openInfoIdx = openInfoIdx === idx ? null : idx;
+      renderTab();
+      return;
+    }
     const btn = e.target.closest('.settingsNavCard');
     if (!btn) return;
     activeTab = btn.dataset.tab;
+    if (activeTab !== 'info') openInfoIdx = null;
+    body.scrollTop = 0;
     renderTab();
   };
 
-  content.append(navCol, body);
+  bodyWrap.append(navCol, body);
+  shell.append(bodyWrap);
+  content.append(shell);
+  $('settingsBack').onclick = () => hideDialog();
   renderTab();
 }
 
