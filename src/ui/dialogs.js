@@ -36,6 +36,10 @@ import {
   awardLaints,
   openRewardBox,
   equippedShipSkin,
+  getShipDamage,
+  getShipIntegrity,
+  repairShipCost,
+  repairShip,
 } from '../game/economy.js';
 import { $, modal, hideDialog, closeSettings, setCleanScreen, releaseGas, currentBaseBayId, focusBaseOnBay } from './dom.js';
 import { snap, restartRace, garage, assignRivalNames } from '../game/simulation.js';
@@ -687,18 +691,207 @@ export function drawShipPreview() {
   }
 }
 
+export function drawDamagePreview() {
+  if (!state.damageView) return;
+  const { surface, bayId, angle, tilt, dirty } = state.damageView;
+  if (!$('panel').open || !surface.isConnected) {
+    state.damageView = null;
+    return;
+  }
+  const w = surface.clientWidth;
+  const h = surface.clientHeight;
+  if (!w || !h) return;
+  const density = Math.min(devicePixelRatio || 1, 2);
+  const bw = Math.round(w * density);
+  const bh = Math.round(h * density);
+  if (!dirty && surface.width === bw && surface.height === bh) return;
+  const saved = [
+    state.ctx,
+    state.W,
+    state.H,
+    state.camera,
+    state.fx,
+    state.fy,
+    state.focal,
+    state.faces,
+    state.glints,
+    state.displayOffset,
+    state.modelTransform,
+  ];
+  try {
+    surface.width = bw;
+    surface.height = bh;
+    state.ctx = surface.getContext('2d');
+    state.ctx.setTransform(density, 0, 0, density, 0, 0);
+    state.W = w;
+    state.H = h;
+    state.faces = [];
+    state.meshes = [];
+    state.glints = [];
+    state.displayOffset = [0, 0, 0];
+    const origin = [0, 0.35, 0];
+    state.modelTransform = { origin, scale: 1.24 };
+    cameraAt([0, 0.35, 0], 9.2, angle, tilt, w * 0.5, h * 0.5, Math.min(h * 1.18, w * 1.18));
+    ship(origin, 1, 0, 0, 0, bayId);
+    paint();
+    state.damageView.dirty = false;
+  } finally {
+    [
+      state.ctx,
+      state.W,
+      state.H,
+      state.camera,
+      state.fx,
+      state.fy,
+      state.focal,
+      state.faces,
+      state.glints,
+      state.displayOffset,
+      state.modelTransform,
+    ] = saved;
+  }
+}
+
+export function openDamageReport({ bayId = currentBaseBayId(), fromRace = true, blocked = false, onDone = garage } = {}) {
+  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal', 'hangarModal');
+  $('panel').style.removeProperty('--finish-sky');
+  modal('', false, { win: 'damage' });
+  const content = $('content');
+
+  const surface = document.createElement('canvas');
+  surface.id = 'damagePortrait';
+  surface.tabIndex = 0;
+  surface.setAttribute('aria-label', 'Модель лайнлида. Поверните для осмотра повреждений.');
+  const view = (state.damageView = { surface, bayId, angle: -Math.PI + 0.38, tilt: 0.28, dirty: true });
+  let drag = null;
+  surface.onpointerdown = (e) => {
+    if (drag || e.button !== 0) return;
+    surface.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  };
+  surface.onpointermove = (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    view.angle += (e.clientX - drag.x) * 0.012;
+    view.tilt = clamp(view.tilt + (e.clientY - drag.y) * 0.01, -Math.PI * 0.48, Math.PI * 0.48);
+    view.dirty = true;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+  };
+  surface.onpointerup = surface.onpointercancel = (e) => {
+    if (drag && drag.id === e.pointerId) drag = null;
+  };
+
+  const info = document.createElement('div');
+  info.className = 'damageInfo';
+  const taken = fromRace && state.race?.damageTaken ? state.race.damageTaken : { hull: 0, wings: 0, engine: 0, stabilizers: 0 };
+
+  const renderInfo = () => {
+    const d = getShipDamage(bayId);
+    const integrity = getShipIntegrity(bayId);
+    const cost = repairShipCost(bayId);
+    const bay = getHangarBay(bayId);
+    const warnClass = integrity <= 10 ? 'crit' : integrity < 80 ? 'mid' : 'ok';
+    const warnText =
+      integrity <= 10
+        ? 'Критическое состояние (≤10%)! Выход на трассу запрещён до ремонта.'
+        : integrity < 80
+          ? 'Целостность ниже 80%: характеристики снижены. Рекомендуется ремонт.'
+          : 'Системы в норме. Лайнлид готов к следующим заездам.';
+    const barColor = integrity <= 10 ? '#ef4444' : integrity < 80 ? '#f59e0b' : '#22c55e';
+    const parts = [
+      ['Корпус', d.hull, taken.hull || 0],
+      ['Крылья', d.wings, taken.wings || 0],
+      ['Двигатель', d.engine, taken.engine || 0],
+      ['Стабилизаторы', d.stabilizers, taken.stabilizers || 0],
+    ];
+    const canAfford = laintWallet.balance >= cost;
+    const repairLabel =
+      integrity >= 100
+        ? 'Починен (100%)'
+        : !canAfford && integrity <= 10
+          ? 'Аварийный ремонт (до 25% · бесплатно)'
+          : 'Починить (' + moneyText(cost) + ' л.)';
+    info.innerHTML =
+      '<small>' +
+      (blocked ? 'ДОПУСК ЗАБЛОКИРОВАН' : fromRace ? 'ОСМОТР ПОСЛЕ ЗАЕЗДА' : 'ТЕХОСМОТР') +
+      '</small><h2>' +
+      bay.name +
+      '</h2>' +
+      '<div class="dmgMeterWrap"><div class="dmgMeterHead"><span>Общая целостность</span><span>' +
+      integrity +
+      '%</span></div><div class="dmgBar"><div class="dmgBarFill" style="width:' +
+      integrity +
+      '%;background:' +
+      barColor +
+      '"></div></div></div>' +
+      '<div class="dmgWarn ' +
+      warnClass +
+      '">' +
+      warnText +
+      '</div>' +
+      '<div class="dmgParts">' +
+      parts
+        .map(
+          ([title, val, loss]) =>
+            '<div class="dmgPart"><span>' +
+            title +
+            '</span><strong>' +
+            val +
+            '%</strong><small>' +
+            (loss > 0 ? 'В заезде: −' + loss + '%' : 'Повреждено: ' + (100 - val) + '%') +
+            '</small></div>'
+        )
+        .join('') +
+      '</div>' +
+      '<div class="row">' +
+      '<button type="button" class="primary" id="damageRepairBtn"' +
+      (integrity >= 100 || (!canAfford && integrity > 10) ? ' disabled' : '') +
+      '>' +
+      repairLabel +
+      '</button>' +
+      '<button type="button" id="damageToGarage">' +
+      (fromRace ? 'В ангар' : 'Закрыть') +
+      '</button>' +
+      '</div>';
+
+    $('damageRepairBtn').onclick = () => {
+      repairShip(bayId);
+      renderInfo();
+    };
+    $('damageToGarage').onclick = () => {
+      state.damageView = null;
+      onDone();
+    };
+  };
+
+  content.append(surface, info);
+  renderInfo();
+  drawDamagePreview();
+}
+
 function attachShipStoreLink() {
   const box = document.createElement('section');
   box.className = 'guideInventory';
   const summary = SHIP_UPGRADES.map(
     (spec) => spec.title + ': ур. ' + (laintWallet.upgrades[spec.key] ?? 0) + '/' + spec.prices.length
   ).join(' · ');
+  const integrity = getShipIntegrity(currentBaseBayId());
   box.innerHTML =
     '<h3>Улучшения лайнлида</h3><p>' +
     summary +
-    '</p><div class="row"><button type="button" data-store-ship>В магазин</button><button type="button" data-open-hangar>В ангар</button></div>';
+    ' · Целостность: <b>' +
+    integrity +
+    '%</b>' +
+    (integrity < 80 ? ' (снижены характеристики)' : '') +
+    '</p><div class="row"><button type="button" data-store-ship>В магазин</button>' +
+    (integrity < 100 ? '<button type="button" id="shipRepairOpen">Ремонт (' + integrity + '%)</button>' : '') +
+    '<button type="button" data-open-hangar>В ангар</button></div>';
   box.onclick = (e) => {
     if (e.target.closest('[data-store-ship]')) showGuideShop('ship');
+    if (e.target.closest('#shipRepairOpen')) {
+      const bayId = currentBaseBayId();
+      openDamageReport({ bayId, fromRace: false, onDone: () => tuning('ship', bayId) });
+    }
     if (e.target.closest('[data-open-hangar]')) showHangarMap();
   };
   $('content').append(box);
@@ -1536,11 +1729,11 @@ export function result() {
   if (!isFinish) {
     $('panel').style.removeProperty('--finish-sky');
     modal(
-      '<small>ИТОГ ЗАЕЗДА</small><h2>Столкновение</h2><p>Лайнлид разрушен. Начните новый заезд с линии старта.</p><div class="row"><button class="primary" id="again">Повторить</button><button id="back">На базу</button></div>',
+      '<small>ИТОГ ЗАЕЗДА</small><h2>Столкновение</h2><p>Лайнлид разрушен. Начните новый заезд с линии старта.</p><div class="row"><button class="primary" id="again">Повторить</button><button id="back">Далее</button></div>',
       false
     );
     $('again').onclick = restartRace;
-    $('back').onclick = garage;
+    $('back').onclick = () => openDamageReport({ bayId: currentBaseBayId(), fromRace: true, onDone: garage });
     return;
   }
   const { race, bots } = state;
@@ -1632,11 +1825,11 @@ export function result() {
         cleanNote +
         '</div>' +
         renderXpBlock(xpInfo) +
-        '<div class="row"><button class="primary" id="again">Повторить</button><button id="back">На базу</button></div>',
+        '<div class="row"><button class="primary" id="again">Повторить</button><button id="back">Далее</button></div>',
       false
     );
     $('again').onclick = restartRace;
-    $('back').onclick = garage;
+    $('back').onclick = () => openDamageReport({ bayId: currentBaseBayId(), fromRace: true, onDone: garage });
     return;
   }
   assignRivalNames();
@@ -1746,7 +1939,7 @@ export function result() {
       cleanNote +
       '</div>' +
       renderXpBlock(xpInfo) +
-      '<div class="finish-actions"><button class="primary" id="again">ПОВТОРИТЬ</button><button id="back">НА БАЗУ</button></div></section></div>',
+      '<div class="finish-actions"><button class="primary" id="again">ПОВТОРИТЬ</button><button id="back">ДАЛЕЕ</button></div></section></div>',
     false
   );
   const congrats = document.createElement('div');
@@ -1764,7 +1957,7 @@ export function result() {
   desktop.append(foreground);
   finishCameraInput();
   $('again').onclick = restartRace;
-  $('back').onclick = garage;
+  $('back').onclick = () => openDamageReport({ bayId: currentBaseBayId(), fromRace: true, onDone: garage });
 }
 
 export function showTrackRecords() {

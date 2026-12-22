@@ -369,13 +369,70 @@ export function reactionTicks() {
   return BASE_REACTION - laintWallet.rillReaction;
 }
 
+export function getShipDamage(bayId = laintWallet.activeBay) {
+  laintWallet.shipDamage ??= {};
+  const d = (laintWallet.shipDamage[bayId] ??= { hull: 100, wings: 100, engine: 100, stabilizers: 100 });
+  for (const k of ['hull', 'wings', 'engine', 'stabilizers']) {
+    if (typeof d[k] !== 'number' || Number.isNaN(d[k])) d[k] = 100;
+    d[k] = clamp(Math.round(d[k]), 0, 100);
+  }
+  return d;
+}
+
+export function getShipIntegrity(bayId = laintWallet.activeBay) {
+  const d = getShipDamage(bayId);
+  return Math.round((d.hull + d.wings + d.engine + d.stabilizers) / 4);
+}
+
+export function applyShipRaceDamage(parts = {}, bayId = laintWallet.activeBay) {
+  const d = getShipDamage(bayId);
+  for (const k of ['hull', 'wings', 'engine', 'stabilizers']) {
+    const loss = Math.max(0, Math.round(parts[k] || 0));
+    d[k] = clamp(d[k] - loss, 0, 100);
+  }
+  save('laintWallet', laintWallet);
+  return getShipIntegrity(bayId);
+}
+
+export function repairShipCost(bayId = laintWallet.activeBay) {
+  const d = getShipDamage(bayId);
+  const avgDmg = (400 - (d.hull + d.wings + d.engine + d.stabilizers)) / 4;
+  return avgDmg <= 0 ? 0 : Math.max(5, Math.round(avgDmg * 2));
+}
+
+export function repairShip(bayId = laintWallet.activeBay) {
+  const d = getShipDamage(bayId);
+  const integrity = getShipIntegrity(bayId);
+  if (integrity >= 100) return { ok: true, cost: 0, emergency: false };
+  const cost = repairShipCost(bayId);
+  if (laintWallet.balance >= cost) {
+    laintWallet.balance -= cost;
+    d.hull = 100;
+    d.wings = 100;
+    d.engine = 100;
+    d.stabilizers = 100;
+    save('laintWallet', laintWallet);
+    refreshLaints();
+    return { ok: true, cost, emergency: false };
+  }
+  if (integrity <= 10) {
+    for (const k of ['hull', 'wings', 'engine', 'stabilizers']) d[k] = Math.max(d[k], 25);
+    save('laintWallet', laintWallet);
+    return { ok: true, cost: 0, emergency: true };
+  }
+  return { ok: false, cost, emergency: false };
+}
+
 export function playerStats(bayId = laintWallet.activeBay) {
   const u = laintWallet.upgrades;
   const bay = getHangarBay(bayId);
   const prof = bay.profile;
-  const maxKmh = 900 + u.engine * 15 + prof.maxKmhBonus;
-  const accelerationTime = Math.max(14, 30 - u.booster * 2 + prof.accelDelta);
-  const maneuverBoost = Number(((1 + u.thrusters * 0.12) * prof.maneuverMult).toFixed(3));
+  const integrity = getShipIntegrity(bayId);
+  const dmgFactor = integrity < 80 ? clamp(0.62 + 0.38 * (integrity / 80), 0.55, 1) : 1;
+  const maxKmh = Math.round((900 + u.engine * 15 + prof.maxKmhBonus) * dmgFactor);
+  const baseAccel = Math.max(14, 30 - u.booster * 2 + prof.accelDelta);
+  const accelerationTime = Number((baseAccel / dmgFactor).toFixed(1));
+  const maneuverBoost = Number(((1 + u.thrusters * 0.12) * prof.maneuverMult * dmgFactor).toFixed(3));
   return {
     profileTitle: prof.title,
     massTons: prof.massTons,
@@ -386,6 +443,8 @@ export function playerStats(bayId = laintWallet.activeBay) {
     maneuverBoost,
     impactResist: prof.impactResist,
     slipstreamBonus: prof.slipstreamBonus,
+    integrity,
+    dmgFactor,
   };
 }
 

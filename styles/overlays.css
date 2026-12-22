@@ -732,19 +732,42 @@ body.inGarage #fleetToggle:hover,body.inGarage #settingsToggle:hover,#hallOfFame
 #garageShopBtn:active,.baseRightDock #start:active{transform:translateY(1px) scale(.98)}
 #garageShopBtn svg{width:clamp(20px,2.2vw,28px);height:clamp(20px,2.2vw,28px);flex:none}
 #hallBoxBadge{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#ff3b5c;color:#fff;font:800 11px/19px monospace;text-align:center;box-shadow:0 0 8px rgba(255,59,92,.7)}
-.baseRightTop{display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%}
-.modePill{padding:6px 10px;border-radius:8px;background:rgba(10,16,26,.54);border:1px solid rgba(255,255,255,.18);color:#d7eaf5;font:600 clamp(10px,1.05vw,12px)/1.2 monospace;letter-spacing:.03em;white-space:nowrap;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
-body.duelTheme .modePill{background:rgba(36,18,5,.62);border-color:rgba(255,196,72,.38);color:#ffeab5}
-.baseRightDock #routeCard{flex:1 1 auto;padding:8px clamp(12px,1.5vw,18px);min-height:36px;border-radius:9px;background:color-mix(in srgb,var(--ui-bar,rgba(14,20,32,.78)) 78%,transparent);border:1.5px solid var(--ui-border,rgba(255,255,255,.24));color:#fff;font:800 clamp(11px,1.2vw,14px)/1 monospace;letter-spacing:.1em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.baseRightTop{display:flex;align-items:center;justify-content:stretch;gap:8px;width:100%}
+#modeSub,.modePill{display:none!important}
+.baseRightDock #routeCard{flex:1 1 100%;width:100%;padding:11px clamp(14px,1.8vw,22px);min-height:clamp(44px,6.2vh,56px);border-radius:10px;background:color-mix(in srgb,var(--ui-bar,rgba(14,20,32,.78)) 78%,transparent);border:1.5px solid var(--ui-border,rgba(255,255,255,.24));color:#fff;font:800 clamp(13px,1.35vw,17px)/1.1 monospace;letter-spacing:.1em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .baseRightDock #start{width:100%;min-height:clamp(64px,11.5vh,108px);padding:16px clamp(24px,3vw,44px);border:0;border-radius:0;background:transparent var(--btn-frame) center/100% 100% no-repeat!important;color:#fff;font-size:clamp(20px,2.6vw,34px);letter-spacing:.1em;text-shadow:0 2px 10px rgba(0,0,0,.92);box-shadow:none;filter:drop-shadow(0 8px 20px rgba(0,0,0,.55));transition:transform .14s,filter .14s}
 @media(max-width:620px){
   .shipLabel{bottom:max(168px,22dvh);max-width:calc(100vw - 24px)}
   .baseRightDock{width:clamp(150px,48vw,220px)}
   .baseRightTop{flex-wrap:wrap;gap:5px}
-  .baseRightDock #routeCard{padding:6px 10px;font-size:11px;min-height:32px}
-  .modePill{padding:4px 7px;font-size:9.5px}
+  .baseRightDock #routeCard{padding:8px 12px;font-size:12.5px;min-height:40px}
   .baseRightDock #start{min-height:54px;padding:12px 18px;font-size:18px}
   #garageShopBtn{width:auto;min-width:126px;min-height:48px;padding:10px 14px;font-size:13px}
+}
+#panel[open][data-window="damage"]:not(.finish){width:min(1040px,96vw);max-width:96vw;height:min(620px,88dvh);padding:0;overflow:hidden;background:transparent!important;backdrop-filter:none}
+#panel[data-window="damage"]:not(.finish)::before{display:none}
+#panel[data-window="damage"]:not(.finish) #content{height:100%;display:grid;grid-template-columns:minmax(260px,1.15fr) minmax(260px,1fr);align-items:stretch;gap:clamp(10px,1.6vw,22px);padding:0;overflow:hidden}
+#damagePortrait{position:relative;z-index:2;width:100%;height:100%;min-height:220px;cursor:grab;touch-action:none;background:transparent}
+#damagePortrait:active{cursor:grabbing}
+#panel[data-window="damage"] .damageInfo{position:relative;max-height:100%;overflow-y:auto;align-self:center;height:fit-content;padding:clamp(20px,2.8vw,30px);background:var(--window-glass);border:1px solid transparent;border-image:var(--window-frame) 92 108 92 108 fill / 26px;display:flex;flex-direction:column;gap:10px}
+.dmgMeterWrap{display:grid;gap:5px}
+.dmgMeterHead{display:flex;justify-content:space-between;align-items:center;font:800 13px/1.1 monospace;color:#fff}
+.dmgBar{height:10px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;border:1px solid rgba(255,255,255,.18)}
+.dmgBarFill{height:100%;transition:width .25s ease}
+.dmgWarn{padding:8px 10px;border-radius:8px;font:700 11.5px/1.3 Arial,sans-serif;border:1px solid rgba(255,255,255,.2)}
+.dmgWarn.ok{background:rgba(22,120,76,.28);border-color:rgba(74,222,128,.45);color:#bbf7d0}
+.dmgWarn.mid{background:rgba(160,96,12,.34);border-color:rgba(251,191,36,.55);color:#fef08a}
+.dmgWarn.crit{background:rgba(153,27,27,.45);border-color:rgba(248,113,113,.75);color:#fecaca}
+.dmgParts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dmgPart{padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(8,14,24,.64);display:grid;gap:3px}
+.dmgPart span{font:700 11px/1.1 monospace;color:#bfd1e6}
+.dmgPart strong{font:800 14px/1.1 monospace;color:#fff}
+.dmgPart small{font:600 10.5px/1.1 monospace;color:#fca5a5}
+@media(max-width:820px){
+  #panel[open][data-window="damage"]:not(.finish){height:min(92dvh,860px)}
+  #panel[data-window="damage"]:not(.finish) #content{grid-template-columns:1fr;grid-template-rows:minmax(190px,36dvh) minmax(0,1fr);gap:8px}
+  #damagePortrait{min-height:190px}
+  #panel[data-window="damage"] .damageInfo{height:100%;padding:16px 14px}
 }
 .hallDropBanner{margin:10px 0 12px;padding:10px 14px;border-radius:8px;border:1.5px solid var(--asc-contrast-hi);background:var(--asc-done-a);display:grid;gap:3px;text-align:center}
 .hallDropBanner strong{font:900 16px/1.2 Arial,sans-serif;color:#fff}

@@ -126,7 +126,7 @@ def run_target_suite(browser, label: str, url: str):
     asc_box = page.locator("#garageAscendBadge").bounding_box()
     set_box = page.locator("#settingsToggle").bounding_box()
     assert route_box["y"] + route_box["height"] <= start_box["y"] + 2, (route_box, start_box)
-    assert start_box["width"] > route_box["width"] and start_box["height"] > route_box["height"], (route_box, start_box)
+    assert abs(start_box["width"] - route_box["width"]) <= 2 and start_box["height"] > route_box["height"], (route_box, start_box)
     assert "Орбита Кюгианун" in page.locator("#routeCard").inner_text().strip()
     assert hof_box["y"] + hof_box["height"] <= shop_box["y"] + 2, (hof_box, shop_box)
     assert asc_box["x"] + asc_box["width"] <= set_box["x"] + 2, (asc_box, set_box)
@@ -686,6 +686,10 @@ def run_target_suite(browser, label: str, url: str):
     assert highway_finish["phase"] == "result" and highway_finish["hasArrival"] is True, highway_finish
     assert "Вы прибыли в пункт назначения" in highway_finish["text"], highway_finish
     page.click("#back")
+    assert page.locator('#panel[data-window="damage"]').is_visible()
+    assert page.locator("#damagePortrait").is_visible()
+    assert page.locator(".dmgPart").count() == 4
+    page.click("#damageToGarage")
 
     page.click("#routeCard")
     page.click('.routeModeBtn[data-route="star"][data-mode="fork"]')
@@ -740,6 +744,8 @@ def run_target_suite(browser, label: str, url: str):
     }""")
     assert "Ньевинские колонии" in page.locator("#content").inner_text()
     page.click("#back")
+    assert page.locator('#panel[data-window="damage"]').is_visible()
+    page.click("#damageToGarage")
     print(f"  [PASS] {label}: Star Highway 20km + Fork 32 arrivalFinish (small & large branches)")
 
     # 8. Responsive viewports check

@@ -6,15 +6,16 @@ import { buildRoom, showroom, pickCrew } from './render/hangar.js';
 import { drawHangarMap, bayWorldPos } from './render/hangarMap.js';
 import { onStartingGrid, updateGridFeed, raceScene } from './render/raceScene.js';
 import { bindSound, updateSound } from './audio/sound.js';
-import { $, updateResume, focusBaseOnBay, syncTheme } from './ui/dom.js';
+import { $, updateResume, focusBaseOnBay, syncTheme, hideDialog } from './ui/dom.js';
 import { hud } from './ui/hud.js';
 import { laintWallet, refreshLaints, purchaseGuide, studyGuide, reactionTicks, useHangarKey, grantXp } from './game/economy.js';
 import { startGame, tick, finish, hitField } from './game/simulation.js';
-import { tuning, pause, help, result, showGuideShop, showHangarMap, drawPilotPreview, drawShipPreview } from './ui/dialogs.js';
+import { tuning, pause, help, result, showGuideShop, showHangarMap, drawPilotPreview, drawShipPreview, drawDamagePreview, openDamageReport } from './ui/dialogs.js';
 import { bindInputs } from './ui/input.js';
 
 state.hooks.onResult = result;
 state.hooks.onStartGame = startGame;
+state.hooks.onLaunchBlocked = (bayId) => openDamageReport({ bayId, fromRace: false, blocked: true, onDone: hideDialog });
 
 initCanvas();
 initShipAtlas();
@@ -53,11 +54,13 @@ function render(ms) {
     if (!$('panel').open) showroom();
     drawPilotPreview();
     drawShipPreview();
+    drawDamagePreview();
     drawHangarMap();
   } else if (state.phase === 'result' && state.race.kind === 'fork' && $('panel').classList.contains('arrivalFinish')) {
     // Dedicated destination arrival screen keeps the last frame behind the dialog.
   } else {
     raceScene();
+    drawDamagePreview();
     $('count').textContent = state.phase === 'countdown' && !onStartingGrid() ? String(Math.ceil(state.elapsed)) : '';
     if ((hudTime += dt) > 0.1) {
       hud();

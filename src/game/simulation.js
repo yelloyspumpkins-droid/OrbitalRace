@@ -24,7 +24,7 @@ import {
   playMeteorFlybySfx,
   playLevelUpSfx,
 } from '../audio/sound.js';
-import { reactionTicks, newRaceId, playerStats, rivalDifficultyFactor, laintWallet, refreshLaints } from './economy.js';
+import { reactionTicks, newRaceId, playerStats, rivalDifficultyFactor, laintWallet, refreshLaints, getShipIntegrity, applyShipRaceDamage } from './economy.js';
 import {
   playerProfile,
   profile,
@@ -152,8 +152,13 @@ export function activate() {
 }
 
 export function startGame(resume = false) {
-  if (!currentBaseBayId()) {
+  const bayId = currentBaseBayId();
+  if (!bayId) {
     modal('<h2>лайнлид недоступен</h2>');
+    return;
+  }
+  if (!resume && getShipIntegrity(bayId) <= 10) {
+    state.hooks.onLaunchBlocked?.(bayId);
     return;
   }
   const old = resume && savedRace();
@@ -174,6 +179,7 @@ export function startGame(resume = false) {
     state.race.boostPads ??= makeBoostPads(state.race.kind, state.race.length);
     state.race.ionZones ??= makeIonZones(state.race.kind, state.race.length);
     state.race.dynamicEvents ??= makeDynamicEvents(state.race.kind, state.race.length);
+    state.race.damageTaken ??= { hull: 0, wings: 0, engine: 0, stabilizers: 0 };
     if (state.race.kind === 'highway' && state.bots.some((b) => b.cruise == null)) state.bots = traffic();
   } else {
     const routeVal = $('route').value;
@@ -201,6 +207,7 @@ export function startGame(resume = false) {
       boostPads: makeBoostPads(kind, length),
       ionZones: makeIonZones(kind, length),
       dynamicEvents: makeDynamicEvents(kind, length),
+      damageTaken: { hull: 0, wings: 0, engine: 0, stabilizers: 0 },
     };
     state.player = vehicle(0, 0, 0);
     state.bots =
@@ -294,6 +301,15 @@ export function finish(crash) {
   state.phase = crash ? 'wreck' : 'result';
   state.elapsed = 0;
   save('checkpoint', null);
+  if (state.race && !state.race.damageApplied) {
+    state.race.damageApplied = true;
+    const d = (state.race.damageTaken ??= { hull: 0, wings: 0, engine: 0, stabilizers: 0 });
+    if (!crash && state.race.time > 3) {
+      d.engine += 1;
+      d.hull += 1;
+    }
+    applyShipRaceDamage(d, currentBaseBayId());
+  }
   if (crash) return;
   state.gateFlashTimer = 0.45;
   $('race').hidden = true;
@@ -313,6 +329,10 @@ export function loseRace() {
   state.phase = 'lost';
   state.elapsed = 0;
   save('checkpoint', null);
+  if (state.race && !state.race.damageApplied) {
+    state.race.damageApplied = true;
+    applyShipRaceDamage(state.race.damageTaken ?? {}, currentBaseBayId());
+  }
   $('race').hidden = true;
   playFinishSfx(false);
 }
@@ -359,6 +379,13 @@ export function explode(bulk) {
 }
 
 export function hitField(field = null) {
+  if (state.race) {
+    const d = (state.race.damageTaken ??= { hull: 0, wings: 0, engine: 0, stabilizers: 0 });
+    d.hull += 24;
+    d.wings += 20;
+    d.engine += 18;
+    d.stabilizers += 18;
+  }
   explode([0, 0, state.player.v * 0.90]);
   for (const p of state.particles) {
     p.vz = (p.vz + state.player.v * 0.36) * 0.9;
@@ -370,7 +397,15 @@ export function hitField(field = null) {
 export function hitBarrier() {
   state.collisionNoticeTimer = 1.15;
   if (state.barrierHitCool > 0) return;
-  if (state.race) state.race.barrierHits = (state.race.barrierHits ?? 0) + 1;
+  if (state.race) {
+    state.race.barrierHits = (state.race.barrierHits ?? 0) + 1;
+    const d = (state.race.damageTaken ??= { hull: 0, wings: 0, engine: 0, stabilizers: 0 });
+    const resist = playerStats().impactResist ?? 1;
+    d.hull += Math.round(4 * resist);
+    d.wings += Math.round(6 * resist);
+    d.engine += Math.round(2 * resist);
+    d.stabilizers += Math.round(5 * resist);
+  }
   const resist = playerStats().impactResist ?? 1;
   const keep = 1 - 0.2 * resist;
   state.player.v *= keep;
@@ -628,6 +663,13 @@ function stepScatteredDebris(dt, checkHit) {
       player.v *= keep;
       player.driveSpeed = (player.driveSpeed ?? player.v) * keep;
       state.hullDamage = Math.min(1, state.hullDamage + 0.25);
+      if (state.race) {
+        const d = (state.race.damageTaken ??= { hull: 0, wings: 0, engine: 0, stabilizers: 0 });
+        d.hull += 2;
+        d.wings += 3;
+        d.engine += 1;
+        d.stabilizers += 2;
+      }
       for (let s = 0; s < 14; s++) {
         state.barrierSparks.push({
           x: f.x + (random() - 0.5) * 0.8,
