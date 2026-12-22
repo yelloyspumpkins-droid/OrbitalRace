@@ -4,7 +4,7 @@ import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, WALL_PAINT, getH
 import { hullOutlets } from '../data/hullMesh.js';
 import { $, baseBaySlots, currentBaseBayId } from '../ui/dom.js';
 import { cameraAt, project, clipFace, poly, paint, line, isOccluded } from './engine3d.js';
-import { laintWallet, equippedShipSkin } from '../game/economy.js';
+import { laintWallet, equippedShipSkin, getShipIntegrity } from '../game/economy.js';
 import { ship, pilot, cover, drawWireSparks } from './models.js';
 
 const roomSurfaces = [];
@@ -520,6 +520,36 @@ export function showroom() {
       ctx.beginPath();
       ctx.arc(p[0], p[1], rad, 0, TAU);
       ctx.fill();
+    }
+    const integrity = getShipIntegrity(currentBaseBayId());
+    if (integrity < 80) {
+      const dmg = clamp((80 - integrity) / 70, 0.2, 1);
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 4; i++) {
+        const age = (state.clock * 0.75 + i * 0.25) % 1;
+        const p = project([
+          (i % 2 === 0 ? -0.5 : 0.45) + Math.sin(state.clock * 2.2 + i) * 0.12,
+          HANGAR_FLOOR + 0.55 + hoverY + age * 1.4,
+          (i < 2 ? 0.6 : -0.8),
+        ]);
+        if (!p) continue;
+        ctx.fillStyle = `rgba(90,94,102,${((1 - age) * 0.32 * dmg).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], 4 + age * 14 * dmg, 0, TAU);
+        ctx.fill();
+      }
+      if (Math.sin(state.clock * 17) > 0.72) {
+        const sp = project([0.4 * Math.sin(state.clock * 3), HANGAR_FLOOR + 0.62 + hoverY, -0.5]);
+        if (sp) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(255,180,74,0.85)';
+          ctx.beginPath();
+          ctx.arc(sp[0], sp[1], 3.5 + dmg * 3, 0, TAU);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
     }
   }
   const moteCount = W < 700 ? 14 : 24;

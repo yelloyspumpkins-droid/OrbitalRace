@@ -204,6 +204,10 @@ export function startGame(resume = false) {
       barrierHits: 0,
       overtakes: 0,
       maxKmh: 0,
+      boostPadsCollected: 0,
+      slipstreamTime: 0,
+      offTrackHits: 0,
+      startIntegrity: getShipIntegrity(bayId),
       boostPads: makeBoostPads(kind, length),
       ionZones: makeIonZones(kind, length),
       dynamicEvents: makeDynamicEvents(kind, length),
@@ -219,11 +223,22 @@ export function startGame(resume = false) {
     if (kind === 'highway') state.bots = traffic();
     save('checkpoint', null);
   }
+  state.race.startIntegrity ??= getShipIntegrity(bayId);
+  state.race.boostPadsCollected ??= 0;
+  state.race.slipstreamTime ??= 0;
+  state.race.offTrackHits ??= 0;
   state.boostPadTimer = 0;
   state.checkpointBoostTimer = 0;
   state.lastCheckpointRing = -1;
   state.magneticTimer = 0;
   state.turbulenceTimer = 0;
+  state.heat = 0;
+  state.overheated = false;
+  state.ventBurstTimer = 0;
+  state.driftPulseTimer = 0;
+  state.driftDir = 0;
+  state.prevGas = 0;
+  state.ringShockwaves = [];
   const trajOffset = Math.floor(Math.random() * RIVAL_TRAJECTORIES.length);
   state.bots.forEach((b, i) => {
     b.profileIndex = b.isAce ? 2 : i % 3;
@@ -713,6 +728,14 @@ function stepScatteredDebris(dt, checkHit) {
   if (state.turbulenceTimer > 0) state.turbulenceTimer = Math.max(0, state.turbulenceTimer - dt);
   if (state.hullFlashTimer > 0) state.hullFlashTimer = Math.max(0, state.hullFlashTimer - dt);
   if (state.gateFlashTimer > 0) state.gateFlashTimer = Math.max(0, state.gateFlashTimer - dt);
+  if (state.ventBurstTimer > 0) state.ventBurstTimer = Math.max(0, state.ventBurstTimer - dt);
+  if (state.driftPulseTimer > 0) state.driftPulseTimer = Math.max(0, state.driftPulseTimer - dt);
+  if (state.ringShockwaves?.length) {
+    for (let i = state.ringShockwaves.length - 1; i >= 0; i--) {
+      state.ringShockwaves[i].age += dt;
+      if (state.ringShockwaves[i].age >= state.ringShockwaves[i].maxAge) state.ringShockwaves.splice(i, 1);
+    }
+  }
   if (race.kind === 'highway' || race.kind === 'fork') {
     const ringIdx = Math.floor((player.z + 18) / 450);
     if (
@@ -726,6 +749,7 @@ function stepScatteredDebris(dt, checkHit) {
       state.checkpointBoostTimer = 1.5;
       state.hullFlashColor = '#46e8ff';
       state.hullFlashTimer = 0.35;
+      state.ringShockwaves.push({ color: '#46e8ff', age: 0, maxAge: 0.55 });
       player.v = Math.max(player.v, Math.min(stats.maxSpeed * 1.12, player.v * 1.05 + 10));
       player.driveSpeed = player.v;
       laintWallet.balance += 15;
@@ -765,9 +789,11 @@ function stepScatteredDebris(dt, checkHit) {
         Math.abs(pad.y - player.y * LEVEL) < pad.h * 0.6 + 0.8
       ) {
         pad.triggered = true;
+        race.boostPadsCollected = (race.boostPadsCollected ?? 0) + 1;
         state.boostPadTimer = 2.5;
         state.hullFlashColor = '#28f5b4';
         state.hullFlashTimer = 0.45;
+        state.ringShockwaves.push({ color: '#28f5b4', age: 0, maxAge: 0.65 });
         player.v = Math.max(player.v, Math.min(stats.maxSpeed * 1.15, player.v + 28));
         player.driveSpeed = player.v;
         playLevelUpSfx();
@@ -793,24 +819,66 @@ function stepScatteredDebris(dt, checkHit) {
     bots.some((b) => {
       if (b.destroyedAt != null) return false;
       const dz = b.z - player.z;
-      return dz >= 15 && dz <= 75 && Math.abs(b.x - player.x) <= 0.65 && Math.abs(b.y - player.y) <= 0.65;
+      return dz >= 12 && dz <= 85 && Math.abs(b.x - player.x) <= 0.72 && Math.abs(b.y - player.y) <= 0.72;
     });
   const prevSlip = state.slipstream;
-  state.slipstream = inDraft ? clamp(state.slipstream + dt * 2.6, 0, 1) : Math.max(0, state.slipstream - dt * 2.2);
+  state.slipstream = inDraft ? clamp(state.slipstream + dt * 2.8, 0, 1) : Math.max(0, state.slipstream - dt * 2.0);
+  if (state.slipstream > 0.2) race.slipstreamTime = (race.slipstreamTime ?? 0) + dt;
   if (prevSlip <= 0.25 && state.slipstream > 0.25) haptic(10);
-  const slipMult = 1 + (0.1 + (stats.slipstreamBonus || 0)) * state.slipstream;
+
+  // Engine overheat & cooling vent burst
+  const upg = laintWallet.upgrades || {};
+  const heatRate = Math.max(0.085, 0.145 - (upg.booster || 0) * 0.01) * (stats.integrity < 80 ? 1.18 : 1);
+  if (!state.overheated && state.prevGas >= 85 && (race.gas < 50 || braking) && state.heat >= 0.65 && state.ventBurstTimer <= 0) {
+    state.ventBurstTimer = 1.1;
+    state.heat = Math.max(0, state.heat - 0.32);
+    state.hullFlashColor = '#7af7ff';
+    state.hullFlashTimer = 0.32;
+    state.ringShockwaves.push({ color: '#7af7ff', age: 0, maxAge: 0.48 });
+    player.v = Math.min(stats.maxSpeed * 1.12, player.v + 12);
+    player.driveSpeed = player.v;
+    playLevelUpSfx();
+    haptic(12);
+  } else if (race.gas >= 90 && !braking) {
+    state.heat = clamp(state.heat + heatRate * dt, 0, 1);
+    if (state.heat >= 1 && !state.overheated) {
+      state.overheated = true;
+      state.hullFlashColor = '#ff5a2a';
+      state.hullFlashTimer = 0.42;
+      playBarrierWarningSfx();
+      haptic([18, 24]);
+    }
+  } else {
+    const coolRate = state.overheated ? 0.22 : 0.28;
+    state.heat = Math.max(0, state.heat - coolRate * dt);
+    if (state.overheated && state.heat <= 0.25) state.overheated = false;
+  }
+
+  // Tactical braking / gas-release drift impulse on turns
+  if (Math.abs(state.steer.x) > 0.35 && state.prevGas >= 70 && (braking || race.gas < 40) && state.driftPulseTimer <= 0) {
+    state.driftPulseTimer = 0.45;
+    state.driftDir = Math.sign(state.steer.x);
+    haptic(10);
+  }
+  state.prevGas = braking ? 0 : race.gas;
+
+  const slipMult = 1 + (0.12 + (stats.slipstreamBonus || 0)) * state.slipstream;
   const padMult = state.boostPadTimer > 0 ? 1.15 : 1;
   const padAcc = state.boostPadTimer > 0 ? 1.25 : 1;
   const ringMult = state.checkpointBoostTimer > 0 ? 1.05 : 1;
+  const ventMult = state.ventBurstTimer > 0 ? 1.08 : 1;
+  const heatMult = state.overheated ? 0.78 : 1;
+  const heatAcc = state.overheated ? 0.65 : state.ventBurstTimer > 0 ? 1.18 : 1;
   const eventMult = state.magneticTimer > 0 ? 1.1 : state.turbulenceTimer > 0 ? 0.94 : 1;
-  const target = braking ? 0 : ((stats.maxSpeed * race.gas) / 100) * slipMult * padMult * ringMult * eventMult;
-  const acc = (stats.maxSpeed / stats.accelerationTime) * (1 + 0.18 * state.slipstream) * padAcc * ringMult;
+  const target = braking ? 0 : ((stats.maxSpeed * race.gas) / 100) * slipMult * padMult * ringMult * ventMult * heatMult * eventMult;
+  const acc = (stats.maxSpeed / stats.accelerationTime) * (1 + 0.2 * state.slipstream) * padAcc * ringMult * heatAcc;
   const decel = braking ? 55 : 4.2;
   const old = [player, ...bots].map((v) => [v.x * LANE, v.y * LEVEL, v.z]);
   advance(player, target, acc, decel, dt);
   race.maxKmh = Math.max(race.maxKmh ?? 0, player.v * 3.6);
   const sens = clamp(state.prefs?.sensitivity ?? 1, 0.5, 1.8);
-  stepFreeMove(player, state.steer.x * sens, state.steer.y * sens, dt, race, reactionTicks() / 10000, stats.maneuverBoost);
+  const driftMult = state.driftPulseTimer > 0 && Math.sign(state.steer.x) === state.driftDir ? 1.32 : 1;
+  stepFreeMove(player, state.steer.x * sens, state.steer.y * sens, dt, race, reactionTicks() / 10000, stats.maneuverBoost * driftMult);
   if (race.kind === 'duel') {
     const [sx0, sy0] = duelOffset(old[0][2]);
     const [sx1, sy1] = duelOffset(player.z);
@@ -825,7 +893,8 @@ function stepScatteredDebris(dt, checkHit) {
 
   const bankBlend = 1 - Math.exp(-10 * dt);
   const brakeTilt = state.braking ? -0.075 : 0;
-  state.shipRoll = mix(state.shipRoll, clamp(-(player.vx ?? 0) * 0.24, -0.32, 0.32), bankBlend);
+  const rollLimit = state.driftPulseTimer > 0 ? 0.42 : 0.32;
+  state.shipRoll = mix(state.shipRoll, clamp(-(player.vx ?? 0) * (state.driftPulseTimer > 0 ? 0.3 : 0.24), -rollLimit, rollLimit), bankBlend);
   state.shipTilt = mix(state.shipTilt, clamp((player.vy ?? 0) * 0.14 + brakeTilt, -0.22, 0.18), bankBlend);
 
   if (race.kind === 'fork' && !race.branch && player.z >= FORK_AT) {
@@ -859,6 +928,7 @@ function stepScatteredDebris(dt, checkHit) {
     state.barrierProximity = 0;
     if (isOffStarTrack(player, race)) {
       if (state.offTrackTimer <= 0) {
+        race.offTrackHits = (race.offTrackHits ?? 0) + 1;
         state.offTrackTimer = 3;
         state.lastOffBeep = 4;
         state.returnPoint ??= { x: 0, y: 0, z: player.z };

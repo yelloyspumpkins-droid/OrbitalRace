@@ -78,6 +78,10 @@ export const RACE_MISSIONS = [
 ];
 
 export const REPEATABLE_CONTRACTS = [
+  { id: 'star_clean', title: 'Ежедневный: Безупречный пилот', desc: 'Пройти Звёздное шоссе или Развилку без вылетов за границы', target: 1, unit: 'заезд', xp: 165, laints: 220, daily: true },
+  { id: 'damaged_top2', title: 'Ежедневный: На честном слове', desc: 'Занять топ-2 на повреждённом корабле (<75% целостности)', target: 1, unit: 'заезд', xp: 185, laints: 250, daily: true },
+  { id: 'boost_pads_5', title: 'Ежедневный: Охотник за зарядом', desc: 'Собрать 5 буст-падов за один заезд', target: 1, unit: 'заезд', xp: 150, laints: 190, daily: true },
+  { id: 'slipstream_6', title: 'Ежедневный: Воздушный мешок', desc: 'Удерживать слипстрим суммарно 6 с за один заезд', target: 1, unit: 'заезд', xp: 145, laints: 180, daily: true },
   { id: 'win_orbit', title: 'Контракт: Победа', desc: 'Выиграть 1 заезд на Орбите', target: 1, unit: 'побед', xp: 130, laints: 160 },
   { id: 'dist_30', title: 'Контракт: Дистанция', desc: 'Проехать 30 км суммарно', target: 30, unit: 'км', xp: 120, laints: 150 },
   { id: 'overtake_4', title: 'Контракт: Обгоны', desc: 'Обогнать 4 соперника суммарно', target: 4, unit: 'обг.', xp: 110, laints: 140 },

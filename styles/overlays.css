@@ -782,6 +782,18 @@ body.inGarage #fleetToggle:hover,body.inGarage #settingsToggle:hover,#hallOfFame
 .hallBoxInfo strong{font:800 14px/1.2 Arial,sans-serif;color:#fff}
 .hallBoxInfo small{font:600 11.5px/1.25 monospace;color:#cbd5e1}
 .hallBoxCard button{flex:none;padding:9px 14px;border-radius:7px;font-size:13px}
+#heatMeter{width:76%;height:5px;margin:2px auto 0;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);overflow:hidden}
+#heatFill{display:block;width:0%;height:100%;background:#22ebd5;transition:width .08s linear,background .15s ease}
+.dmgTableWrap{overflow-x:auto;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(8,14,24,.64)}
+.dmgTable{width:100%;border-collapse:collapse;font:600 11.5px/1.25 Arial,sans-serif;color:#e2e8f0}
+.dmgTable th,.dmgTable td{padding:6px 8px;text-align:left;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:middle}
+.dmgTable th{font:700 10.5px/1.1 monospace;color:#94a3b8;text-transform:uppercase;background:rgba(255,255,255,.04)}
+.dmgTable tr:last-child td{border-bottom:none}
+tr.dmgPart{display:table-row;padding:0;border-radius:0;border:none;background:transparent}
+.dmgTable td small{display:block;font:600 10px/1.1 monospace;color:#fca5a5;margin-top:2px}
+.dmgTable tr.crit strong{color:#f87171}
+.dmgTable tr.mid strong{color:#fbbf24}
+.dmgTable tr.ok strong{color:#4ade80}
 
 
 

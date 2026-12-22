@@ -1,4 +1,4 @@
-import { TAU, clamp, smooth } from '../core/math.js';
+import { TAU, clamp, mix, smooth } from '../core/math.js';
 import { state } from '../core/state.js';
 import { LANE, LEVEL, FORK_AT, GUARD_RADIUS, GUARD_AXIS_Y } from '../data/constants.js';
 import { hullOutlets } from '../data/hullMesh.js';
@@ -7,7 +7,7 @@ import { $ } from '../ui/dom.js';
 import { cameraAt, project, viewPoint, clipFace, poly, paint, line, isOccluded } from './engine3d.js';
 import { drawSky } from './canvas.js';
 import { hull, box } from './primitives.js';
-import { equippedShipSkin, laintWallet } from '../game/economy.js';
+import { equippedShipSkin, getShipIntegrity, laintWallet } from '../game/economy.js';
 import { ship, rivalShip, drawWireSparks, checkpointRingHalf } from './models.js';
 
 const wreckageCache = new WeakMap();
@@ -1003,23 +1003,29 @@ function drawBarrierVignette() {
 function drawSlipstream() {
   const s = state.slipstream;
   if (s <= 0.08 || reducedMotionQuery?.matches) return;
-  const { ctx, W, H, clock } = state;
+  const { ctx, W, H, clock, race } = state;
   const cx = W * 0.5;
   const cy = H * 0.62;
+  const isGold = race?.kind === 'duel' || s > 0.65;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 14; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const phase = (clock * 3.4 + i * 0.21) % 1;
-    const spread = (0.06 + (i % 5) * 0.025) * W * (0.45 + phase * 1.1);
+    const phase = (clock * 3.6 + i * 0.19) % 1;
+    const spread = (0.06 + (i % 5) * 0.025) * W * (0.45 + phase * 1.12);
     const y0 = cy - H * 0.16 * (1 - phase);
-    const y1 = y0 + H * 0.12 * (0.5 + phase * 0.8);
+    const y1 = y0 + H * 0.13 * (0.5 + phase * 0.8);
     const x0 = cx + side * spread * 0.55;
     const x1 = cx + side * spread * 1.15;
-    const alpha = Math.sin(phase * Math.PI) * s * 0.52;
-    ctx.strokeStyle = i % 3 === 0 ? `rgba(140,250,255,${alpha.toFixed(3)})` : `rgba(255,255,255,${(alpha * 0.78).toFixed(3)})`;
-    ctx.lineWidth = 1.4 + s * 1.6;
+    const alpha = Math.sin(phase * Math.PI) * s * 0.58;
+    ctx.strokeStyle =
+      i % 3 === 0
+        ? `rgba(${isGold ? '255,216,110' : '140,250,255'},${alpha.toFixed(3)})`
+        : i % 3 === 1
+          ? `rgba(140,250,255,${(alpha * 0.82).toFixed(3)})`
+          : `rgba(255,255,255,${(alpha * 0.72).toFixed(3)})`;
+    ctx.lineWidth = 1.5 + s * 1.8;
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.quadraticCurveTo(cx + side * spread * 0.9, (y0 + y1) * 0.5, x1, y1);
@@ -1107,13 +1113,14 @@ function drawMeteors() {
 function drawEngineBloom(px, py) {
   const { ctx, player, race, clock, focal, slipstream } = state;
   const skin = equippedShipSkin();
-  const coreCol = skin.trailCore || '134,255,240';
-  const glowCol = skin.trailGlow || '34,235,213';
+  const hot = state.overheated || state.heat > 0.72;
+  const coreCol = state.ventBurstTimer > 0 ? '210,255,255' : hot ? '255,148,74' : skin.trailCore || '134,255,240';
+  const glowCol = state.ventBurstTimer > 0 ? '110,245,255' : hot ? '255,64,28' : skin.trailGlow || '34,235,213';
   const upg = laintWallet.upgrades || {};
   const upgScale = 1 + clamp(upg.engine || 0, 0, 5) * 0.05 + clamp(upg.booster || 0, 0, 5) * 0.06;
   const speedFrac = clamp(player.v / 250, 0.18, 1.15);
-  const boost = ((race.gas > 0 ? 1 : 0.45) + (slipstream > 0.1 ? 0.35 : 0) + (state.checkpointBoostTimer > 0 ? 0.35 : 0)) * upgScale;
-  const pulse = 0.9 + 0.1 * Math.sin(clock * 38);
+  const boost = ((race.gas > 0 ? 1 : 0.45) + (slipstream > 0.1 ? 0.35 : 0) + (state.checkpointBoostTimer > 0 ? 0.35 : 0) + (state.ventBurstTimer > 0 ? 0.4 : 0)) * upgScale * (state.overheated ? 0.72 : 1);
+  const pulse = (state.overheated ? 0.75 + 0.25 * Math.sin(clock * 64) : 0.9 + 0.1 * Math.sin(clock * 38));
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const out of hullOutlets) {
@@ -1418,9 +1425,11 @@ function drawHullFlash(px, py) {
 }
 
 function drawHullDamage(px, py) {
-  const dmg = clamp(state.hullDamage || 0, 0, 1);
+  const integrity = getShipIntegrity();
+  const baseDmg = integrity < 80 ? clamp((80 - integrity) / 70, 0.18, 1) : 0;
+  const dmg = clamp(Math.max(state.hullDamage || 0, baseDmg), 0, 1);
   if (dmg <= 0.01) return;
-  const { ctx, clock } = state;
+  const { ctx, clock, focal } = state;
   const spots = [
     [px - 0.55, py + 0.22, 0.9],
     [px + 0.58, py + 0.18, -0.4],
@@ -1442,6 +1451,81 @@ function drawHullDamage(px, py) {
       ctx.fillStyle = `rgba(95,90,96,${((1 - age) * 0.35 * dmg).toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(puff[0], puff[1], 3 + age * 9 * dmg, 0, TAU);
+      ctx.fill();
+    }
+    if (dmg > 0.25 && Math.sin(clock * (19 + i * 7) + i * 2.1) > 0.68) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const spR = clamp((focal * 0.08) / Math.max(p[2], 2), 2, 11);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,176,72,0.85)' : 'rgba(130,242,255,0.85)';
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], spR, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+function drawRingShockwaves(px, py) {
+  const waves = state.ringShockwaves;
+  if (!waves?.length || reducedMotionQuery?.matches) return;
+  const { ctx, W, H } = state;
+  const stern = project([px, py, -1.2]);
+  const cx = stern ? stern[0] : W * 0.5;
+  const cy = stern ? stern[1] : H * 0.62;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const w of waves) {
+    const f = clamp(w.age / w.maxAge, 0, 1);
+    const r = (0.04 + f * 0.62) * Math.max(W, H);
+    const alpha = Math.sin((1 - f) * Math.PI * 0.5) * 0.52;
+    ctx.strokeStyle = w.color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = Math.max(1.5, (1 - f) * 7);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawCosmicScale() {
+  const { race, player, ctx, clock, W, H, focal } = state;
+  if (!race) return;
+  ctx.save();
+  const isDuel = race.kind === 'duel';
+  const accent = isDuel ? 'rgba(255,196,86,' : race.kind === 'orbit' ? 'rgba(255,112,138,' : 'rgba(116,232,255,';
+  for (let i = 0; i < 4; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = side * (95 + i * 38);
+    const y = (i % 3 - 1) * 44 + 14;
+    const cycle = 2400;
+    const dz = cycle - ((player.z * 0.35 + i * 610 + clock * (i % 2 === 0 ? 6 : -4)) % cycle) + 180;
+    const p = project([x, y, dz]);
+    if (!p || p[0] < -80 || p[0] > W + 80 || p[1] < -80 || p[1] > H + 80) continue;
+    const scale = clamp((focal * 1.4) / Math.max(p[2], 40), 2, 44);
+    const alpha = clamp(1 - dz / 2600, 0.14, 0.55);
+    if (i % 2 === 0) {
+      // Distant orbital ring station silhouette
+      ctx.strokeStyle = `rgba(170,196,226,${(alpha * 0.72).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1, scale * 0.12);
+      ctx.beginPath();
+      ctx.ellipse(p[0], p[1], scale * 1.6, scale * 0.55, 0.25 + i * 0.2, 0, TAU);
+      ctx.stroke();
+      ctx.fillStyle = `${accent}${(alpha * 0.9).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], Math.max(1.5, scale * 0.18), 0, TAU);
+      ctx.fill();
+    } else {
+      // Slow cargo barge with running lights
+      ctx.fillStyle = `rgba(120,142,168,${(alpha * 0.65).toFixed(2)})`;
+      ctx.fillRect(p[0] - scale * 1.1, p[1] - scale * 0.22, scale * 2.2, scale * 0.44);
+      const blink = 0.5 + 0.5 * Math.sin(clock * 4 + i);
+      ctx.fillStyle = `${accent}${(alpha * blink).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(p[0] - scale * 1.1, p[1], Math.max(1.2, scale * 0.14), 0, TAU);
+      ctx.arc(p[0] + scale * 1.1, p[1], Math.max(1.2, scale * 0.14), 0, TAU);
       ctx.fill();
     }
   }
@@ -1595,11 +1679,28 @@ export function raceScene() {
     camX = px - clamp(px - camX, -4.8, 4.8);
     camY = py + 0.9 - clamp(py + 0.9 - camY, -3.2, 3.2);
   }
-  cameraAt([camX + shakeX, camY + shakeY, 2], 11 * zoom, yaw, pitch, W * 0.5, H * 0.57, dynamicFocal);
+  if (phase === 'countdown' && !reducedMotionQuery?.matches) {
+    const t = smooth(clamp(elapsed / 3, 0, 1));
+    cameraAt(
+      [camX + shakeX, camY + shakeY + 0.55 * t, 2],
+      mix(11, 18.5, t) * zoom,
+      yaw + 0.28 * t,
+      pitch + 0.16 * t,
+      W * 0.5,
+      H * 0.57,
+      dynamicFocal
+    );
+  } else {
+    cameraAt([camX + shakeX, camY + shakeY, 2], 11 * zoom, yaw, pitch, W * 0.5, H * 0.57, dynamicFocal);
+  }
   if (phase === 'result' && finishFilm) {
-    cameraAt([px, py + 0.8, 2], W < H ? 30 : 21, yaw, pitch, W * 0.5, H * 0.69, Math.min(H * 0.8, W * 0.76));
+    const age = finishFilm.age || 0;
+    const orbitYaw = reducedMotionQuery?.matches ? yaw : yaw + Math.sin(age * 0.42) * 0.32 + Math.min(age, 12) * 0.06;
+    const orbitPitch = reducedMotionQuery?.matches ? pitch : pitch + Math.sin(age * 0.55) * 0.05;
+    cameraAt([px, py + 0.8, 2], W < H ? 30 : 21, orbitYaw, orbitPitch, W * 0.5, H * 0.69, Math.min(H * 0.8, W * 0.76));
     positionFinishScreens();
   }
+  drawCosmicScale();
   const track = ringPoint;
   if (race.kind === 'orbit' || race.kind === 'duel') drawOrbitGuard();
   drawLaneLamps();
@@ -1699,6 +1800,7 @@ export function raceScene() {
     drawMachCone(px, py);
     drawRivalMarkers();
     drawSlipstream();
+    drawRingShockwaves(px, py);
     drawSpeedLines(speedRatio);
     drawGateTunnel();
     drawBarrierVignette();

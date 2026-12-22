@@ -98,11 +98,27 @@ export function hud() {
   }
   const slipEl = $('slipstreamBadge');
   if (slipEl) {
+    const overheated = state.phase === 'race' && state.overheated;
+    const ventOn = state.phase === 'race' && state.ventBurstTimer > 0;
+    const driftOn = state.phase === 'race' && state.driftPulseTimer > 0;
     const padOn = state.phase === 'race' && state.boostPadTimer > 0;
     const slipOn = state.phase === 'race' && state.slipstream > 0.2;
-    slipEl.hidden = !(padOn || slipOn);
-    if (padOn) slipEl.textContent = '⚡ УСКОРИТЕЛЬ +15%';
-    else if (slipOn) slipEl.textContent = '⚡ СЛИПСТРИМ +10%';
+    slipEl.hidden = !(overheated || ventOn || padOn || slipOn || driftOn);
+    if (overheated) slipEl.textContent = '🔥 ПЕРЕГРЕВ · ОХЛАЖДЕНИЕ';
+    else if (ventOn) slipEl.textContent = '❄️ ОХЛАЖДАЮЩИЙ СБРОС +8%';
+    else if (padOn) slipEl.textContent = '⚡ УСКОРИТЕЛЬ +15%';
+    else if (slipOn) slipEl.textContent = '⚡ СЛИПСТРИМ +' + Math.round(12 * state.slipstream) + '%';
+    else if (driftOn) slipEl.textContent = '↪ ДРИФТ-ИМПУЛЬС';
+  }
+  const heatFill = $('heatFill');
+  if (heatFill) {
+    const h = clamp(state.heat || 0, 0, 1);
+    heatFill.style.width = (h * 100).toFixed(1) + '%';
+    heatFill.style.background = state.overheated
+      ? '#ef4444'
+      : h > 0.65
+        ? '#f59e0b'
+        : '#22ebd5';
   }
   const kmh = Math.round(player.v * 3.6);
   const m = Math.floor(Math.min(player.z, race.length));

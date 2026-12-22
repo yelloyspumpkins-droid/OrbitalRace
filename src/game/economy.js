@@ -114,16 +114,59 @@ export function buyOrEquipSkin(kind, id) {
   return true;
 }
 
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function syncDailyContract() {
+  const day = todayKey();
+  if (laintWallet.contractDay !== day) {
+    const dailyIndices = REPEATABLE_CONTRACTS.map((c, i) => (c.daily ? i : -1)).filter((i) => i >= 0);
+    if (dailyIndices.length) {
+      const seed = day.split('-').reduce((a, b) => a * 31 + Number(b || 0), 0);
+      laintWallet.contractIndex = dailyIndices[Math.abs(seed) % dailyIndices.length];
+    }
+    laintWallet.contractProgress = 0;
+    laintWallet.contractDay = day;
+    laintWallet.contractSwaps = 0;
+    save('laintWallet', laintWallet);
+  }
+}
+
 export function activeContract() {
+  syncDailyContract();
   const idx = validCount(laintWallet.contractIndex) % REPEATABLE_CONTRACTS.length;
   const spec = REPEATABLE_CONTRACTS[idx];
-  return { ...spec, progress: Math.min(spec.target, Math.floor(laintWallet.contractProgress || 0)) };
+  return {
+    ...spec,
+    progress: Math.min(spec.target, Math.floor(laintWallet.contractProgress || 0)),
+    freeSwap: (laintWallet.contractSwaps || 0) === 0,
+  };
+}
+
+export function rotateContract() {
+  syncDailyContract();
+  const free = (laintWallet.contractSwaps || 0) === 0;
+  const cost = free ? 0 : 25;
+  if (!free && laintWallet.balance < cost) return false;
+  if (!free) laintWallet.balance -= cost;
+  laintWallet.contractIndex = (validCount(laintWallet.contractIndex) + 1) % REPEATABLE_CONTRACTS.length;
+  laintWallet.contractProgress = 0;
+  laintWallet.contractSwaps = (laintWallet.contractSwaps || 0) + 1;
+  save('laintWallet', laintWallet);
+  refreshLaints();
+  return true;
 }
 
 function advanceContract(race, rank) {
+  syncDailyContract();
   const spec = REPEATABLE_CONTRACTS[validCount(laintWallet.contractIndex) % REPEATABLE_CONTRACTS.length];
   let delta = 0;
-  if (spec.id === 'win_orbit' && race.kind === 'orbit' && rank === 1) delta = 1;
+  if (spec.id === 'star_clean' && (race.kind === 'highway' || race.kind === 'fork') && (race.offTrackHits ?? 0) === 0) delta = 1;
+  else if (spec.id === 'damaged_top2' && (race.startIntegrity ?? 100) < 75 && rank <= 2) delta = 1;
+  else if (spec.id === 'boost_pads_5' && (race.boostPadsCollected ?? 0) >= 5) delta = 1;
+  else if (spec.id === 'slipstream_6' && (race.slipstreamTime ?? 0) >= 6) delta = 1;
+  else if (spec.id === 'win_orbit' && race.kind === 'orbit' && rank === 1) delta = 1;
   else if (spec.id === 'dist_30') delta = Math.round((race.length || 0) / 1000);
   else if (spec.id === 'overtake_4') delta = race.overtakes ?? 0;
   else if (spec.id === 'clean_finish' && (race.barrierHits ?? 0) === 0) delta = 1;
@@ -398,6 +441,71 @@ export function repairShipCost(bayId = laintWallet.activeBay) {
   const d = getShipDamage(bayId);
   const avgDmg = (400 - (d.hull + d.wings + d.engine + d.stabilizers)) / 4;
   return avgDmg <= 0 ? 0 : Math.max(5, Math.round(avgDmg * 2));
+}
+
+export function partDamageBreakdown(bayId = laintWallet.activeBay) {
+  const d = getShipDamage(bayId);
+  const integrity = getShipIntegrity(bayId);
+  const totalCost = repairShipCost(bayId);
+  const totalDmg = (100 - d.hull) + (100 - d.wings) + (100 - d.engine) + (100 - d.stabilizers);
+  const u = laintWallet.upgrades;
+  const bay = getHangarBay(bayId);
+  const prof = bay.profile;
+  const baseMaxKmh = 900 + u.engine * 15 + prof.maxKmhBonus;
+  const baseAccel = Math.max(14, 30 - u.booster * 2 + prof.accelDelta);
+  const activePenalty = integrity < 80;
+  const lossFactor = (pct) => (activePenalty ? clamp((80 - pct) / 80, 0, 1) : 0);
+  const rows = [
+    {
+      key: 'engine',
+      title: 'Двигатель',
+      pct: d.engine,
+      dmg: 100 - d.engine,
+      impactText: activePenalty
+        ? `−${Math.max(1, Math.round(baseMaxKmh * 0.14 * lossFactor(d.engine)))} км/ч макс. скор.`
+        : d.engine < 100
+          ? 'Риск перегрева +' + Math.round((100 - d.engine) * 0.4) + '%'
+          : 'Макс. тяга (норма)',
+    },
+    {
+      key: 'wings',
+      title: 'Крылья',
+      pct: d.wings,
+      dmg: 100 - d.wings,
+      impactText: activePenalty
+        ? `−${Math.max(1, Math.round(18 * lossFactor(d.wings)))}% манёвренности`
+        : d.wings < 100
+          ? 'Лёгкая вибрация крыла'
+          : 'Аэродинамика (норма)',
+    },
+    {
+      key: 'stabilizers',
+      title: 'Стабилизаторы',
+      pct: d.stabilizers,
+      dmg: 100 - d.stabilizers,
+      impactText: activePenalty
+        ? `+${(baseAccel * 0.22 * lossFactor(d.stabilizers)).toFixed(1)} с к разгону`
+        : d.stabilizers < 100
+          ? 'Небольшой снос в дуге'
+          : 'Курс стабилен (норма)',
+    },
+    {
+      key: 'hull',
+      title: 'Корпус',
+      pct: d.hull,
+      dmg: 100 - d.hull,
+      impactText: d.hull < 80
+        ? `−${Math.round((100 - d.hull) * 0.35)}% стойкости удара`
+        : d.hull < 100
+          ? 'Косметические сколы'
+          : 'Броня цела (норма)',
+    },
+  ];
+  return rows.map((r) => ({
+    ...r,
+    costShare: totalDmg > 0 ? Math.round((totalCost * r.dmg) / totalDmg) : 0,
+    priority: r.pct <= 35 ? 'Критично' : r.pct < 80 ? 'Требует ТО' : 'Норма',
+  }));
 }
 
 export function repairShip(bayId = laintWallet.activeBay) {

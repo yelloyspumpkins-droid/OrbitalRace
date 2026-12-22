@@ -40,6 +40,8 @@ import {
   getShipIntegrity,
   repairShipCost,
   repairShip,
+  partDamageBreakdown,
+  rotateContract,
 } from '../game/economy.js';
 import { $, modal, hideDialog, closeSettings, setCleanScreen, releaseGas, currentBaseBayId, focusBaseOnBay } from './dom.js';
 import { snap, restartRace, garage, assignRivalNames } from '../game/simulation.js';
@@ -798,12 +800,13 @@ export function openDamageReport({ bayId = currentBaseBayId(), fromRace = true, 
           ? 'Целостность ниже 80%: характеристики снижены. Рекомендуется ремонт.'
           : 'Системы в норме. Лайнлид готов к следующим заездам.';
     const barColor = integrity <= 10 ? '#ef4444' : integrity < 80 ? '#f59e0b' : '#22c55e';
-    const parts = [
-      ['Корпус', d.hull, taken.hull || 0],
-      ['Крылья', d.wings, taken.wings || 0],
-      ['Двигатель', d.engine, taken.engine || 0],
-      ['Стабилизаторы', d.stabilizers, taken.stabilizers || 0],
-    ];
+    const breakdown = partDamageBreakdown(bayId);
+    const partLossMap = {
+      hull: taken.hull || 0,
+      wings: taken.wings || 0,
+      engine: taken.engine || 0,
+      stabilizers: taken.stabilizers || 0,
+    };
     const canAfford = laintWallet.balance >= cost;
     const repairLabel =
       integrity >= 100
@@ -829,20 +832,26 @@ export function openDamageReport({ bayId = currentBaseBayId(), fromRace = true, 
       '">' +
       warnText +
       '</div>' +
-      '<div class="dmgParts">' +
-      parts
+      '<div class="dmgTableWrap"><table class="dmgTable"><thead><tr><th>Узел</th><th>Сост.</th><th>Влияние</th><th>Ремонт</th></tr></thead><tbody>' +
+      breakdown
         .map(
-          ([title, val, loss]) =>
-            '<div class="dmgPart"><span>' +
-            title +
-            '</span><strong>' +
-            val +
-            '%</strong><small>' +
-            (loss > 0 ? 'В заезде: −' + loss + '%' : 'Повреждено: ' + (100 - val) + '%') +
-            '</small></div>'
+          (r) =>
+            '<tr class="dmgPart ' +
+            (r.pct <= 35 ? 'crit' : r.pct < 80 ? 'mid' : 'ok') +
+            '"><td><b>' +
+            r.title +
+            '</b>' +
+            (partLossMap[r.key] > 0 ? '<small>−' + partLossMap[r.key] + '% заезд</small>' : '') +
+            '</td><td><strong>' +
+            r.pct +
+            '%</strong></td><td><span>' +
+            r.impactText +
+            '</span></td><td><span>' +
+            (r.costShare > 0 ? moneyText(r.costShare) + ' л.' : '—') +
+            '</span></td></tr>'
         )
         .join('') +
-      '</div>' +
+      '</tbody></table></div>' +
       '<div class="row">' +
       '<button type="button" class="primary" id="damageRepairBtn"' +
       (integrity >= 100 || (!canAfford && integrity > 10) ? ' disabled' : '') +
@@ -875,21 +884,43 @@ function attachShipStoreLink() {
   const summary = SHIP_UPGRADES.map(
     (spec) => spec.title + ': ур. ' + (laintWallet.upgrades[spec.key] ?? 0) + '/' + spec.prices.length
   ).join(' · ');
-  const integrity = getShipIntegrity(currentBaseBayId());
+  const bayId = currentBaseBayId();
+  const integrity = getShipIntegrity(bayId);
+  const breakdown = partDamageBreakdown(bayId);
+  const tableHtml =
+    '<div class="dmgTableWrap"><table class="dmgTable"><thead><tr><th>Узел</th><th>Сост.</th><th>Эффект</th><th>Статус</th></tr></thead><tbody>' +
+    breakdown
+      .map(
+        (r) =>
+          '<tr class="' +
+          (r.pct <= 35 ? 'crit' : r.pct < 80 ? 'mid' : 'ok') +
+          '"><td><b>' +
+          r.title +
+          '</b></td><td><strong>' +
+          r.pct +
+          '%</strong></td><td><span>' +
+          r.impactText +
+          '</span></td><td><span>' +
+          r.priority +
+          '</span></td></tr>'
+      )
+      .join('') +
+    '</tbody></table></div>';
   box.innerHTML =
-    '<h3>Улучшения лайнлида</h3><p>' +
+    '<h3>Улучшения и состояние узлов</h3><p>' +
     summary +
     ' · Целостность: <b>' +
     integrity +
     '%</b>' +
     (integrity < 80 ? ' (снижены характеристики)' : '') +
-    '</p><div class="row"><button type="button" data-store-ship>В магазин</button>' +
+    '</p>' +
+    tableHtml +
+    '<div class="row"><button type="button" data-store-ship>В магазин</button>' +
     (integrity < 100 ? '<button type="button" id="shipRepairOpen">Ремонт (' + integrity + '%)</button>' : '') +
     '<button type="button" data-open-hangar>В ангар</button></div>';
   box.onclick = (e) => {
     if (e.target.closest('[data-store-ship]')) showGuideShop('ship');
     if (e.target.closest('#shipRepairOpen')) {
-      const bayId = currentBaseBayId();
       openDamageReport({ bayId, fromRace: false, onDone: () => tuning('ship', bayId) });
     }
     if (e.target.closest('[data-open-hangar]')) showHangarMap();
@@ -907,6 +938,7 @@ export function showMissions() {
   const doneCount = RACE_MISSIONS.filter((m) => laintWallet.missions[m.id]).length;
   const contract = activeContract();
   const cPct = clamp((contract.progress / contract.target) * 100, 0, 100).toFixed(1);
+  const swapDisabled = !contract.freeSwap && laintWallet.balance < 25;
   const contractHtml =
     '<div class="contractBox">' +
     '<div class="contractHead"><b>' +
@@ -928,6 +960,11 @@ export function showMissions() {
     '<div class="xpBar"><span class="xpFill" style="width:' +
     cPct +
     '%"></span></div>' +
+    '<div class="row" style="margin-top:8px"><button type="button" id="swapContractBtn"' +
+    (swapDisabled ? ' disabled' : '') +
+    '>' +
+    (contract.freeSwap ? 'Сменить контракт (бесплатно)' : 'Сменить контракт (25 л.)') +
+    '</button></div>' +
     '</div>';
   const rows = RACE_MISSIONS.map((m) => {
     const done = !!laintWallet.missions[m.id];
@@ -948,13 +985,19 @@ export function showMissions() {
       doneCount +
       ' из ' +
       RACE_MISSIONS.length +
-      '. Контракт обновляется автоматически после выполнения.</p>' +
+      '. Ежедневные и сменные контракты обновляются каждый день или вручную.</p>' +
       contractHtml +
       '<section class="missionList">' +
       rows +
       '</section>',
     true
   );
+  const swapBtn = $('swapContractBtn');
+  if (swapBtn) {
+    swapBtn.onclick = () => {
+      if (rotateContract()) showMissions();
+    };
+  }
 }
 
 export function showSaveTransfer() {
