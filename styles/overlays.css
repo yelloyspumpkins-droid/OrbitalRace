@@ -409,7 +409,7 @@ body.inGarage #fleetMenu{position:fixed;top:calc(max(10px,env(safe-area-inset-to
 #bayStatus{display:inline-block;animation:bayHintPulse 3.2s ease-in-out infinite}
 @keyframes bayHintPulse{0%,100%{opacity:.38}50%{opacity:.82}}
 @media(prefers-reduced-motion:reduce){#bayStatus{opacity:.62;animation:none}}
-#race .hud,#race #radar{background:linear-gradient(155deg,rgba(10,16,28,.82),rgba(6,10,18,.76));border:1.5px solid color-mix(in srgb,var(--flare) 75%,#fff 10%);border-radius:4px 14px 4px 14px;box-shadow:0 0 18px color-mix(in srgb,var(--flare) 26%,transparent),inset 0 0 14px color-mix(in srgb,var(--flare) 12%,transparent);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);pointer-events:auto;touch-action:none}
+#race .hud,#race #radar{background:linear-gradient(155deg,rgba(14,10,16,.44),rgba(8,6,12,.38));border:1.5px solid color-mix(in srgb,var(--flare) 78%,#fff 10%);border-radius:4px 14px 4px 14px;box-shadow:0 0 18px color-mix(in srgb,var(--flare) 26%,transparent),inset 0 0 14px color-mix(in srgb,var(--flare) 12%,transparent);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);pointer-events:auto;touch-action:none}
 #race .hud{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(3%,env(safe-area-inset-left));width:clamp(92px,12vw,148px);aspect-ratio:1/1;padding:6px;display:grid;place-items:center}
 #race .hud svg{width:100%;height:100%}
 #race #radar{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(3%,env(safe-area-inset-right));width:clamp(92px,12vw,148px);aspect-ratio:1/1;padding:4px;display:grid;place-items:center}
@@ -659,11 +659,11 @@ body.duelTheme{
   #race #gas{width:clamp(110px,18vw,136px);height:clamp(110px,18vw,136px)}
   #race #stick{width:108px;height:108px;bottom:max(10%,calc(36px + env(safe-area-inset-bottom)))}
 }
-#race .raceActions{position:absolute;right:max(3%,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + clamp(92px,12vw,148px) + 8px);display:flex;flex-direction:column;align-items:flex-end;gap:5px;z-index:5}
+#race .raceActions{position:absolute;right:max(3%,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + clamp(92px,12vw,148px) + 8px);width:clamp(92px,12vw,148px);display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;z-index:5}
 #race .raceActions #progress{font:700 10.5px/1.15 monospace;color:#eef6ff;text-shadow:0 1px 4px rgba(0,0,0,.9);white-space:nowrap}
 #race .raceActions #pause{position:static;margin:0;padding:4px 10px;font-size:11px;min-width:34px;white-space:nowrap}
 @media(max-width:768px){
-  #race .raceActions{top:calc(max(12px,env(safe-area-inset-top)) + clamp(84px,22vw,108px) + 6px);gap:4px}
+  #race .raceActions{top:calc(max(12px,env(safe-area-inset-top)) + clamp(84px,22vw,108px) + 6px);width:clamp(84px,22vw,108px);gap:4px}
   #race .raceActions #progress{font-size:9.5px}
   #race .raceActions #pause{padding:5px 10px;min-height:24px;font-size:10.5px}
 }
@@ -672,19 +672,19 @@ body.duelTheme #raceModeBanner{background:rgba(36,18,4,.76);border-color:rgba(25
 body.duelTheme .xpFill{background:linear-gradient(90deg,var(--ui-accent),#ffe38a,var(--asc-contrast))}
 body.duelTheme .contractBox{background:linear-gradient(135deg,var(--asc-contrast-soft),rgba(28,14,4,.68))}
 #rearMirror{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:clamp(168px,24vw,270px);aspect-ratio:240/135;z-index:19;background:transparent!important;border:0!important;box-shadow:none!important;filter:drop-shadow(0 4px 16px color-mix(in srgb,var(--flare) 34%,transparent));pointer-events:auto;touch-action:none}
-#rearMirror .rearBody{width:100%;height:100%;background:linear-gradient(155deg,rgba(10,16,28,.86),rgba(6,10,18,.82));clip-path:url(#rearCutClip);-webkit-clip-path:url(#rearCutClip);display:flex;flex-direction:column}
-#rearMirror .rearFrame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:color-mix(in srgb,var(--flare) 82%,#fff 12%);stroke-width:2.5}
+#rearMirror .rearBody{width:100%;height:100%;background:linear-gradient(155deg,rgba(14,10,16,.46),rgba(8,6,12,.38));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);clip-path:url(#rearCutClip);-webkit-clip-path:url(#rearCutClip);display:flex;flex-direction:column}
+#rearMirror .rearFrame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:color-mix(in srgb,var(--flare) 86%,#fff 10%);stroke-width:2.5}
 #rearMirror.isThreat{filter:drop-shadow(0 0 18px rgba(255,96,48,.68))}
 #rearMirror.isThreat .rearFrame{stroke:#ff6b3d}
-#rearMirror .rearHead{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;font:700 clamp(8px,1.1vw,10px)/1.2 monospace;letter-spacing:.08em;color:var(--flare);background:rgba(4,10,20,.68);border-bottom:1px solid color-mix(in srgb,var(--flare) 30%,transparent)}
+#rearMirror .rearHead{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;font:700 clamp(8px,1.1vw,10px)/1.2 monospace;letter-spacing:.08em;color:var(--flare);background:rgba(12,8,14,.52);border-bottom:1px solid color-mix(in srgb,var(--flare) 30%,transparent)}
 #rearMirror.isThreat .rearHead{color:#ffd6c4;background:rgba(90,20,10,.55)}
 #rearMirror #rearCam{display:block;width:100%;flex:1 1 0;min-height:0}
-#fullMapDialog{width:min(540px,92vw);max-width:92vw;padding:14px;border-radius:14px;background:rgba(8,14,26,.94);border:1.5px solid var(--flare);color:#eef6ff;box-shadow:0 16px 48px rgba(0,0,0,.78)}
+#fullMapDialog{width:fit-content;max-width:min(540px,92vw);max-height:92dvh;padding:14px;border-radius:14px;background:rgba(8,14,26,.94);border:1.5px solid var(--flare);color:#eef6ff;box-shadow:0 16px 48px rgba(0,0,0,.78);overflow:hidden}
 #fullMapDialog::backdrop{background:rgba(2,6,12,.72);backdrop-filter:blur(4px)}
-#fullMapDialog .fullMapHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#fullMapDialog .fullMapHead{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-bottom:8px}
 #fullMapDialog .fullMapHead h3{margin:0;font:800 14px/1.1 monospace;letter-spacing:.1em;color:var(--flare)}
 #fullMapDialog #fullMapClose{width:30px;height:30px;padding:0;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:700 18px/1 monospace;cursor:pointer}
-#fullTrackmap{display:block;width:100%;max-width:480px;aspect-ratio:1/1;margin:0 auto}
+#fullTrackmap{display:block;width:min(460px,82vw,70dvh);height:min(460px,82vw,70dvh);aspect-ratio:1/1;margin:0 auto;flex:none}
 .deltaGood{color:#4ade80;font-weight:800;margin-left:6px;font-size:.88em}
 .deltaBad{color:#f87171;font-weight:800;margin-left:6px;font-size:.88em}
 #panel.shopModal #content,#panel.ascendModal #content,#panel.hangarModal #content{overflow:hidden;padding-right:0}

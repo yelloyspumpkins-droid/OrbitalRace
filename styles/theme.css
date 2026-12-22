@@ -17,6 +17,23 @@ body.starTheme{--ink-ff626b:#62fff6;--ink-ff9298:#92fff8;--ink-250d12:#0d2524;--
   --btn-frame:var(--btn-red);
   --finish-frame:var(--finish-red);
   --window-glass:rgba(19,8,14,.10);
+  --neon:#d81428;
+  --flare:#ff2236;
+  --ink-ff174e:#d81428;
+  --ink-ff4874:#ff2236;
+  --ink-ff3264:#ff2236;
+  --ink-ff626b:#ff2236;
+  --ink-ff9298:#ff6b78;
+  --ink-ff125ccc:#ff2236cc;
+  --ink-ff144cbb:#e6192ebb;
+  --ink-ff144c66:#e6192e66;
+  --ink-ff155e66:#ff223666;
+  --ink-ff164e9c:#ff22369c;
+  --ink-ff215b88:#ff223688;
+  --ink-a1224c:#a61424;
+  --ink-733049:#781822;
+  --ink-743249:#781822;
+  --ink-693347:#6b151e;
 }
 body.starTheme {
   --window-frame:var(--frame-cyan);
