@@ -251,6 +251,15 @@ export async function buildStandalone() {
     outHtml = outHtml.replace(m[0], `${m[1]}${dataUri}${m[3]}`);
   }
 
+  // Inline tutorial MP4 videos as base64 data URIs so standalone HTML remains self-contained
+  const videoSrcRe = /\.\/assets\/videos\/(tutorial_[1-5]\.mp4)/g;
+  for (const m of [...outHtml.matchAll(videoSrcRe)]) {
+    const vidPath = path.resolve(rootDir, 'assets', 'videos', m[1]);
+    const bytes = await fs.readFile(vidPath);
+    const dataUri = `data:video/mp4;base64,${bytes.toString('base64')}`;
+    outHtml = outHtml.replace(m[0], dataUri);
+  }
+
   // Verify no unresolved relative asset/style/script references remain
   for (const forbidden of ['./styles/', './src/', '../assets/', './assets/']) {
     if (outHtml.includes(forbidden)) {
