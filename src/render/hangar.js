@@ -122,10 +122,10 @@ export function buildRoom() {
         // Two hanging holographic monitors below the window pillars
         for (const mx of [-ROOM_HALF + 2 * bayW + 0.48, -ROOM_HALF + 3 * bayW + 0.48]) {
           monitorQuads.push([
-            point([mx - 0.72, 4.95, ROOM_HALF - 0.55]),
-            point([mx + 0.72, 4.95, ROOM_HALF - 0.55]),
-            point([mx + 0.72, 5.75, ROOM_HALF - 0.55]),
-            point([mx - 0.72, 5.75, ROOM_HALF - 0.55]),
+            point([mx - 1.4, 4.65, ROOM_HALF - 0.55]),
+            point([mx + 1.4, 4.65, ROOM_HALF - 0.55]),
+            point([mx + 1.4, 6.20, ROOM_HALF - 0.55]),
+            point([mx - 1.4, 6.20, ROOM_HALF - 0.55]),
           ]);
         }
       }
@@ -391,12 +391,6 @@ export function drawHangar() {
     fGrad.addColorStop(1, '#090b10');
     ctx.fillStyle = fGrad;
     ctx.fillRect(0, 0, W, H);
-    // Subtle metallic hull texture grain across the hangar floor
-    if (state.atlasImage) {
-      ctx.globalAlpha = 0.085;
-      ctx.drawImage(state.atlasImage, 0, H * 0.34, W, H * 0.66);
-      ctx.globalAlpha = 1;
-    }
     ctx.restore();
   }
   const gridBound = Math.floor(ROOM_HALF / 2) * 2;
@@ -488,13 +482,6 @@ export function drawHangar() {
   box(floorOrigin, 10.6, -4.4, 0.95, 0.78, 0, 1.55, '#2b313d');
   box(floorOrigin, 10.6, -3.98, 0.74, 0.08, 0.78, 1.38, '#58e2ff');
   paint();
-  // Subtle metallic crate grain on freight surfaces
-  if (state.atlasImage) {
-    ctx.save();
-    ctx.globalAlpha = 0.07;
-    ctx.drawImage(state.atlasImage, 0, H * 0.25, W, H * 0.45);
-    ctx.restore();
-  }
   // Door header light bars (cyan on left/right doors, theme core on center door)
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
