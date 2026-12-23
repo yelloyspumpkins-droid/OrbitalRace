@@ -238,8 +238,8 @@ export const HANGAR_BAYS = HANGAR_SECTORS.flatMap((sector, sectorIndex) =>
       upperLabel: `${sector.short} ${num}`,
       isStarter,
       isPlaceholder: !isStarter,
-      shipTitle: isStarter ? 'Самосбор MK.I' : `Прототип ${sector.title}-${num}`,
-      modelHeading: isStarter ? 'САМОСБОР <i>MK.I</i>' : `ПРОТОТИП <i>${sector.short}-${num}</i>`,
+      shipTitle: isStarter ? 'Самосбор MK.I' : id === 'beta-1' ? 'Спортик' : `Прототип ${sector.title}-${num}`,
+      modelHeading: isStarter ? 'САМОСБОР <i>MK.I</i>' : id === 'beta-1' ? 'СПОРТИК' : `ПРОТОТИП <i>${sector.short}-${num}</i>`,
     });
   })
 );

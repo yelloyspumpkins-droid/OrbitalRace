@@ -5,6 +5,7 @@ import { state, bayPosition } from '../core/state.js';
 import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, getHangarBay } from '../data/constants.js';
 import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../data/hullMesh.js';
 import { getPilotMesh } from '../data/pilotMesh.js';
+import { getSportikMesh } from '../data/sportikMesh.js';
 import { $, baseBaySlots, currentBaseBayId } from '../ui/dom.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin, getShipIntegrity } from '../game/economy.js';
 
@@ -696,13 +697,59 @@ function buildPlaceholderShipGroup(bayId) {
   return group;
 }
 
+let cachedSportikGeo = null;
+function buildSportikGeometry() {
+  if (cachedSportikGeo) return cachedSportikGeo;
+  const { coords, norms, uvs, faces } = getSportikMesh();
+  const nVerts = coords.length / 3;
+  const pos = new Float32Array(nVerts * 3);
+  const nrm = new Float32Array(nVerts * 3);
+  const uvArr = new Float32Array(nVerts * 2);
+  for (let i = 0; i < nVerts; i++) {
+    pos[i * 3] = coords[i * 3] / 2000;
+    pos[i * 3 + 1] = coords[i * 3 + 1] / 2000;
+    pos[i * 3 + 2] = coords[i * 3 + 2] / 2000;
+    nrm[i * 3] = norms[i * 3] / 127;
+    nrm[i * 3 + 1] = norms[i * 3 + 1] / 127;
+    nrm[i * 3 + 2] = norms[i * 3 + 2] / 127;
+    uvArr[i * 2] = uvs[i * 2] / 65535;
+    uvArr[i * 2 + 1] = uvs[i * 2 + 1] / 65535;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(faces), 1));
+  cachedSportikGeo = geo;
+  return geo;
+}
+
 function syncShipAndPilot(bayId) {
   const skin = equippedShipSkin();
-  const shipKey = `${bayId}:${Boolean(state.atlasImage)}:${skin.id}`;
+  const sportikImg = state.modelTexImages?.[6];
+  const sportikReady = Boolean(sportikImg && sportikImg.complete && sportikImg.naturalWidth);
+  const shipKey = `${bayId}:${Boolean(state.atlasImage)}:${sportikReady}:${skin.id}`;
   if (shipKey !== lastShipKey) {
     lastShipKey = shipKey;
     while (shipGroup.children.length) shipGroup.remove(shipGroup.children[0]);
-    if (bayId && bayId !== 'alpha-1') {
+    if (bayId === 'beta-1') {
+      const geo = buildSportikGeometry();
+      let mat;
+      if (sportikReady) {
+        const tex = new THREE.Texture(sportikImg);
+        tex.flipY = false;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.24, roughness: 0.52, side: THREE.DoubleSide });
+      } else {
+        mat = new THREE.MeshStandardMaterial({ color: '#1b2232', metalness: 0.35, roughness: 0.45, side: THREE.DoubleSide });
+      }
+      shipMesh = new THREE.Mesh(geo, mat);
+      shipMesh.castShadow = true;
+      shipMesh.receiveShadow = true;
+      shipMesh.userData.pickTab = 'ship';
+      shipGroup.add(shipMesh);
+    } else if (bayId && bayId !== 'alpha-1') {
       shipGroup.add(buildPlaceholderShipGroup(bayId));
     } else if (bayId === 'alpha-1') {
       const geo = buildShipGeometry();

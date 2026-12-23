@@ -5,6 +5,7 @@ import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../d
 import { getPilotMesh } from '../data/pilotMesh.js';
 import { getRivalMesh } from '../data/rivalMeshes.js';
 import { getRingMesh } from '../data/ringMesh.js';
+import { getSportikMesh } from '../data/sportikMesh.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
 import { clipFace, poly, lamp, tint, project, isOccluded } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
@@ -536,6 +537,22 @@ export function placeholderShip(o, bayId = 'alpha-2', roll = 0, tilt = 0, underL
 
 export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0, bayOverride = null) {
   const bayId = bayOverride || laintWallet.activeBay || 'alpha-1';
+  if (bayId === 'beta-1') {
+    const mesh = getSportikMesh();
+    if (mesh) {
+      state.meshes.push({
+        mesh,
+        origin: o,
+        scale: 1 / 2000,
+        roll,
+        tilt,
+        atlas: 10,
+        modelTransform: state.modelTransform,
+        displayOffset: [...state.displayOffset],
+      });
+    }
+    return;
+  }
   if (bayId !== 'alpha-1') {
     placeholderShip(o, bayId, roll, tilt, underLight);
     return;
