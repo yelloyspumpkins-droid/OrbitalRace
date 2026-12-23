@@ -21,6 +21,20 @@ const monitorQuads = [];
 const doorLights = [];
 const floorGrates = [];
 
+const hangarFrame = new Image();
+let hangarFrameLoaded = false;
+function ensureHangarFrame() {
+  if (hangarFrameLoaded) return;
+  hangarFrameLoaded = true;
+  hangarFrame.src = getComputedStyle(document.documentElement)
+    .getPropertyValue('--frame-cyan')
+    .trim()
+    .replace(/^url\(["']?|["']?\)$/g, '');
+}
+const monitorFeed = document.createElement('canvas');
+monitorFeed.width = 240;
+monitorFeed.height = 128;
+
 export function buildRoom() {
   if (roomSurfaces.length) return;
   const ROOM_HEIGHT = 11.5;
@@ -321,7 +335,9 @@ export function drawHangar() {
   const route = $('route').value || 'orbit';
   const { canvas, ctx, W, H, yaw, pitch, zoom } = state;
   const hasSky = Boolean(route === 'orbit' ? state.sky : route === 'duel' ? state.duelSky : state.starSky);
-  const key = [lights.core, route, hasSky, Boolean(state.atlasImage), canvas.width, canvas.height, W, H, yaw, pitch, zoom].join(',');
+  ensureHangarFrame();
+  const frameReady = Boolean(hangarFrame.complete && hangarFrame.naturalWidth);
+  const key = [lights.core, route, hasSky, Boolean(state.atlasImage), frameReady, canvas.width, canvas.height, W, H, yaw, pitch, zoom].join(',');
   if (roomKey === key) {
     ctx.drawImage(roomCache, 0, 0, W, H);
     drawWindowFlybyShips(ctx, state.clock);
@@ -533,29 +549,56 @@ export function drawHangar() {
     ctx.stroke();
   }
   ctx.restore();
-  // Hanging holographic monitors below panoramic window
-  for (const mq of monitorQuads) {
-    const mp = clipFace(mq);
+  // Hanging holographic monitors below panoramic window (in start/finish race-screen style)
+  const monitorLines = [
+    ['SYS // 04-A', 'ΔV  912.4', 'CORE 98.6%', 'ORB-01 [OK]'],
+    ['NAV // 77-X', 'SYNC 100%', 'FLUX 0.42', 'SEC-5 [15]'],
+  ];
+  const mfCtx = monitorFeed.getContext('2d');
+  for (let mi = 0; mi < monitorQuads.length; mi++) {
+    const mp = clipFace(monitorQuads[mi]);
     if (mp.length < 3) continue;
+    mfCtx.clearRect(0, 0, 240, 128);
+    mfCtx.fillStyle = 'rgba(11, 78, 113, 0.72)';
+    mfCtx.fillRect(0, 0, 240, 128);
+    mfCtx.fillStyle = 'rgba(20, 28, 47, 0.45)';
+    mfCtx.fillRect(10, 8, 220, 24);
+    const lines = monitorLines[mi % monitorLines.length];
+    mfCtx.fillStyle = '#9af5ff';
+    mfCtx.shadowColor = '#22cfff';
+    mfCtx.shadowBlur = 8;
+    mfCtx.font = 'bold 15px monospace';
+    mfCtx.fillText(lines[0], 18, 26);
+    mfCtx.font = 'bold 17px monospace';
+    mfCtx.fillText(lines[1], 18, 56);
+    mfCtx.fillText(lines[2], 18, 82);
+    mfCtx.font = 'bold 14px monospace';
+    mfCtx.fillText(lines[3], 18, 108);
+    mfCtx.shadowBlur = 0;
+    if (frameReady) {
+      const xs = [0, 58, hangarFrame.naturalWidth - 58, hangarFrame.naturalWidth];
+      const ys = [0, 50, hangarFrame.naturalHeight - 52, hangarFrame.naturalHeight];
+      const dx = [0, 18, 222, 240];
+      const dy = [0, 18, 110, 128];
+      mfCtx.save();
+      mfCtx.globalAlpha = 0.82;
+      for (let y = 0; y < 3; y++) {
+        for (let x = 0; x < 3; x++) {
+          mfCtx.drawImage(hangarFrame, xs[x], ys[y], xs[x + 1] - xs[x], ys[y + 1] - ys[y], dx[x], dy[y], dx[x + 1] - dx[x], dy[y + 1] - dy[y]);
+        }
+      }
+      mfCtx.restore();
+    }
     ctx.save();
     ctx.beginPath();
     mp.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
-    ctx.fillStyle = 'rgba(10, 22, 34, 0.92)';
-    ctx.fill();
-    ctx.strokeStyle = '#67e8f9';
-    ctx.lineWidth = 2;
-    ctx.stroke();
     ctx.clip();
     const x0 = Math.min(...mp.map((p) => p[0]));
     const x1 = Math.max(...mp.map((p) => p[0]));
     const y0 = Math.min(...mp.map((p) => p[1]));
     const y1 = Math.max(...mp.map((p) => p[1]));
-    ctx.fillStyle = 'rgba(103, 232, 249, 0.42)';
-    ctx.fillRect(x0 + 4, y0 + 4, (x1 - x0) * 0.48, Math.max(3, (y1 - y0) * 0.18));
-    ctx.fillStyle = 'rgba(103, 232, 249, 0.28)';
-    ctx.fillRect(x0 + 4, y0 + (y1 - y0) * 0.36, (x1 - x0) * 0.74, Math.max(3, (y1 - y0) * 0.14));
-    ctx.fillRect(x0 + 4, y0 + (y1 - y0) * 0.60, (x1 - x0) * 0.62, Math.max(3, (y1 - y0) * 0.14));
+    ctx.drawImage(monitorFeed, x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
     ctx.restore();
   }
   pillarCache.getContext('2d').drawImage(canvas, 0, 0);
