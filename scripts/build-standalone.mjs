@@ -101,7 +101,7 @@ function transformModule(code, filePath, resolveModuleId) {
         const m = part.match(/^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/);
         const srcName = m ? m[1] : part;
         const expName = m ? m[2] : part;
-        lines.push(`Object.defineProperty(exports, "${expName}", { enumerable: true, get: () => ${tmp}.${srcName} });`);
+        lines.push(`Object.defineProperty(__exp, "${expName}", { enumerable: true, get: () => ${tmp}.${srcName} });`);
       }
       return lines.join('\n');
     }
