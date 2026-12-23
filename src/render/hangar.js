@@ -4,6 +4,7 @@ import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, WALL_PAINT, getH
 import { hullOutlets } from '../data/hullMesh.js';
 import { $, baseBaySlots, currentBaseBayId } from '../ui/dom.js';
 import { cameraAt, project, clipFace, poly, paint, line, isOccluded } from './engine3d.js';
+import { box } from './primitives.js';
 import { laintWallet, equippedShipSkin, getShipIntegrity } from '../game/economy.js';
 import { ship, pilot, cover, drawWireSparks } from './models.js';
 
@@ -15,6 +16,10 @@ const roomCache = document.createElement('canvas');
 const pillarCache = document.createElement('canvas');
 let windowPolys = [];
 let roomKey = '';
+
+const monitorQuads = [];
+const doorLights = [];
+const floorGrates = [];
 
 export function buildRoom() {
   if (roomSurfaces.length) return;
@@ -28,15 +33,63 @@ export function buildRoom() {
     for (let i = 0; i < 6; i++) {
       const x = -ROOM_HALF + bayW * i;
       panel(roomSurfaces, x, 0, bayW, ROOM_HEIGHT, ROOM_HALF, '#27282e');
+      // Subtle ribbed structural panel seams on walls
+      panel(roomSurfaces, x + 0.72, 0.1, bayW - 0.88, 5.1, ROOM_HALF - 0.015, '#1e2027');
       panel(pillarSurfaces, x + 0.08, 0, 0.2, ROOM_HEIGHT, ROOM_HALF - 0.01, '#18191d');
       panel(pillarSurfaces, x + 0.3, 0, 0.38, ROOM_HEIGHT, ROOM_HALF - 0.02, '#ad8235');
       panel(pillarSurfaces, x + 0.38, 0, 0.22, ROOM_HEIGHT, ROOM_HALF - 0.03, '#ffdc61');
+      // Upper ventilation grates on outer wall bays
+      if (side % 2 === 0 && (i === 0 || i === 4 || i === 5)) {
+        const vx = x + bayW * 0.32;
+        panel(roomSurfaces, vx, 7.1, 1.35, 1.65, ROOM_HALF - 0.04, '#11141c');
+        for (let s = 0; s < 6; s++) {
+          panel(roomSurfaces, vx + 0.12, 7.25 + s * 0.23, 1.11, 0.1, ROOM_HALF - 0.06, '#2b303c');
+        }
+      }
       if (side % 2 === 0 && i >= 1 && i <= 3) {
         const doorX = x + 0.95;
         const doorW = bayW - 1.55;
-        panel(roomSurfaces, doorX, 0, doorW, 4.0, ROOM_HALF - 0.08, '#12141b');
-        for (let k = 0; k < 5; k++) {
-          panel(roomSurfaces, doorX + 0.16, 0.15 + k * 0.74, doorW - 0.32, 0.62, ROOM_HALF - 0.10, '#38373a');
+        // Door frame & dark recess
+        panel(roomSurfaces, doorX - 0.14, 0, doorW + 0.28, 4.32, ROOM_HALF - 0.05, '#171a22');
+        panel(roomSurfaces, doorX, 0, doorW, 4.05, ROOM_HALF - 0.08, '#12141b');
+        // Yellow-black caution header strip above shutter
+        for (let st = 0; st < 8; st++) {
+          panel(
+            roomSurfaces,
+            doorX + (st * doorW) / 8,
+            3.92,
+            doorW / 16,
+            0.14,
+            ROOM_HALF - 0.095,
+            '#c89624'
+          );
+        }
+        // Ribbed shutter slats
+        for (let k = 0; k < 6; k++) {
+          panel(
+            roomSurfaces,
+            doorX + 0.12,
+            0.1 + k * 0.62,
+            doorW - 0.24,
+            0.50,
+            ROOM_HALF - 0.10,
+            k % 2 === 0 ? '#32353f' : '#282b34'
+          );
+        }
+        if (side === 2) {
+          doorLights.push({
+            p0: point([doorX + 0.5, 4.48, ROOM_HALF - 0.08]),
+            p1: point([doorX + doorW - 0.5, 4.48, ROOM_HALF - 0.08]),
+            isCenter: i === 2,
+          });
+          if (i === 1 || i === 3) {
+            floorGrates.push([
+              point([doorX + 0.4, 0.004, ROOM_HALF - 2.3]),
+              point([doorX + doorW - 0.4, 0.004, ROOM_HALF - 2.3]),
+              point([doorX + doorW - 0.4, 0.004, ROOM_HALF - 0.8]),
+              point([doorX + 0.4, 0.004, ROOM_HALF - 0.8]),
+            ]);
+          }
         }
       }
       panel(pillarSurfaces, x + 0.62, 5.3, bayW - 0.62, 0.085, ROOM_HALF - 0.035, '#bcbcab');
@@ -51,6 +104,17 @@ export function buildRoom() {
       panel(roomSurfaces, wx0 - 0.25, wy0 - 0.18, wx1 - wx0 + 0.5, 0.2, ROOM_HALF - 0.06, '#0c0d12');
       panel(roomSurfaces, wx0 - 0.25, wy1 - 0.04, wx1 - wx0 + 0.5, 0.24, ROOM_HALF - 0.06, '#0c0d12');
       windowQuads.push([[wx0, wy0, ROOM_HALF - 0.04], [wx1, wy0, ROOM_HALF - 0.04], [wx1, wy1, ROOM_HALF - 0.04], [wx0, wy1, ROOM_HALF - 0.04]].map(point));
+      if (side === 2) {
+        // Two hanging holographic monitors below the window pillars
+        for (const mx of [-ROOM_HALF + 2 * bayW + 0.48, -ROOM_HALF + 3 * bayW + 0.48]) {
+          monitorQuads.push([
+            point([mx - 0.72, 4.95, ROOM_HALF - 0.55]),
+            point([mx + 0.72, 4.95, ROOM_HALF - 0.55]),
+            point([mx + 0.72, 5.75, ROOM_HALF - 0.55]),
+            point([mx - 0.72, 5.75, ROOM_HALF - 0.55]),
+          ]);
+        }
+      }
     }
     const span = side % 2 ? ROOM_HALF - FREIGHT_DEPTH : ROOM_HALF;
     const count = side % 2 ? 15 : 17;
@@ -257,7 +321,7 @@ export function drawHangar() {
   const route = $('route').value || 'orbit';
   const { canvas, ctx, W, H, yaw, pitch, zoom } = state;
   const hasSky = Boolean(route === 'orbit' ? state.sky : route === 'duel' ? state.duelSky : state.starSky);
-  const key = [lights.core, route, hasSky, canvas.width, canvas.height, W, H, yaw, pitch, zoom].join(',');
+  const key = [lights.core, route, hasSky, Boolean(state.atlasImage), canvas.width, canvas.height, W, H, yaw, pitch, zoom].join(',');
   if (roomKey === key) {
     ctx.drawImage(roomCache, 0, 0, W, H);
     drawWindowFlybyShips(ctx, state.clock);
@@ -284,6 +348,15 @@ export function drawHangar() {
       drawPanoramicSpace(ctx, route, projected);
     }
   }
+  // Overhead steel trusses framing the panoramic window corners
+  const bayW = (ROOM_HALF * 2) / 6;
+  for (const [tx0, tx1] of [
+    [-ROOM_HALF + bayW + 0.3, -ROOM_HALF + bayW + 2.5],
+    [-ROOM_HALF + 4 * bayW - 0.3, -ROOM_HALF + 4 * bayW - 2.5],
+  ]) {
+    line([tx0, HANGAR_FLOOR + 9.2, -ROOM_HALF + 0.15], [tx1, HANGAR_FLOOR + 11.1, -ROOM_HALF + 0.15], '#3c4250', 3);
+    line([tx0, HANGAR_FLOOR + 10.2, -ROOM_HALF + 0.15], [tx1, HANGAR_FLOOR + 11.1, -ROOM_HALF + 0.15], '#242934', 2);
+  }
   const floor = clipFace([
     [-ROOM_HALF, HANGAR_FLOOR, -ROOM_HALF],
     [-ROOM_HALF, HANGAR_FLOOR, ROOM_HALF],
@@ -291,21 +364,142 @@ export function drawHangar() {
     [ROOM_HALF, HANGAR_FLOOR, -ROOM_HALF],
   ]);
   if (floor.length) {
+    ctx.save();
     ctx.beginPath();
     floor.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
-    ctx.fillStyle = lights.floor;
-    ctx.fill();
+    ctx.clip();
+    const fGrad = ctx.createRadialGradient(W * 0.5, H * 0.72, 20, W * 0.5, H * 0.68, Math.max(W, H) * 0.78);
+    fGrad.addColorStop(0, '#1e232e');
+    fGrad.addColorStop(0.55, lights.floor);
+    fGrad.addColorStop(1, '#090b10');
+    ctx.fillStyle = fGrad;
+    ctx.fillRect(0, 0, W, H);
+    // Subtle metallic hull texture grain across the hangar floor
+    if (state.atlasImage) {
+      ctx.globalAlpha = 0.085;
+      ctx.drawImage(state.atlasImage, 0, H * 0.34, W, H * 0.66);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
   }
   const gridBound = Math.floor(ROOM_HALF / 2) * 2;
   for (let k = -gridBound; k <= gridBound; k += 2) {
     for (let j = -gridBound; j < gridBound; j += 2) {
-      line([k, HANGAR_FLOOR, j], [k, HANGAR_FLOOR, j + 2], '#23242b');
-      line([j, HANGAR_FLOOR, k], [j + 2, HANGAR_FLOOR, k], '#23242b');
+      line([k, HANGAR_FLOOR, j], [k, HANGAR_FLOOR, j + 2], '#12161f', 1.4);
+      line([j, HANGAR_FLOOR, k], [j + 2, HANGAR_FLOOR, k], '#12161f', 1.4);
+      line([k + 0.04, HANGAR_FLOOR, j], [k + 0.04, HANGAR_FLOOR, j + 2], '#2b313e', 0.8);
     }
   }
+  // Floor ventilation grates in front of left/right blast doors
+  for (const grate of floorGrates) {
+    const gp = clipFace(grate);
+    if (gp.length >= 3) {
+      ctx.save();
+      ctx.beginPath();
+      gp.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fillStyle = '#0c0f15';
+      ctx.fill();
+      ctx.strokeStyle = '#333947';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.clip();
+      for (let s = 0; s < 6; s++) {
+        const y0 = gp[0][1] + ((gp[2][1] - gp[0][1]) * s) / 6;
+        ctx.beginPath();
+        ctx.moveTo(gp[0][0] - 40, y0);
+        ctx.lineTo(gp[1][0] + 40, y0);
+        ctx.strokeStyle = '#252a36';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  // Yellow-black hazard stripes along side equipment zones
+  for (const side of [-1, 1]) {
+    for (let s = 0; s < 7; s++) {
+      const z0 = -0.8 - s * 1.45;
+      const hx0 = side * (ROOM_HALF - 4.8);
+      const hx1 = side * (ROOM_HALF - 4.3);
+      const stripe = clipFace([
+        [hx0, HANGAR_FLOOR + 0.005, z0],
+        [hx1, HANGAR_FLOOR + 0.005, z0],
+        [hx1, HANGAR_FLOOR + 0.005, z0 - 0.72],
+        [hx0, HANGAR_FLOOR + 0.005, z0 - 0.72],
+      ]);
+      if (stripe.length >= 3) {
+        ctx.save();
+        ctx.beginPath();
+        stripe.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(222, 170, 38, 0.78)';
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+  // Soft floor reflections under back-wall LED columns and door headers
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 6; i++) {
+    const px = -ROOM_HALF + bayW * i + 0.49;
+    const fp = project([px, HANGAR_FLOOR + 0.01, -ROOM_HALF + 1.6]);
+    if (!fp) continue;
+    const g = ctx.createRadialGradient(fp[0], fp[1], 2, fp[0], fp[1], 95);
+    g.addColorStop(0, lights.core + '38');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(fp[0], fp[1], 95, 36, 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
   for (const { points, color } of freightSurfaces) poly(points, color);
+  // Rolling tool carts & diagnostic computer terminals on left & right hangar floor using 3D box()
+  const floorOrigin = [0, HANGAR_FLOOR, 0];
+  // Left & right tool carts
+  box(floorOrigin, -7.2, -7.6, 1.15, 0.7, 0.12, 0.92, '#3d4452');
+  box(floorOrigin, -7.2, -7.6, 1.2, 0.75, 0.92, 1.0, '#5a6375');
+  box(floorOrigin, -7.2, -7.22, 0.95, 0.06, 0.45, 0.82, '#992b3b');
+  box(floorOrigin, 7.0, -7.2, 1.15, 0.7, 0.12, 0.92, '#3d4452');
+  box(floorOrigin, 7.0, -7.2, 1.2, 0.75, 0.92, 1.0, '#5a6375');
+  box(floorOrigin, 7.0, -6.82, 0.95, 0.06, 0.45, 0.82, '#2d6c82');
+  // Left & right diagnostic terminals with glowing cyan screens
+  box(floorOrigin, -10.8, -4.4, 0.95, 0.78, 0, 1.55, '#2b313d');
+  box(floorOrigin, -10.8, -3.98, 0.74, 0.08, 0.78, 1.38, '#58e2ff');
+  box(floorOrigin, 10.6, -4.4, 0.95, 0.78, 0, 1.55, '#2b313d');
+  box(floorOrigin, 10.6, -3.98, 0.74, 0.08, 0.78, 1.38, '#58e2ff');
   paint();
+  // Subtle metallic crate grain on freight surfaces
+  if (state.atlasImage) {
+    ctx.save();
+    ctx.globalAlpha = 0.07;
+    ctx.drawImage(state.atlasImage, 0, H * 0.25, W, H * 0.45);
+    ctx.restore();
+  }
+  // Door header light bars (cyan on left/right doors, theme core on center door)
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const dl of doorLights) {
+    const quad = clipFace([
+      [dl.p0[0], dl.p0[1] - 0.07, dl.p0[2]],
+      [dl.p1[0], dl.p1[1] - 0.07, dl.p1[2]],
+      [dl.p1[0], dl.p1[1] + 0.09, dl.p1[2]],
+      [dl.p0[0], dl.p0[1] + 0.09, dl.p0[2]],
+    ]);
+    if (quad.length < 3) continue;
+    const col = dl.isCenter ? lights.core : '#67e8f9';
+    ctx.fillStyle = col;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    quad.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
   if (roomCache.width !== canvas.width || roomCache.height !== canvas.height) {
     roomCache.width = canvas.width;
     roomCache.height = canvas.height;
@@ -323,6 +517,47 @@ export function drawHangar() {
   ctx.clearRect(0, 0, W, H);
   for (const { points, color } of pillarSurfaces) poly(points, paintMap[color] || color);
   paint();
+  // Soft additive LED glow on back-wall pillars & horizontal LED strip
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 6; i++) {
+    const px = -ROOM_HALF + bayW * i + 0.49;
+    const a = project([px, HANGAR_FLOOR + 0.1, -ROOM_HALF + 0.05]);
+    const b = project([px, HANGAR_FLOOR + 11.3, -ROOM_HALF + 0.05]);
+    if (!a || !b) continue;
+    ctx.strokeStyle = lights.core + '55';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // Hanging holographic monitors below panoramic window
+  for (const mq of monitorQuads) {
+    const mp = clipFace(mq);
+    if (mp.length < 3) continue;
+    ctx.save();
+    ctx.beginPath();
+    mp.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(10, 22, 34, 0.92)';
+    ctx.fill();
+    ctx.strokeStyle = '#67e8f9';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.clip();
+    const x0 = Math.min(...mp.map((p) => p[0]));
+    const x1 = Math.max(...mp.map((p) => p[0]));
+    const y0 = Math.min(...mp.map((p) => p[1]));
+    const y1 = Math.max(...mp.map((p) => p[1]));
+    ctx.fillStyle = 'rgba(103, 232, 249, 0.42)';
+    ctx.fillRect(x0 + 4, y0 + 4, (x1 - x0) * 0.48, Math.max(3, (y1 - y0) * 0.18));
+    ctx.fillStyle = 'rgba(103, 232, 249, 0.28)';
+    ctx.fillRect(x0 + 4, y0 + (y1 - y0) * 0.36, (x1 - x0) * 0.74, Math.max(3, (y1 - y0) * 0.14));
+    ctx.fillRect(x0 + 4, y0 + (y1 - y0) * 0.60, (x1 - x0) * 0.62, Math.max(3, (y1 - y0) * 0.14));
+    ctx.restore();
+  }
   pillarCache.getContext('2d').drawImage(canvas, 0, 0);
 
   ctx.drawImage(roomCache, 0, 0, W, H);
@@ -363,25 +598,102 @@ export function showroom() {
   state.pickMeshes = [];
   cameraAt([-0.8, 0.5, 0], (W / H < 0.85 ? 12.8 : 10.7) * zoom, yaw, pitch, W * 0.5, H * 0.5, Math.min(H * 1.03, W * 1.27));
   drawHangar();
-  const disc = Array.from({ length: 96 }, (_, i) => [5.2 * Math.cos((i * TAU) / 96), HANGAR_FLOOR, 5.2 * Math.sin((i * TAU) / 96)]);
-  const deck = clipFace(disc);
-  ctx.beginPath();
-  deck.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.closePath();
-  ctx.fillStyle = '#24272d';
-  ctx.fill();
-  for (const r of [4.72, 4.90, 5.15]) {
+  const padLights = activeLights();
+  const drawDisc = (rad, fill, stroke = null) => {
+    const pts = Array.from({ length: 72 }, (_, i) => [rad * Math.cos((i * TAU) / 72), HANGAR_FLOOR, rad * Math.sin((i * TAU) / 72)]);
+    const p = clipFace(pts);
+    if (p.length < 3) return p;
+    ctx.beginPath();
+    p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    return p;
+  };
+  const outerDeck = drawDisc(5.42, '#171b23', '#313846');
+  const mainDeck = drawDisc(5.18, '#232833', '#3c4454');
+  if (mainDeck.length >= 3 && state.atlasImage) {
+    ctx.save();
+    ctx.beginPath();
+    mainDeck.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.clip();
+    ctx.globalAlpha = 0.09;
+    ctx.drawImage(state.atlasImage, W * 0.16, H * 0.45, W * 0.68, H * 0.45);
+    ctx.restore();
+  }
+  drawDisc(3.55, '#1b2833', '#2d4554');
+  drawDisc(2.05, '#202630', '#384150');
+  for (let i = 0; i < 8; i++) {
+    const a = (i * TAU) / 8;
+    line([2.05 * Math.cos(a), HANGAR_FLOOR, 2.05 * Math.sin(a)], [5.18 * Math.cos(a), HANGAR_FLOOR, 5.18 * Math.sin(a)], '#141821', 1.4);
+  }
+  for (const r of [4.72, 4.92, 5.14]) {
     for (let i = 0; i < 96; i++) {
       const a = (i * TAU) / 96;
       const b = ((i + 0.98) * TAU) / 96;
-      line(
-        [r * Math.cos(a), HANGAR_FLOOR, r * Math.sin(a)],
-        [r * Math.cos(b), HANGAR_FLOOR, r * Math.sin(b)],
-        r === 4.90 && i % 24 < 8 ? activeLights().core : '#484c54',
-        r === 4.90 ? 3 : 1
-      );
+      const seg = Math.floor(i / 12);
+      const isGlow = r !== 4.72 && i % 12 < 8;
+      const segCol = isGlow ? (seg % 2 === 0 ? padLights.core : '#67e8f9') : '#484c54';
+      line([r * Math.cos(a), HANGAR_FLOOR, r * Math.sin(a)], [r * Math.cos(b), HANGAR_FLOOR, r * Math.sin(b)], segCol, isGlow ? 3 : 1);
     }
   }
+  // 4 mechanical docking clamps around turntable perimeter
+  for (const deg of [42, 138, 222, 318]) {
+    const a = (deg * Math.PI) / 180;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const px = -sa * 0.34;
+    const pz = ca * 0.34;
+    const r0 = 4.75;
+    const r1 = 5.68;
+    const topPts = clipFace([
+      [r0 * ca - px, HANGAR_FLOOR + 0.14, r0 * sa - pz],
+      [r0 * ca + px, HANGAR_FLOOR + 0.14, r0 * sa + pz],
+      [r1 * ca + px * 1.15, HANGAR_FLOOR + 0.04, r1 * sa + pz * 1.15],
+      [r1 * ca - px * 1.15, HANGAR_FLOOR + 0.04, r1 * sa - pz * 1.15],
+    ]);
+    if (topPts.length >= 3) {
+      ctx.beginPath();
+      topPts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fillStyle = '#333946';
+      ctx.fill();
+      ctx.strokeStyle = '#566075';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    const led = project([5.18 * ca, HANGAR_FLOOR + 0.12, 5.18 * sa]);
+    if (led) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = deg < 180 ? '#67e8f9' : padLights.core;
+      ctx.beginPath();
+      ctx.arc(led[0], led[1], 3, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  // Subtle floor mist wisps around turntable rim
+  ctx.save();
+  for (let i = 0; i < 6; i++) {
+    const a = state.clock * 0.12 + (i * TAU) / 6;
+    const mp = project([5.05 * Math.cos(a), HANGAR_FLOOR + 0.04, 5.05 * Math.sin(a)]);
+    if (!mp) continue;
+    const g = ctx.createRadialGradient(mp[0], mp[1], 4, mp[0], mp[1], 72);
+    g.addColorStop(0, 'rgba(180,210,235,0.08)');
+    g.addColorStop(1, 'rgba(180,210,235,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(mp[0], mp[1], 72, 22, 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
 
   const position = bayPosition();
   const slots = baseBaySlots();
