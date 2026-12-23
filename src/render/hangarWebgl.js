@@ -295,10 +295,10 @@ function initWebglHangar(canvas) {
 
     camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.2, 120);
 
-    // Ambient + hemisphere + key overhead + front fill lights
-    scene.add(new THREE.AmbientLight('#a8bddc', 0.95));
-    scene.add(new THREE.HemisphereLight('#c8deff', '#202634', 0.72));
-    const fillLight = new THREE.DirectionalLight('#b8d4ff', 0.68);
+    // Ambient + hemisphere + key overhead + subtle front fill lights
+    scene.add(new THREE.AmbientLight('#9ab0d0', 0.72));
+    scene.add(new THREE.HemisphereLight('#bfd6ff', '#1a202c', 0.58));
+    const fillLight = new THREE.DirectionalLight('#b8d4ff', 0.28);
     fillLight.position.set(-2, 4.5, 11);
     scene.add(fillLight);
     const dirLight = new THREE.DirectionalLight('#fff2e6', 1.45);
@@ -466,13 +466,37 @@ function initWebglHangar(canvas) {
     hStrip.position.set(0, HANGAR_FLOOR + 5.34, -ROOM_HALF + 0.28);
     scene.add(hStrip);
 
-    // Overhead Steel Trusses above window
-    const trussMat = new THREE.MeshStandardMaterial({ color: '#2b313e', metalness: 0.7, roughness: 0.4 });
+    // Overhead Lattice Steel Trusses above window (matching reference)
+    const trussMat = new THREE.MeshStandardMaterial({ color: '#7888a2', metalness: 0.42, roughness: 0.46 });
+    const addStrut = (ax, ay, az, bx, by, bz, thick = 0.105) => {
+      const va = new THREE.Vector3(ax, ay, az);
+      const vb = new THREE.Vector3(bx, by, bz);
+      const len = va.distanceTo(vb);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(thick, len, thick), trussMat);
+      m.position.copy(va).add(vb).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
+      scene.add(m);
+    };
     for (const side of [-1, 1]) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.8, 0.16), trussMat);
-      beam.position.set(side * 6.5, HANGAR_FLOOR + 10.1, -ROOM_HALF + 0.45);
-      beam.rotation.z = side * 0.65;
-      scene.add(beam);
+      const xTop = side * 9.4;
+      const yTop = HANGAR_FLOOR + 10.8;
+      const xBot = side * 3.8;
+      const yBot = HANGAR_FLOOR + 6.8;
+      const zT = -ROOM_HALF + 0.55;
+      const ox = -side * 0.52;
+      const oy = -0.75;
+      addStrut(xTop, yTop, zT, xBot, yBot, zT, 0.12);
+      addStrut(xTop + ox, yTop + oy, zT, xBot + ox, yBot + oy, zT, 0.11);
+      for (let k = 0; k < 6; k++) {
+        const t0 = k / 6;
+        const t1 = (k + 1) / 6;
+        const p0x = xTop + (xBot - xTop) * t0;
+        const p0y = yTop + (yBot - yTop) * t0;
+        const p1x = xTop + ox + (xBot - xTop) * t1;
+        const p1y = yTop + oy + (yBot - yTop) * t1;
+        addStrut(p0x, p0y, zT, p1x, p1y, zT, 0.07);
+        addStrut(p0x + ox, p0y + oy, zT, xTop + (xBot - xTop) * t1, yTop + (yBot - yTop) * t1, zT, 0.07);
+      }
     }
 
     // 2 Hanging Holographic Telemetry Monitors below panoramic window
@@ -585,35 +609,125 @@ function initWebglHangar(canvas) {
   }
 }
 
-function syncShipAndPilot() {
+function buildPlaceholderShipGroup(bayId) {
+  const bay = getHangarBay(bayId);
+  const variant = bay.num % 3;
+  const spanScale = variant === 0 ? 1.07 : variant === 1 ? 0.92 : 1.0;
+  const lenScale = variant === 1 ? 1.06 : 0.98;
+  const accent = bay.accent || '#eab308';
+  const group = new THREE.Group();
+
+  const rim = [
+    [0, 3.12 * lenScale],
+    [0.54 * spanScale, 2.10 * lenScale],
+    [1.18 * spanScale, 0.72],
+    [1.76 * spanScale, -1.08],
+    [1.58 * spanScale, -2.42],
+    [0.72 * spanScale, -2.58],
+    [-0.72 * spanScale, -2.58],
+    [-1.58 * spanScale, -2.42],
+    [-1.76 * spanScale, -1.08],
+    [-1.18 * spanScale, 0.72],
+    [-0.54 * spanScale, 2.10 * lenScale],
+  ];
+  const shape = new THREE.Shape();
+  rim.forEach(([x, z], i) => (i ? shape.lineTo(x, z) : shape.moveTo(x, z)));
+  shape.closePath();
+
+  const hullGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.36,
+    bevelEnabled: true,
+    bevelThickness: 0.14,
+    bevelSize: 0.14,
+    bevelSegments: 2,
+  });
+  hullGeo.rotateX(Math.PI / 2);
+  hullGeo.translate(0, 0.24, 0);
+  const hullMat = new THREE.MeshStandardMaterial({ color: '#3b4454', metalness: 0.45, roughness: 0.42 });
+  const hullMesh = new THREE.Mesh(hullGeo, hullMat);
+  hullMesh.castShadow = true;
+  hullMesh.receiveShadow = true;
+  hullMesh.userData.pickTab = 'ship';
+  group.add(hullMesh);
+
+  // Dorsal stripe & canopy
+  const stripeMat = new THREE.MeshStandardMaterial({ color: accent, metalness: 0.35, roughness: 0.4 });
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.9 * spanScale, 0.06, 0.65), stripeMat);
+  stripe.position.set(0, 0.4, 1.55 * lenScale);
+  stripe.userData.pickTab = 'ship';
+  group.add(stripe);
+
+  const canopy = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.28, 1.55),
+    new THREE.MeshStandardMaterial({ color: '#243b53', metalness: 0.65, roughness: 0.2 })
+  );
+  canopy.position.set(0, 0.46, 0.15);
+  canopy.userData.pickTab = 'ship';
+  group.add(canopy);
+
+  // Sponson pods & variant fins
+  const sideMat = new THREE.MeshStandardMaterial({ color: '#2b323f', metalness: 0.5, roughness: 0.45 });
+  for (const side of [-1, 1]) {
+    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 1.4), sideMat);
+    pod.position.set(side * 1.38 * spanScale, 0.08, -1.48);
+    pod.userData.pickTab = 'ship';
+    group.add(pod);
+    if (variant === 0) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.95), stripeMat);
+      fin.position.set(side * 1.78 * spanScale, 0.24, -1.8);
+      fin.rotation.z = side * 0.28;
+      fin.userData.pickTab = 'ship';
+      group.add(fin);
+    }
+  }
+  if (variant === 1) {
+    const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.62, 1.1), stripeMat);
+    vFin.position.set(0, 0.62, -1.85);
+    vFin.userData.pickTab = 'ship';
+    group.add(vFin);
+  } else if (variant === 2) {
+    for (const side of [-1, 1]) {
+      const fFin = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.07, 0.72), stripeMat);
+      fFin.position.set(side * 0.95 * spanScale, 0.1, 1.45);
+      fFin.userData.pickTab = 'ship';
+      group.add(fFin);
+    }
+  }
+  return group;
+}
+
+function syncShipAndPilot(bayId) {
   const skin = equippedShipSkin();
-  const shipKey = `${Boolean(state.atlasImage)}:${skin.id}`;
+  const shipKey = `${bayId}:${Boolean(state.atlasImage)}:${skin.id}`;
   if (shipKey !== lastShipKey) {
     lastShipKey = shipKey;
     while (shipGroup.children.length) shipGroup.remove(shipGroup.children[0]);
-    const geo = buildShipGeometry();
-    let mat;
-    if (state.atlasImage && !skin.hullTint) {
-      const tex = new THREE.Texture(state.atlasImage);
-      tex.flipY = false;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.needsUpdate = true;
-      mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.52, roughness: 0.34, side: THREE.DoubleSide });
-    } else {
-      mat = new THREE.MeshStandardMaterial({ color: skin.hullTint || '#b91c3b', metalness: 0.55, roughness: 0.35, side: THREE.DoubleSide });
-    }
-    shipMesh = new THREE.Mesh(geo, mat);
-    shipMesh.castShadow = true;
-    shipMesh.receiveShadow = true;
-    shipMesh.userData.pickTab = 'ship';
-    shipGroup.add(shipMesh);
+    if (bayId && bayId !== 'alpha-1') {
+      shipGroup.add(buildPlaceholderShipGroup(bayId));
+    } else if (bayId === 'alpha-1') {
+      const geo = buildShipGeometry();
+      let mat;
+      if (state.atlasImage && !skin.hullTint) {
+        const tex = new THREE.Texture(state.atlasImage);
+        tex.flipY = false;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.22, roughness: 0.56, side: THREE.DoubleSide });
+      } else {
+        mat = new THREE.MeshStandardMaterial({ color: skin.hullTint || '#b91c3b', metalness: 0.28, roughness: 0.52, side: THREE.DoubleSide });
+      }
+      shipMesh = new THREE.Mesh(geo, mat);
+      shipMesh.castShadow = true;
+      shipMesh.receiveShadow = true;
+      shipMesh.userData.pickTab = 'ship';
+      shipGroup.add(shipMesh);
 
-    // Thruster glow nozzles
-    const nozMat = new THREE.MeshBasicMaterial({ color: skin.nozzle || '#67e8f9' });
-    for (const [ox, oy, oz] of hullOutlets) {
-      const noz = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.12), nozMat);
-      noz.position.set(ox, oy, oz - 0.05);
-      shipGroup.add(noz);
+      const nozMat = new THREE.MeshBasicMaterial({ color: skin.nozzle || '#67e8f9' });
+      for (const [ox, oy, oz] of hullOutlets) {
+        const noz = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.12), nozMat);
+        noz.position.set(ox, oy, oz - 0.05);
+        shipGroup.add(noz);
+      }
     }
   }
 
@@ -631,9 +745,9 @@ function syncShipAndPilot() {
       tex.flipY = false;
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.needsUpdate = true;
-      pMat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.28, roughness: 0.62 });
+      pMat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.24, roughness: 0.65 });
     } else {
-      pMat = new THREE.MeshStandardMaterial({ color: isBlack ? '#222630' : '#c4243b', metalness: 0.3, roughness: 0.6 });
+      pMat = new THREE.MeshStandardMaterial({ color: isBlack ? '#222630' : '#c4243b', metalness: 0.25, roughness: 0.62 });
     }
     pilotMesh = new THREE.Mesh(pGeo, pMat);
     pilotMesh.castShadow = true;
@@ -723,20 +837,30 @@ export function renderWebglHangar() {
     mistSprites[i].position.set(5.05 * Math.cos(a), HANGAR_FLOOR + 0.25, 5.05 * Math.sin(a));
   }
 
-  // Sync ship & pilot placement
-  syncShipAndPilot();
+  // Active bay & carousel slide
+  const position = bayPosition();
+  const slots = baseBaySlots();
+  const slotCount = slots.length;
+  const nearest = Math.round(position);
+  const slot = ((nearest % slotCount) + slotCount) % slotCount;
+  const slotBayId = slots[slot] ?? null;
+  const slideX = Math.sin((nearest - position) * 1.28) * 14;
+
+  syncShipAndPilot(slotBayId);
   const hoverY = 0.05 * Math.sin(clock * 1.7);
+  shipGroup.visible = Boolean(slotBayId);
   shipGroup.scale.setScalar(1.28);
-  shipGroup.position.set(0, HANGAR_FLOOR + 0.42 * 1.28 + hoverY, 0);
+  shipGroup.position.set(slideX, HANGAR_FLOOR + 0.42 * 1.28 + hoverY, 0);
 
   const pilotX = W / H < 0.85 ? 2.75 : 3.05;
-  pilotGroup.position.set(pilotX, HANGAR_FLOOR + 0.02, 0.25);
+  pilotGroup.visible = Boolean(slotBayId);
+  pilotGroup.position.set(pilotX + slideX, HANGAR_FLOOR + 0.02, 0.25);
 
   // Subtle damage flicker when integrity < 80%
-  const integrity = getShipIntegrity(currentBaseBayId());
+  const integrity = getShipIntegrity(slotBayId);
   if (integrity < 80 && Math.sin(clock * 17) > 0.72) {
     sparkGroup.visible = true;
-    sparkGroup.position.set(0.35 * Math.sin(clock * 3), HANGAR_FLOOR + 0.65 + hoverY, -0.4);
+    sparkGroup.position.set(slideX + 0.35 * Math.sin(clock * 3), HANGAR_FLOOR + 0.65 + hoverY, -0.4);
   } else {
     sparkGroup.visible = false;
   }
