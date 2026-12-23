@@ -3,6 +3,7 @@ import { initCanvas, drawSky } from './render/canvas.js';
 import { initShipAtlas } from './render/atlas.js';
 import { initMeshRenderer } from './render/engine3d.js';
 import { buildRoom, showroom, pickCrew } from './render/hangar.js';
+import { renderWebglHangar } from './render/hangarWebgl.js';
 import { drawHangarMap, bayWorldPos } from './render/hangarMap.js';
 import { onStartingGrid, updateGridFeed, raceScene } from './render/raceScene.js';
 import { bindSound, updateSound } from './audio/sound.js';
@@ -52,14 +53,20 @@ function render(ms) {
   const settingsOpen = $('panel').open && $('panel').dataset.window === 'settings';
   if (!settingsOpen) drawSky();
   if (state.phase === 'garage') {
-    if (!$('panel').open) showroom();
+    if (!$('panel').open) {
+      const ok = renderWebglHangar();
+      if ($('hangarWebgl')) $('hangarWebgl').hidden = !ok;
+      if (!ok) showroom();
+    }
     drawPilotPreview();
     drawShipPreview();
     drawDamagePreview();
     drawHangarMap();
   } else if (state.phase === 'result' && state.race.kind === 'fork' && $('panel').classList.contains('arrivalFinish')) {
+    if ($('hangarWebgl')) $('hangarWebgl').hidden = true;
     // Dedicated destination arrival screen keeps the last frame behind the dialog.
   } else if (!settingsOpen) {
+    if ($('hangarWebgl')) $('hangarWebgl').hidden = true;
     raceScene();
     drawDamagePreview();
     $('count').textContent = state.phase === 'countdown' && !onStartingGrid() ? String(Math.ceil(state.elapsed)) : '';

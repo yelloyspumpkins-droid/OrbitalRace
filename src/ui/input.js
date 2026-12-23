@@ -3,6 +3,7 @@ import { read, save } from '../core/storage.js';
 import { state } from '../core/state.js';
 import { snap, startGame } from '../game/simulation.js';
 import { pickCrew } from '../render/hangar.js';
+import { pickCrewWebgl } from '../render/hangarWebgl.js';
 import {
   $,
   hideDialog,
@@ -497,7 +498,7 @@ export function bindInputs() {
     }
     if (drag < 6) {
       if (state.phase === 'garage') {
-        const tab = pickCrew(e.clientX, e.clientY);
+        const tab = pickCrewWebgl(e.clientX, e.clientY) ?? pickCrew(e.clientX, e.clientY);
         if (tab) tuning(tab);
       } else if (performance.now() - hitTime < 350) {
         state.yaw = 0;

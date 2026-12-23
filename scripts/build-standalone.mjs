@@ -89,6 +89,24 @@ function transformModule(code, filePath, resolveModuleId) {
     return `__req("${depId}");`;
   });
 
+  // Re-exports: export { a, b as c } from './mod.js'
+  out = out.replace(
+    /^[ \t]*export\s*\{([^}]+)\}\s*from\s+(['"])([^'"]+)\2\s*;?/gm,
+    (_full, inner, _q, spec) => {
+      const depId = resolveModuleId(filePath, spec);
+      deps.push(depId);
+      const tmp = `__reexp_${deps.length}`;
+      const lines = [`const ${tmp} = __req("${depId}");`];
+      for (const part of inner.split(',').map((s) => s.trim()).filter(Boolean)) {
+        const m = part.match(/^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/);
+        const srcName = m ? m[1] : part;
+        const expName = m ? m[2] : part;
+        lines.push(`Object.defineProperty(exports, "${expName}", { enumerable: true, get: () => ${tmp}.${srcName} });`);
+      }
+      return lines.join('\n');
+    }
+  );
+
   // 2. Rewrite exports at line starts.
   out = out.replace(/^[ \t]*export\s+(async\s+)?function\s+([A-Za-z_$][\w$]*)/gm, (_full, asyncKw, name) => {
     exportedNames.push([name, name]);
