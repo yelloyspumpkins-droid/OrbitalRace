@@ -1,4 +1,4 @@
-// Beta-1 ship mesh (Sportik / Midnight Aeroblade), QEM-decimated with UV coordinates & smooth normals.
+// midnight_2 mesh, QEM-decimated with UV coordinates & smooth normals.
 const b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 let _cache = null;
 export function getSportikMesh() {

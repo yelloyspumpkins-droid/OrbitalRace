@@ -113,9 +113,10 @@ function skinPreviewUrl(kind, skinId) {
     state.displayOffset = [0, 0, 0];
     if (kind === 'ship') {
       const origin = [0, 0.35, 0];
+      const previewBay = SHIP_SKINS.find((s) => s.id === skinId)?.bayId || bayId;
       state.modelTransform = { origin, scale: 1.24 };
       cameraAt(origin, 6.4, -Math.PI + 0.45, 0.3, w * 0.5, h * 0.52, Math.min(h * 1.18, w * 1.18));
-      ship(origin, 1, 0, 0, 0, bayId);
+      ship(origin, 1, 0, 0, 0, previewBay);
     } else {
       state.modelTransform = null;
       cameraAt([0, 2.25, 0], 7.6, -Math.PI + 0.32, 0.14, w * 0.5, h * 0.52, Math.min(h * 1.73, w * 2.9));

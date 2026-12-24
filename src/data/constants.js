@@ -142,6 +142,18 @@ export const SHIP_SKINS = [
     trailGlow: '36,216,138',
     swatch: 'linear-gradient(135deg,#0a2b20,#24a876 55%,#4dffaa)',
   },
+  {
+    id: 'sportik_dark',
+    title: 'Спортик: Ночь',
+    desc: 'Тёмный графитовый скин для Спортика',
+    price: 950,
+    minLevel: 1,
+    bayId: 'beta-1',
+    nozzle: '#67e8f9',
+    trailCore: '160,210,255',
+    trailGlow: '80,140,220',
+    swatch: 'linear-gradient(135deg,#121620,#3b4558 55%,#67e8f9)',
+  },
 ];
 
 export const PILOT_SKINS = [
@@ -238,8 +250,24 @@ export const HANGAR_BAYS = HANGAR_SECTORS.flatMap((sector, sectorIndex) =>
       upperLabel: `${sector.short} ${num}`,
       isStarter,
       isPlaceholder: !isStarter,
-      shipTitle: isStarter ? 'Самосбор MK.I' : id === 'beta-1' ? 'Спортик' : `Прототип ${sector.title}-${num}`,
-      modelHeading: isStarter ? 'САМОСБОР <i>MK.I</i>' : id === 'beta-1' ? 'СПОРТИК' : `ПРОТОТИП <i>${sector.short}-${num}</i>`,
+      shipTitle: isStarter
+        ? 'Самосбор MK.I'
+        : id === 'alpha-2'
+          ? 'Звёздное Копьё'
+          : id === 'alpha-3'
+            ? 'Тень'
+            : id === 'beta-1'
+              ? 'Спортик'
+              : `Прототип ${sector.title}-${num}`,
+      modelHeading: isStarter
+        ? 'САМОСБОР <i>MK.I</i>'
+        : id === 'alpha-2'
+          ? 'ЗВЁЗДНОЕ КОПЬЁ'
+          : id === 'alpha-3'
+            ? 'ТЕНЬ'
+            : id === 'beta-1'
+              ? 'СПОРТИК'
+              : `ПРОТОТИП <i>${sector.short}-${num}</i>`,
     });
   })
 );

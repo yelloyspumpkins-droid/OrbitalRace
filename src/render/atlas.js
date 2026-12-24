@@ -15,6 +15,9 @@ export const MODEL_TEXTURE_URLS = [
   './assets/images/rival-multi.jpg',
   './assets/images/ring-segment.jpg',
   './assets/images/sportik-beta1.jpg',
+  './assets/images/sportik-dark.jpg',
+  './assets/images/alpha2-starlance.jpg',
+  './assets/images/alpha3-shadow.jpg',
 ];
 
 function loadAtlasImage(url, onReady) {

@@ -6,6 +6,8 @@ import { getPilotMesh } from '../data/pilotMesh.js';
 import { getRivalMesh } from '../data/rivalMeshes.js';
 import { getRingMesh } from '../data/ringMesh.js';
 import { getSportikMesh } from '../data/sportikMesh.js';
+import { getAlpha2Mesh } from '../data/alpha2Mesh.js';
+import { getAlpha3Mesh } from '../data/alpha3Mesh.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
 import { clipFace, poly, lamp, tint, project, isOccluded } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
@@ -537,16 +539,24 @@ export function placeholderShip(o, bayId = 'alpha-2', roll = 0, tilt = 0, underL
 
 export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0, bayOverride = null) {
   const bayId = bayOverride || laintWallet.activeBay || 'alpha-1';
-  if (bayId === 'beta-1') {
-    const mesh = getSportikMesh();
-    if (mesh) {
+  const skin = equippedShipSkin();
+  const customSpec =
+    bayId === 'beta-1'
+      ? { mesh: getSportikMesh(), atlas: skin.id === 'sportik_dark' ? 11 : 10 }
+      : bayId === 'alpha-2'
+        ? { mesh: getAlpha2Mesh(), atlas: 12 }
+        : bayId === 'alpha-3'
+          ? { mesh: getAlpha3Mesh(), atlas: 13 }
+          : null;
+  if (customSpec) {
+    if (customSpec.mesh) {
       state.meshes.push({
-        mesh,
+        mesh: customSpec.mesh,
         origin: o,
         scale: 1 / 2000,
         roll,
         tilt,
-        atlas: 10,
+        atlas: customSpec.atlas,
         modelTransform: state.modelTransform,
         displayOffset: [...state.displayOffset],
       });
@@ -557,7 +567,6 @@ export function ship(o, swayAmount = 1, underLight = 0, roll = 0, tilt = 0, bayO
     placeholderShip(o, bayId, roll, tilt, underLight);
     return;
   }
-  const skin = equippedShipSkin();
   if (typeof skin.bodyKit === 'number' && BODYKIT_SPECS[skin.bodyKit]) {
     drawBodyKitShip(o, skin.bodyKit, swayAmount, underLight, roll, tilt);
     return;

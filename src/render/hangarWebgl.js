@@ -6,6 +6,8 @@ import { HANGAR_FLOOR, ROOM_HALF, FREIGHT_DEPTH, HANGAR_LIGHTS, getHangarBay } f
 import { hullXYZ, hullPanels, hullEnamel, hullOutlets, lowerSockets } from '../data/hullMesh.js';
 import { getPilotMesh } from '../data/pilotMesh.js';
 import { getSportikMesh } from '../data/sportikMesh.js';
+import { getAlpha2Mesh } from '../data/alpha2Mesh.js';
+import { getAlpha3Mesh } from '../data/alpha3Mesh.js';
 import { $, baseBaySlots, currentBaseBayId } from '../ui/dom.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin, getShipIntegrity } from '../game/economy.js';
 
@@ -467,38 +469,6 @@ function initWebglHangar(canvas) {
     hStrip.position.set(0, HANGAR_FLOOR + 5.34, -ROOM_HALF + 0.28);
     scene.add(hStrip);
 
-    // Overhead Lattice Steel Trusses above window (matching reference)
-    const trussMat = new THREE.MeshStandardMaterial({ color: '#7888a2', metalness: 0.42, roughness: 0.46 });
-    const addStrut = (ax, ay, az, bx, by, bz, thick = 0.105) => {
-      const va = new THREE.Vector3(ax, ay, az);
-      const vb = new THREE.Vector3(bx, by, bz);
-      const len = va.distanceTo(vb);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(thick, len, thick), trussMat);
-      m.position.copy(va).add(vb).multiplyScalar(0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
-      scene.add(m);
-    };
-    for (const side of [-1, 1]) {
-      const xTop = side * 9.4;
-      const yTop = HANGAR_FLOOR + 10.8;
-      const xBot = side * 3.8;
-      const yBot = HANGAR_FLOOR + 6.8;
-      const zT = -ROOM_HALF + 0.55;
-      const ox = -side * 0.52;
-      const oy = -0.75;
-      addStrut(xTop, yTop, zT, xBot, yBot, zT, 0.12);
-      addStrut(xTop + ox, yTop + oy, zT, xBot + ox, yBot + oy, zT, 0.11);
-      for (let k = 0; k < 6; k++) {
-        const t0 = k / 6;
-        const t1 = (k + 1) / 6;
-        const p0x = xTop + (xBot - xTop) * t0;
-        const p0y = yTop + (yBot - yTop) * t0;
-        const p1x = xTop + ox + (xBot - xTop) * t1;
-        const p1y = yTop + oy + (yBot - yTop) * t1;
-        addStrut(p0x, p0y, zT, p1x, p1y, zT, 0.07);
-        addStrut(p0x + ox, p0y + oy, zT, xTop + (xBot - xTop) * t1, yTop + (yBot - yTop) * t1, zT, 0.07);
-      }
-    }
 
     // 2 Hanging Holographic Telemetry Monitors below panoramic window
     const monLines = [
@@ -697,10 +667,10 @@ function buildPlaceholderShipGroup(bayId) {
   return group;
 }
 
-let cachedSportikGeo = null;
-function buildSportikGeometry() {
-  if (cachedSportikGeo) return cachedSportikGeo;
-  const { coords, norms, uvs, faces } = getSportikMesh();
+const customGeoCache = new Map();
+function buildCustomShipGeometry(cacheKey, meshData) {
+  if (customGeoCache.has(cacheKey)) return customGeoCache.get(cacheKey);
+  const { coords, norms, uvs, faces } = meshData;
   const nVerts = coords.length / 3;
   const pos = new Float32Array(nVerts * 3);
   const nrm = new Float32Array(nVerts * 3);
@@ -720,29 +690,37 @@ function buildSportikGeometry() {
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
   geo.setIndex(new THREE.BufferAttribute(new Uint16Array(faces), 1));
-  cachedSportikGeo = geo;
+  customGeoCache.set(cacheKey, geo);
   return geo;
 }
 
 function syncShipAndPilot(bayId) {
   const skin = equippedShipSkin();
-  const sportikImg = state.modelTexImages?.[6];
-  const sportikReady = Boolean(sportikImg && sportikImg.complete && sportikImg.naturalWidth);
-  const shipKey = `${bayId}:${Boolean(state.atlasImage)}:${sportikReady}:${skin.id}`;
+  const customSpec =
+    bayId === 'beta-1'
+      ? { mesh: getSportikMesh(), texIdx: skin.id === 'sportik_dark' ? 7 : 6, fallback: '#1c2b45' }
+      : bayId === 'alpha-2'
+        ? { mesh: getAlpha2Mesh(), texIdx: 8, fallback: '#7ec8f2' }
+        : bayId === 'alpha-3'
+          ? { mesh: getAlpha3Mesh(), texIdx: 9, fallback: '#1c1f26' }
+          : null;
+  const customImg = customSpec ? state.modelTexImages?.[customSpec.texIdx] : null;
+  const customReady = Boolean(customImg && customImg.complete && customImg.naturalWidth);
+  const shipKey = `${bayId}:${Boolean(state.atlasImage)}:${customSpec ? customSpec.texIdx : -1}:${customReady}:${skin.id}`;
   if (shipKey !== lastShipKey) {
     lastShipKey = shipKey;
     while (shipGroup.children.length) shipGroup.remove(shipGroup.children[0]);
-    if (bayId === 'beta-1') {
-      const geo = buildSportikGeometry();
+    if (customSpec) {
+      const geo = buildCustomShipGeometry(bayId, customSpec.mesh);
       let mat;
-      if (sportikReady) {
-        const tex = new THREE.Texture(sportikImg);
+      if (customReady) {
+        const tex = new THREE.Texture(customImg);
         tex.flipY = false;
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.needsUpdate = true;
         mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.24, roughness: 0.52, side: THREE.DoubleSide });
       } else {
-        mat = new THREE.MeshStandardMaterial({ color: '#1b2232', metalness: 0.35, roughness: 0.45, side: THREE.DoubleSide });
+        mat = new THREE.MeshStandardMaterial({ color: customSpec.fallback, metalness: 0.35, roughness: 0.45, side: THREE.DoubleSide });
       }
       shipMesh = new THREE.Mesh(geo, mat);
       shipMesh.castShadow = true;
