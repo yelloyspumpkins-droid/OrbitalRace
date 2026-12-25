@@ -169,15 +169,14 @@ export function renderWebglRaceBg() {
 
   syncSkyDome();
 
-  const angle = (TAU * player.z) / Math.max(1, race.length);
   const isOrbit = race.kind === 'orbit';
-  skyDome.rotation.y = isOrbit ? angle : angle * 0.35;
+  skyDome.rotation.y = 0;
 
-  // Position Orbit planets in 360° world space
+  // Position Orbit planets at fixed world-space coordinates on the sky dome
   if (isOrbit) {
     if (heroPlanet.material.map) {
       heroPlanet.visible = true;
-      const a1 = angle - 0.95;
+      const a1 = -0.95;
       const r1 = 1400;
       heroPlanet.position.set(Math.sin(a1) * r1, -240, -Math.cos(a1) * r1);
       heroPlanet.scale.set(920, 920, 1);
@@ -186,7 +185,7 @@ export function renderWebglRaceBg() {
     }
     if (secondaryPlanet.material.map) {
       secondaryPlanet.visible = true;
-      const a2 = angle + 2.1;
+      const a2 = 2.1;
       const r2 = 1500;
       secondaryPlanet.position.set(Math.sin(a2) * r2, 340, -Math.cos(a2) * r2);
       secondaryPlanet.scale.set(220, 220, 1);
@@ -198,9 +197,8 @@ export function renderWebglRaceBg() {
     secondaryPlanet.visible = false;
   }
 
-  // Subtle starfield drift
   if (starPoints) {
-    starPoints.rotation.y = angle * 0.15;
+    starPoints.rotation.y = 0;
   }
 
   renderer.render(scene, camera);
