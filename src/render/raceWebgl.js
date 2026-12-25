@@ -209,17 +209,17 @@ function makeDustPillarTexture() {
       const density = fbm(nx * 1.4 + wx * 0.45, ny * 1.4 + wy * 0.45);
       const fine = fbm(nx * 4.5 + wx * 0.2, ny * 4.5 + wy * 0.2);
 
-      // Sculpted dark pillar body + razor-bright crimson/pink ionization rim
+      // Smooth sculpted pillar body + clean ionization rim (no speckled aliasing)
       const shape = density * 0.72 + (1 - r) * 0.34 - 0.52;
-      const solid = smooth(shape * 9.5) * edgeFade;
-      const rim = Math.exp(-Math.pow(shape / 0.038, 2)) * (0.55 + 0.45 * fine) * edgeFade;
-      const mist = smooth((shape + 0.16) * 3.0) * 0.32 * edgeFade;
+      const solid = smooth(shape * 4.5) * edgeFade;
+      const rim = Math.exp(-Math.pow(shape / 0.08, 2)) * (0.65 + 0.35 * fine) * edgeFade;
+      const mist = smooth((shape + 0.18) * 2.6) * 0.30 * edgeFade;
 
       const idx = (py * size + px) * 4;
-      d[idx] = clamp(rim * 255 + mist * 165 + solid * 18, 0, 255);
-      d[idx + 1] = clamp(rim * 95 + mist * 28 + solid * 3, 0, 255);
-      d[idx + 2] = clamp(rim * 115 + mist * 52 + solid * 6, 0, 255);
-      d[idx + 3] = clamp(Math.max(solid * 0.88, rim * 0.95, mist) * 255, 0, 255);
+      d[idx] = clamp(rim * 245 + mist * 165 + solid * 10, 0, 255);
+      d[idx + 1] = clamp(rim * 78 + mist * 24 + solid * 3, 0, 255);
+      d[idx + 2] = clamp(rim * 98 + mist * 48 + solid * 8, 0, 255);
+      d[idx + 3] = clamp(Math.max(solid * 0.85, rim * 0.88, mist) * 255, 0, 255);
     }
   }
   g.putImageData(img, 0, 0);
@@ -357,6 +357,7 @@ function initRaceWebglBg(canvas) {
         }
       `,
       fragmentShader: `
+        precision highp float;
         uniform samplerCube uSky;
         varying vec3 vDir;
 
@@ -383,20 +384,19 @@ function initRaceWebglBg(canvas) {
           vec3 dir = normalize(vDir);
           vec4 base = textureCube(uSky, dir);
 
-          // Native-resolution 3D GPU turbulence for crisp nebula contours & glowing ionization rims
-          float n1 = noise3(dir * 16.0);
-          float n2 = noise3(dir * 38.0 + n1 * 1.6);
-          float n3 = noise3(dir * 86.0 + n2 * 1.4);
-          float detail = n1 * 0.48 + n2 * 0.32 + n3 * 0.20;
+          // Clean alias-free 3D GPU turbulence for crisp contours without speckled grain
+          float n1 = noise3(dir * 10.0);
+          float n2 = noise3(dir * 22.0 + n1 * 1.4);
+          float detail = n1 * 0.58 + n2 * 0.42;
 
-          float ridge = pow(1.0 - abs(n2 * 2.0 - 1.0), 4.5);
-          float contour = smoothstep(0.28, 0.64, detail);
-          float rim = exp(-pow((detail - 0.44) / 0.042, 2.0));
+          float ridge = pow(1.0 - abs(n2 * 2.0 - 1.0), 3.0);
+          float contour = smoothstep(0.25, 0.72, detail);
+          float rim = exp(-pow((detail - 0.46) / 0.085, 2.0));
 
           float lum = dot(base.rgb, vec3(0.3, 0.5, 0.2));
-          vec3 col = base.rgb * (0.62 + 0.78 * contour);
-          col += base.rgb * ridge * 0.85;
-          col += vec3(0.95, 0.32, 0.36) * rim * smoothstep(0.04, 0.26, lum) * 0.48;
+          vec3 col = base.rgb * (0.72 + 0.52 * contour);
+          col += base.rgb * ridge * 0.45;
+          col += vec3(0.92, 0.30, 0.34) * rim * smoothstep(0.05, 0.28, lum) * 0.30;
 
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
