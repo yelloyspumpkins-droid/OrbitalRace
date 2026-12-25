@@ -22,12 +22,12 @@ function isCanvasOrLoadedImage(img) {
   return Boolean(img && (img instanceof HTMLCanvasElement || (img.complete && img.naturalWidth > 0)));
 }
 
-// Rich deep-space crimson nebula, dark dust rifts, violet-blue ionized pockets, spiral galaxy & crisp stars
+// Rich deep-space crimson nebula, dark dust rifts, violet-blue ionized pockets, spiral & distant galaxies, and dense starfield
 function makeOrbitSkyTexture() {
-  const w = 2048;
-  const h = 1024;
-  const nw = 640;
-  const nh = 320;
+  const w = 4096;
+  const h = 2048;
+  const nw = 1024;
+  const nh = 512;
 
   // Deterministic PRNG
   let seed = 0x9e3779b9;
@@ -65,10 +65,12 @@ function makeOrbitSkyTexture() {
   const n2 = makeNoise(24, 12);
   const n3 = makeNoise(48, 24);
   const n4 = makeNoise(96, 48);
+  const n5 = makeNoise(192, 96);
 
-  const fbm = (u, v) => n1(u, v) * 0.5 + n2(u, v) * 0.27 + n3(u, v) * 0.15 + n4(u, v) * 0.08;
+  const fbm = (u, v) =>
+    n1(u, v) * 0.46 + n2(u, v) * 0.25 + n3(u, v) * 0.15 + n4(u, v) * 0.09 + n5(u, v) * 0.05;
 
-  // 1. Render seamless filamentary nebula & dark dust rifts to offscreen buffer
+  // 1. Render high-detail seamless filamentary nebula & sharp dark dust rifts
   const nc = document.createElement('canvas');
   nc.width = nw;
   nc.height = nh;
@@ -78,27 +80,35 @@ function makeOrbitSkyTexture() {
 
   for (let y = 0; y < nh; y++) {
     const v = y / (nh - 1);
-    const latBand = Math.exp(-Math.pow((v - 0.5) / 0.38, 2));
+    const latBand = Math.exp(-Math.pow((v - 0.5) / 0.4, 2));
     for (let x = 0; x < nw; x++) {
       const u = x / nw;
-      // Domain-warped FBM for organic cosmic filaments
-      const wx = fbm(u + 0.17, v * 0.9 + 0.11);
-      const wy = fbm(u + 0.53, v * 0.9 + 0.37);
-      const base = fbm(u + (wx - 0.5) * 0.16, clamp(v + (wy - 0.5) * 0.16, 0, 1));
-      const ridge = 1 - Math.abs(fbm(u * 2 + 0.31, v) * 2 - 1);
+      // Two-stage domain warp for intricate swirling cosmic gas
+      const wx1 = fbm(u + 0.17, v * 0.92 + 0.11);
+      const wy1 = fbm(u + 0.53, v * 0.92 + 0.37);
+      const wu = u + (wx1 - 0.5) * 0.18;
+      const wv = clamp(v + (wy1 - 0.5) * 0.18, 0, 1);
+
+      const base = fbm(wu, wv);
+      const fine = n4(wu * 1.5 + 0.29, wv) * 0.6 + n5(wu * 1.5 + 0.61, wv) * 0.4;
+      const ridge1 = 1 - Math.abs(fbm(wu * 1.8 + 0.31, wv) * 2 - 1);
+      const ridge2 = 1 - Math.abs(fine * 2 - 1);
       const ion = fbm(u + 0.71, v + 0.23);
 
-      // Nebula intensity with dark cosmic voids & bright crimson ridges
-      const cloud = clamp((base - 0.32) * 1.9, 0, 1) * (0.38 + 0.62 * latBand);
-      const filament = Math.pow(clamp(ridge, 0, 1), 2.3) * cloud;
-      const dustMask = clamp((fbm(u + 0.41, v + 0.63) - 0.46) * 2.6, 0, 0.78);
-      const net = cloud * (1 - dustMask * 0.65);
+      // Nebula density, crisp filaments, and dark dust lanes
+      const cloud = clamp((base - 0.30) * 2.0, 0, 1) * (0.34 + 0.66 * latBand);
+      const filament = (Math.pow(clamp(ridge1, 0, 1), 2.5) * 0.65 + Math.pow(clamp(ridge2, 0, 1), 3.2) * 0.35) * cloud;
+      const dustVal = fbm(wu + 0.41, wv + 0.63);
+      const dustMask = clamp((dustVal - 0.45) * 3.1, 0, 0.88);
+      // Warm glowing rim where bright gas meets dark dust rifts
+      const rim = Math.exp(-Math.pow((dustVal - 0.46) / 0.055, 2)) * cloud;
+      const net = cloud * (1 - dustMask * 0.76);
 
-      // Deep space black-crimson + scarlet ridges + subtle violet-blue ionized pockets
-      const bluePocket = Math.pow(clamp((ion - 0.54) * 2.5, 0, 1), 1.6) * net;
-      const r = clamp(3 + net * 155 + filament * 115 - bluePocket * 35, 0, 255);
-      const g = clamp(1 + net * 14 + filament * 44 + bluePocket * 42, 0, 255);
-      const b = clamp(4 + net * 24 + filament * 20 + bluePocket * 115, 0, 255);
+      // Ionized blue-violet pockets
+      const bluePocket = Math.pow(clamp((ion - 0.53) * 2.6, 0, 1), 1.65) * net;
+      const r = clamp(2 + net * 150 + filament * 125 + rim * 95 - bluePocket * 38, 0, 255);
+      const g = clamp(1 + net * 12 + filament * 46 + rim * 38 + bluePocket * 48, 0, 255);
+      const b = clamp(3 + net * 22 + filament * 22 + rim * 12 + bluePocket * 130, 0, 255);
 
       const idx = (y * nw + x) * 4;
       d[idx] = r;
@@ -116,15 +126,26 @@ function makeOrbitSkyTexture() {
   g.imageSmoothingEnabled = true;
   g.drawImage(nc, 0, 0, w, h);
 
-  // 2. Add a few luminous crimson & violet-blue nebula cores (additive)
+  // 2. Dark ionized cavity + luminous crimson/violet nebula cores
   g.save();
+  const cavityX = 0.28 * w;
+  const cavityY = 0.48 * h;
+  const cavGrad = g.createRadialGradient(cavityX, cavityY, 24, cavityX, cavityY, 280);
+  cavGrad.addColorStop(0, 'rgba(2,1,4,0.88)');
+  cavGrad.addColorStop(0.52, 'rgba(4,2,8,0.62)');
+  cavGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = cavGrad;
+  g.beginPath();
+  g.arc(cavityX, cavityY, 280, 0, TAU);
+  g.fill();
+
   g.globalCompositeOperation = 'screen';
   const cores = [
-    [0.24, 0.46, 0.16, 0.11, -0.32, 'rgba(210,32,48,0.28)'],
-    [0.34, 0.54, 0.12, 0.08, 0.25, 'rgba(95,125,215,0.20)'],
-    [0.74, 0.45, 0.18, 0.12, 0.18, 'rgba(225,45,35,0.26)'],
-    [0.52, 0.66, 0.15, 0.09, -0.15, 'rgba(185,24,62,0.24)'],
-    [0.88, 0.36, 0.13, 0.09, 0.35, 'rgba(130,85,195,0.16)'],
+    [0.21, 0.45, 0.14, 0.09, -0.32, 'rgba(220,38,48,0.26)'],
+    [0.34, 0.52, 0.11, 0.07, 0.25, 'rgba(105,145,240,0.22)'],
+    [0.74, 0.45, 0.17, 0.11, 0.18, 'rgba(235,52,32,0.26)'],
+    [0.52, 0.66, 0.14, 0.08, -0.15, 'rgba(190,28,68,0.22)'],
+    [0.88, 0.36, 0.12, 0.08, 0.35, 'rgba(135,95,215,0.18)'],
   ];
   for (const [cx, cy, rx, ry, rot, col] of cores) {
     g.save();
@@ -144,64 +165,103 @@ function makeOrbitSkyTexture() {
   }
   g.restore();
 
-  // 3. Detailed Spiral Galaxy (golden-white core + crimson/blue spiral arms)
+  // 3. Hero Spiral Galaxy (golden-white core + dark dust lanes + crimson/blue spiral arms)
   {
     const gx = 0.62 * w;
     const gy = 0.36 * h;
-    const gr = 155;
+    const gr = 310;
     g.save();
     g.translate(gx, gy);
     g.rotate(-0.38);
-    g.scale(1.18, 0.72);
+    g.scale(1.22, 0.72);
     g.globalCompositeOperation = 'screen';
 
-    const halo = g.createRadialGradient(0, 0, 2, 0, 0, gr);
-    halo.addColorStop(0, 'rgba(255,242,210,0.95)');
-    halo.addColorStop(0.12, 'rgba(255,175,110,0.68)');
-    halo.addColorStop(0.38, 'rgba(195,45,55,0.28)');
+    const halo = g.createRadialGradient(0, 0, 4, 0, 0, gr);
+    halo.addColorStop(0, 'rgba(255,248,225,0.98)');
+    halo.addColorStop(0.09, 'rgba(255,195,125,0.78)');
+    halo.addColorStop(0.28, 'rgba(210,55,60,0.34)');
+    halo.addColorStop(0.65, 'rgba(120,20,38,0.10)');
     halo.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = halo;
     g.beginPath();
     g.arc(0, 0, gr, 0, TAU);
     g.fill();
 
-    // Spiral arms
+    // Spiral arms with star-forming H-II knots & blue young clusters
     for (let arm = 0; arm < 3; arm++) {
       const baseAngle = (arm * TAU) / 3;
-      for (let i = 0; i < 160; i++) {
-        const t = i / 160;
-        const rad = 10 + t * (gr * 0.88);
-        const ang = baseAngle + t * 4.1 + (rand() - 0.5) * (0.28 + t * 0.25);
+      for (let i = 0; i < 360; i++) {
+        const t = i / 360;
+        const rad = 18 + t * (gr * 0.90);
+        const ang = baseAngle + t * 4.4 + (rand() - 0.5) * (0.24 + t * 0.24);
         const px = Math.cos(ang) * rad;
         const py = Math.sin(ang) * rad;
-        const sz = (1 - t * 0.65) * (2.5 + rand() * 5.5);
-        g.fillStyle = rand() < 0.28
-          ? `rgba(145,185,255,${(1 - t) * 0.22})`
-          : `rgba(255,${Math.floor(110 + (1 - t) * 115)},${Math.floor(75 + (1 - t) * 90)},${(1 - t) * 0.24})`;
+        const sz = (1 - t * 0.62) * (3 + rand() * 8.5);
+        const roll = rand();
+        g.fillStyle = roll < 0.26
+          ? `rgba(155,195,255,${(1 - t) * 0.24})`
+          : roll < 0.45
+            ? `rgba(255,65,85,${(1 - t) * 0.26})`
+            : `rgba(255,${Math.floor(125 + (1 - t) * 110)},${Math.floor(80 + (1 - t) * 95)},${(1 - t) * 0.22})`;
         g.beginPath();
         g.arc(px, py, sz, 0, TAU);
+        g.fill();
+      }
+    }
+
+    // Subtle dark dust lanes inside spiral arms
+    g.globalCompositeOperation = 'source-over';
+    for (let arm = 0; arm < 3; arm++) {
+      const baseAngle = (arm * TAU) / 3 - 0.14;
+      for (let i = 0; i < 90; i++) {
+        const t = 0.08 + (i / 90) * 0.72;
+        const rad = 18 + t * (gr * 0.85);
+        const ang = baseAngle + t * 4.4 + (rand() - 0.5) * 0.12;
+        g.fillStyle = `rgba(12,2,5,${(1 - t) * 0.22})`;
+        g.beginPath();
+        g.arc(Math.cos(ang) * rad, Math.sin(ang) * rad, 4 + rand() * 7, 0, TAU);
         g.fill();
       }
     }
     g.restore();
   }
 
-  // 4. Crisp circular stars (latitude-compensated so poles don't stretch) + hero diffraction spikes
+  // 3b. Two distant background galaxies (edge-on amber lenticular + tiny blue-rose spiral)
+  const drawMiniGalaxy = (mx, my, mr, rot, sy, coreCol, outerCol) => {
+    g.save();
+    g.translate(mx * w, my * h);
+    g.rotate(rot);
+    g.scale(1, sy);
+    g.globalCompositeOperation = 'screen';
+    const mg = g.createRadialGradient(0, 0, 1, 0, 0, mr);
+    mg.addColorStop(0, coreCol);
+    mg.addColorStop(0.28, outerCol);
+    mg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = mg;
+    g.beginPath();
+    g.arc(0, 0, mr, 0, TAU);
+    g.fill();
+    g.restore();
+  };
+  drawMiniGalaxy(0.84, 0.24, 58, 0.42, 0.28, 'rgba(255,220,170,0.85)', 'rgba(210,95,55,0.28)');
+  drawMiniGalaxy(0.14, 0.30, 44, -0.55, 0.62, 'rgba(215,225,255,0.75)', 'rgba(155,95,185,0.24)');
+
+  // 4. Dense multi-scale circular starfield (latitude-compensated) + 4-point diffraction spikes
   g.save();
   g.globalCompositeOperation = 'screen';
-  for (let i = 0; i < 1900; i++) {
+  for (let i = 0; i < 4500; i++) {
     const sx = rand() * w;
     const sy = rand() * h;
     const lat = (sy / h - 0.5) * Math.PI;
     const xScale = 1 / Math.max(0.28, Math.cos(lat));
     const bright = rand();
-    const r = bright > 0.985 ? 1.8 + rand() * 1.1 : bright > 0.85 ? 0.95 + rand() * 0.65 : 0.45 + rand() * 0.45;
-    const alpha = bright > 0.9 ? 0.92 : 0.35 + rand() * 0.55;
+    const r = bright > 0.993 ? 2.8 + rand() * 1.6 : bright > 0.88 ? 1.3 + rand() * 0.9 : 0.55 + rand() * 0.65;
+    const alpha = bright > 0.9 ? 0.94 : 0.28 + rand() * 0.58;
     const tint = rand();
     const col = tint < 0.28
-      ? `rgba(175,210,255,${alpha})`
-      : tint < 0.55
-        ? `rgba(255,222,175,${alpha})`
+      ? `rgba(175,212,255,${alpha})`
+      : tint < 0.56
+        ? `rgba(255,222,172,${alpha})`
         : tint < 0.72
           ? `rgba(255,175,185,${alpha})`
           : `rgba(255,250,248,${alpha})`;
@@ -210,24 +270,23 @@ function makeOrbitSkyTexture() {
     g.translate(sx, sy);
     g.scale(xScale, 1);
 
-    if (bright > 0.988) {
-      // Soft glow + delicate 4-point diffraction spike
-      const sg = g.createRadialGradient(0, 0, 0, 0, 0, r * 6);
+    if (bright > 0.993) {
+      const sg = g.createRadialGradient(0, 0, 0, 0, 0, r * 6.5);
       sg.addColorStop(0, col);
-      sg.addColorStop(0.3, col.replace(/[\d.]+\)$/, '0.28)'));
+      sg.addColorStop(0.28, col.replace(/[\d.]+\)$/, '0.32)'));
       sg.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = sg;
       g.beginPath();
-      g.arc(0, 0, r * 6, 0, TAU);
+      g.arc(0, 0, r * 6.5, 0, TAU);
       g.fill();
 
-      g.strokeStyle = col.replace(/[\d.]+\)$/, '0.65)');
-      g.lineWidth = 0.85;
+      g.strokeStyle = col.replace(/[\d.]+\)$/, '0.72)');
+      g.lineWidth = 1.1;
       g.beginPath();
-      g.moveTo(-r * 6.5, 0);
-      g.lineTo(r * 6.5, 0);
-      g.moveTo(0, -r * 6.5);
-      g.lineTo(0, r * 6.5);
+      g.moveTo(-r * 7.5, 0);
+      g.lineTo(r * 7.5, 0);
+      g.moveTo(0, -r * 7.5);
+      g.lineTo(0, r * 7.5);
       g.stroke();
     } else {
       g.fillStyle = col;
