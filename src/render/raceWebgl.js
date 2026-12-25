@@ -132,11 +132,14 @@ function makeOrbitCubeTexture() {
         const rim = Math.exp(-Math.pow((dust - 0.45) / 0.032, 2)) * cloud;
         const net = cloud * (1 - dustMask);
         const bluePocket = Math.pow(clamp((ion - 0.54) * 2.8, 0, 1), 1.8) * net;
+        // Subtle deep cosmic blue-indigo glow in parts of the dark voids
+        const voidBlueNoise = fbm3(dx * 0.9 + 6.1, dy * 0.9 + 1.9, dz * 0.9 + 8.4);
+        const voidBlue = smooth((voidBlueNoise - 0.43) * 3.2) * (0.45 + 0.55 * ion) * (1 - clamp(net * 2.2, 0, 1));
 
         const idx = (py * size + px) * 4;
-        d[idx] = clamp(2 + net * 165 + filament * 140 + rim * 125 - bluePocket * 40, 0, 255);
-        d[idx + 1] = clamp(1 + net * 14 + filament * 52 + rim * 54 + bluePocket * 62, 0, 255);
-        d[idx + 2] = clamp(3 + net * 24 + filament * 24 + rim * 22 + bluePocket * 150, 0, 255);
+        d[idx] = clamp(2 + net * 165 + filament * 140 + rim * 125 - bluePocket * 40 + voidBlue * 10, 0, 255);
+        d[idx + 1] = clamp(1 + net * 14 + filament * 52 + rim * 54 + bluePocket * 62 + voidBlue * 26, 0, 255);
+        d[idx + 2] = clamp(3 + net * 24 + filament * 24 + rim * 22 + bluePocket * 150 + voidBlue * 62, 0, 255);
         d[idx + 3] = 255;
       }
     }
