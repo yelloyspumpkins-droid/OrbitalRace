@@ -836,14 +836,14 @@ function getLaneLampSprite(tierIdx, colorRgb) {
   c.height = s;
   const g = c.getContext('2d');
 
-  // Outer ambient neon glow
-  const outerGlow = g.createRadialGradient(cx, cy, s * 0.14, cx, cy, s * 0.49);
-  outerGlow.addColorStop(0, `rgba(${colorRgb},0.55)`);
-  outerGlow.addColorStop(0.55, `rgba(${colorRgb},0.18)`);
+  // Outer ambient neon glow (bright & saturated)
+  const outerGlow = g.createRadialGradient(cx, cy, s * 0.12, cx, cy, s * 0.50);
+  outerGlow.addColorStop(0, `rgba(${colorRgb},0.88)`);
+  outerGlow.addColorStop(0.45, `rgba(${colorRgb},0.42)`);
   outerGlow.addColorStop(1, `rgba(${colorRgb},0)`);
   g.fillStyle = outerGlow;
   g.beginPath();
-  g.arc(cx, cy, s * 0.49, 0, TAU);
+  g.arc(cx, cy, s * 0.50, 0, TAU);
   g.fill();
 
   // Gunmetal saucer disc body (3D bevel + lower rim)
@@ -859,9 +859,9 @@ function getLaneLampSprite(tierIdx, colorRgb) {
 
   // Main gunmetal housing
   const bodyGrad = g.createRadialGradient(-s * 0.08, -s * 0.10, s * 0.05, 0, 0, s * 0.35);
-  bodyGrad.addColorStop(0, '#5a6678');
-  bodyGrad.addColorStop(0.55, '#2b3340');
-  bodyGrad.addColorStop(1, '#141922');
+  bodyGrad.addColorStop(0, '#6a778c');
+  bodyGrad.addColorStop(0.55, '#333d4d');
+  bodyGrad.addColorStop(1, '#181f2a');
   g.fillStyle = bodyGrad;
   g.beginPath();
   g.arc(0, 0, s * 0.34, 0, TAU);
@@ -874,31 +874,40 @@ function getLaneLampSprite(tierIdx, colorRgb) {
   g.arc(0, 0, s * 0.27, 0, TAU);
   g.stroke();
 
-  // 4 side emitters around perimeter (cyan/mint/violet glow)
+  // 4 bright side emitters around perimeter
   for (let i = 0; i < 4; i++) {
     const a = (i * TAU) / 4;
     const ex = Math.cos(a) * s * 0.31;
     const ey = Math.sin(a) * s * 0.31;
     g.fillStyle = `rgb(${colorRgb})`;
     g.beginPath();
-    g.arc(ex, ey, s * 0.036, 0, TAU);
+    g.arc(ex, ey, s * 0.048, 0, TAU);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(ex, ey, s * 0.022, 0, TAU);
     g.fill();
   }
 
   // 4 metallic bolts/rivets on diagonal corners
-  g.fillStyle = '#738196';
+  g.fillStyle = '#8796ad';
   for (let i = 0; i < 4; i++) {
     const a = (i * TAU) / 4 + Math.PI / 4;
     g.beginPath();
-    g.arc(Math.cos(a) * s * 0.29, Math.sin(a) * s * 0.29, s * 0.022, 0, TAU);
+    g.arc(Math.cos(a) * s * 0.29, Math.sin(a) * s * 0.29, s * 0.024, 0, TAU);
     g.fill();
   }
 
-  // Glowing neon ring around central dome
+  // Bright glowing neon ring around central dome
   g.strokeStyle = `rgb(${colorRgb})`;
-  g.lineWidth = 4.2;
+  g.lineWidth = 6.0;
   g.beginPath();
-  g.arc(0, 0, s * 0.20, 0, TAU);
+  g.arc(0, 0, s * 0.205, 0, TAU);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.55)';
+  g.lineWidth = 2.0;
+  g.beginPath();
+  g.arc(0, 0, s * 0.205, 0, TAU);
   g.stroke();
 
   // Inner dark collar
@@ -907,14 +916,14 @@ function getLaneLampSprite(tierIdx, colorRgb) {
   g.arc(0, 0, s * 0.16, 0, TAU);
   g.fill();
 
-  // Glowing central dome with specular highlight
-  const domeGrad = g.createRadialGradient(-s * 0.03, -s * 0.04, s * 0.01, 0, -1, s * 0.13);
+  // Bright glowing central dome with strong white-hot core
+  const domeGrad = g.createRadialGradient(-s * 0.02, -s * 0.03, s * 0.01, 0, -1, s * 0.145);
   domeGrad.addColorStop(0, '#ffffff');
-  domeGrad.addColorStop(0.38, `rgb(${colorRgb})`);
-  domeGrad.addColorStop(1, `rgba(${colorRgb},0.75)`);
+  domeGrad.addColorStop(0.55, `rgb(${colorRgb})`);
+  domeGrad.addColorStop(1, `rgba(${colorRgb},0.88)`);
   g.fillStyle = domeGrad;
   g.beginPath();
-  g.arc(0, -1, s * 0.125, 0, TAU);
+  g.arc(0, -1, s * 0.14, 0, TAU);
   g.fill();
 
   g.restore();
@@ -936,7 +945,7 @@ function drawLaneLamps() {
     const end = fork ? (branch === 'small' ? 15000 : 30000) : race.length;
     for (let row = -1; row <= 1; row++) {
       if (branch === 'small' && row !== 0) continue;
-      const brightness = 0.28 + 0.72 * Math.max(0, 1 - Math.abs(player.y - row));
+      const brightness = 0.52 + 0.48 * Math.max(0, 1 - Math.abs(player.y - row));
       const color = tierColors[row + 1];
       const sprite = getLaneLampSprite(row + 1, color);
       for (let index = first; index <= last; index++) {
@@ -955,8 +964,8 @@ function drawLaneLamps() {
               line(
                 at(0),
                 at(pitchMetres * blend),
-                'rgba(' + color + ',' + brightness * blend * Math.min(1, 420 / mid[2]) + ')',
-                clamp((focal * 0.21) / mid[2], 0.9, 8.5)
+                'rgba(' + color + ',' + Math.min(1, brightness * blend * Math.min(1, 560 / mid[2]) * 1.25) + ')',
+                clamp((focal * 0.28) / mid[2], 1.2, 11)
               );
             }
             if (blend === 1) continue;
@@ -964,10 +973,10 @@ function drawLaneLamps() {
           const screen = project(fork ? forkPoint(x, y, distance, branch) : ringPoint(x, y, distance));
           if (!screen) continue;
           const [sx, sy, d] = screen;
-          if (sx < -24 || sx > W + 24 || sy < -24 || sy > H + 24) continue;
-          const size = clamp((focal * (accent ? 0.34 : 0.24)) / d, 0.75, 16);
-          const alpha = (1 - blend) * brightness * Math.min(1, 420 / d);
-          if (size >= 2.2) {
+          if (sx < -32 || sx > W + 32 || sy < -32 || sy > H + 32) continue;
+          const size = clamp((focal * (accent ? 0.56 : 0.40)) / d, 1.1, 26);
+          const alpha = Math.min(1, (1 - blend) * brightness * Math.min(1, 560 / d) * 1.25);
+          if (size >= 1.8) {
             ctx.save();
             ctx.globalAlpha = alpha;
             ctx.drawImage(sprite, sx - size, sy - size, size * 2, size * 2);
@@ -976,6 +985,10 @@ function drawLaneLamps() {
             ctx.fillStyle = 'rgba(' + color + ',' + alpha + ')';
             ctx.beginPath();
             ctx.arc(sx, sy, size, 0, TAU);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(' + color + ',' + 0.35 * alpha + ')';
+            ctx.beginPath();
+            ctx.arc(sx, sy, size * 2.2, 0, TAU);
             ctx.fill();
           }
         }
