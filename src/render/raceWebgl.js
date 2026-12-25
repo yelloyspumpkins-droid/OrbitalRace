@@ -195,7 +195,7 @@ function buildOrbitNebulaGroup() {
       map: tex,
       color: palette[Math.floor(rand() * palette.length)],
       transparent: true,
-      opacity: 0.36 + rand() * 0.18,
+      opacity: 0.22 + rand() * 0.14,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
@@ -222,7 +222,7 @@ function buildOrbitNebulaGroup() {
       map: tex,
       color: palette[Math.floor(rand() * palette.length)],
       transparent: true,
-      opacity: 0.30 + rand() * 0.18,
+      opacity: 0.18 + rand() * 0.12,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
@@ -522,7 +522,7 @@ function initRaceWebglBg(canvas) {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 0.62;
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color('#030104');
@@ -610,6 +610,7 @@ function initRaceWebglBg(canvas) {
           col += base.rgb * wisps * (0.55 + 0.75 * cloudMask);
           col += vec3(0.95, 0.34, 0.38) * rim * cloudMask * 0.34;
           col += vec3(0.16, 0.28, 0.52) * wisps * (1.0 - cloudMask) * 0.16;
+          col *= 0.62;
 
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
