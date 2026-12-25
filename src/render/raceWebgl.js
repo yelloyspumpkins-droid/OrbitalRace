@@ -17,8 +17,6 @@ let lastDomeKey = '';
 let heroPlanet = null;
 let secondaryPlanet = null;
 let starPoints = null;
-let nebulaGroup = null;
-let lastNebulaRoute = '';
 
 const reducedMotionQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -26,16 +24,17 @@ function isCanvasOrLoadedImage(img) {
   return Boolean(img && (img instanceof HTMLCanvasElement || (img.complete && img.naturalWidth > 0)));
 }
 
-function makeNebulaTexture(c1, c2) {
+function makeStarTexture() {
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = 64;
   const g = c.getContext('2d');
-  const grad = g.createRadialGradient(128, 128, 4, 128, 128, 124);
-  grad.addColorStop(0, c1);
-  grad.addColorStop(0.45, c2);
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.25, 'rgba(235,245,255,0.85)');
+  grad.addColorStop(0.6, 'rgba(200,225,255,0.22)');
   grad.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 256);
+  g.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
@@ -67,14 +66,13 @@ function initRaceWebglBg(canvas) {
     skyDome = new THREE.Mesh(domeGeo, domeMat);
     scene.add(skyDome);
 
-    // Fixed volumetric 3D starfield distributed throughout the interior of the sphere
-    const starCount = 1400;
+    // Fixed volumetric 3D starfield with round soft-glow star sprite (no squares)
+    const starCount = 1200;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
-      // Deterministic pseudo-random spherical distribution inside r=600..15000
       const u = ((i * 0.61803398875) % 1) * 2 - 1;
       const phi = (i * 2.3999632297) % TAU;
-      const r = 600 + (((i * 7919) % 1000) / 1000) * 14400;
+      const r = 900 + (((i * 7919) % 1000) / 1000) * 14000;
       const s = Math.sqrt(Math.max(0, 1 - u * u));
       starPos[i * 3] = r * s * Math.cos(phi);
       starPos[i * 3 + 1] = r * u * 0.7;
@@ -83,21 +81,19 @@ function initRaceWebglBg(canvas) {
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const starMat = new THREE.PointsMaterial({
-      color: '#e0f2fe',
-      size: 28,
+      map: makeStarTexture(),
+      color: '#eef6ff',
+      size: 36,
       sizeAttenuation: true,
       transparent: true,
-      opacity: 0.78,
+      alphaTest: 0.02,
+      opacity: 0.85,
       depthWrite: false,
     });
     starPoints = new THREE.Points(starGeo, starMat);
     scene.add(starPoints);
 
-    // Fixed 3D nebula clouds inside the sphere
-    nebulaGroup = new THREE.Group();
-    scene.add(nebulaGroup);
-
-    // Fixed 3D planets inside the sphere
+    // Fixed 3D planets inside the sphere (Orbit route only, matching canvas.js)
     heroPlanet = new THREE.Sprite(
       new THREE.SpriteMaterial({ transparent: true, depthWrite: false })
     );
@@ -105,7 +101,7 @@ function initRaceWebglBg(canvas) {
     scene.add(heroPlanet);
 
     secondaryPlanet = new THREE.Sprite(
-      new THREE.SpriteMaterial({ transparent: true, opacity: 0.72, depthWrite: false })
+      new THREE.SpriteMaterial({ transparent: true, opacity: 0.62, depthWrite: false })
     );
     secondaryPlanet.visible = false;
     scene.add(secondaryPlanet);
@@ -116,38 +112,6 @@ function initRaceWebglBg(canvas) {
     console.warn('WebGL race background fallback:', err);
     webglFailed = true;
     return false;
-  }
-}
-
-function syncNebulae(route) {
-  if (route === lastNebulaRoute) return;
-  lastNebulaRoute = route;
-  while (nebulaGroup.children.length) nebulaGroup.remove(nebulaGroup.children[0]);
-
-  const palette =
-    route === 'duel'
-      ? ['rgba(255,176,56,0.24)', 'rgba(180,55,18,0.10)']
-      : route === 'orbit'
-        ? ['rgba(235,45,92,0.22)', 'rgba(55,48,145,0.10)']
-        : ['rgba(56,189,248,0.22)', 'rgba(99,102,241,0.10)'];
-  const tex = makeNebulaTexture(palette[0], palette[1]);
-
-  for (let i = 0; i < 18; i++) {
-    const a = (i * TAU) / 18 + 0.3;
-    const rad = 2200 + (i % 4) * 1900;
-    const y = ((i % 5) - 2) * 850;
-    const sp = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: tex,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
-    sp.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
-    const sz = 2400 + (i % 3) * 1100;
-    sp.scale.set(sz, sz * 0.75, 1);
-    nebulaGroup.add(sp);
   }
 }
 
@@ -187,9 +151,8 @@ function syncSkyDome() {
       secondaryPlanet.material.needsUpdate = true;
     }
   }
-  syncNebulae(route);
 
-  // Fixed world-space positions inside the sphere (never move with player or camera)
+  // Only Orbit has the 2 planets (Star / Duel have no planets, matching canvas.js)
   if (route === 'orbit') {
     if (heroPlanet.material.map) {
       heroPlanet.visible = true;
@@ -207,13 +170,7 @@ function syncSkyDome() {
     }
   } else {
     heroPlanet.visible = false;
-    if (secondaryPlanet.material.map) {
-      secondaryPlanet.visible = true;
-      secondaryPlanet.position.set(3400, 720, 2600);
-      secondaryPlanet.scale.set(850, 850, 1);
-    } else {
-      secondaryPlanet.visible = false;
-    }
+    secondaryPlanet.visible = false;
   }
 }
 
@@ -229,7 +186,6 @@ export function renderWebglRaceBg() {
     renderer.setSize(W, H, false);
   }
 
-  // Match raceScene camera FOV and orientation
   const speedRatio = phase === 'race' ? clamp((player.v * 3.6 - 480) / 420, 0, 1) : 0;
   const baseFocal = Math.min(H * 0.91, W * 1.06);
   const dynamicFocal = baseFocal * (1 - 0.13 * speedRatio);
@@ -250,7 +206,7 @@ export function renderWebglRaceBg() {
 
   syncSkyDome();
 
-  // Move the camera through 3D world space inside the fixed sphere!
+  // Move the camera through 3D world space inside the fixed sphere
   const px = player.x * LANE;
   const py = player.y * LEVEL;
   let camX = px;
