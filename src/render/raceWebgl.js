@@ -353,14 +353,75 @@ function buildPlanetBastion() {
     cachedPlanetTex = new THREE.TextureLoader().load('./assets/images/planet-bastion.jpg');
     cachedPlanetTex.colorSpace = THREE.SRGBColorSpace;
   }
-  const mat = new THREE.MeshLambertMaterial({
-    map: cachedPlanetTex,
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: cachedPlanetTex } },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vViewDir = normalize(cameraPosition - worldPos.xyz);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform sampler2D uMap;
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(vViewDir);
+        vec3 tex = texture2D(uMap, vUv).rgb;
+
+        vec3 keyDir = normalize(vec3(0.75, 0.45, 0.50));
+        vec3 fillDir = normalize(vec3(-0.75, -0.35, -0.55));
+        float diffKey = max(0.0, dot(N, keyDir));
+        float diffFill = max(0.0, dot(N, fillDir));
+
+        float ndv = clamp(dot(N, V), 0.0, 1.0);
+        float fres = 1.0 - ndv;
+        float rim = fres * fres * fres;
+
+        vec3 lit = tex * (vec3(0.10, 0.08, 0.16) + vec3(1.12, 0.86, 0.78) * diffKey + vec3(0.24, 0.52, 0.98) * diffFill * 0.65);
+        // Blue environmental rim glow + subtle nebula haze blend
+        lit += vec3(0.28, 0.66, 1.0) * rim * (0.58 + 0.55 * diffFill + 0.25 * diffKey);
+        lit = mix(lit, vec3(0.10, 0.05, 0.14), 0.18 + 0.14 * fres);
+
+        gl_FragColor = vec4(lit, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
   });
+
+  const group = new THREE.Group();
+  group.position.set(-8600, 520, -7200);
+
+  const haloMat = new THREE.SpriteMaterial({
+    map: getStarPointTexture(),
+    color: '#4a8cff',
+    transparent: true,
+    opacity: 0.28,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const halo = new THREE.Sprite(haloMat);
+  halo.scale.set(9800, 9800, 1);
+  group.add(halo);
+
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(-7600, 450, -6400);
-  mesh.scale.setScalar(2200);
+  mesh.scale.setScalar(3600);
   mesh.rotation.set(0.18, 0.55, -0.12);
-  return mesh;
+  group.add(mesh);
+
+  return group;
 }
 
 // High-detail per-pixel procedural spiral galaxy (continuous logarithmic arms, dark dust lanes, golden core, H-II crimson & blue outer arms)
@@ -584,15 +645,6 @@ function initRaceWebglBg(canvas) {
     orbitStarfield = buildOrbitStarfield();
     orbitStarfield.visible = false;
     scene.add(orbitStarfield);
-
-    const ambLight = new THREE.AmbientLight('#662834', 1.25);
-    scene.add(ambLight);
-    const keyLight = new THREE.DirectionalLight('#ffd9c8', 2.4);
-    keyLight.position.set(1, 0.55, 0.65);
-    scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight('#5577bb', 0.9);
-    rimLight.position.set(-1, -0.4, -0.6);
-    scene.add(rimLight);
 
     planetBastionMesh = buildPlanetBastion();
     planetBastionMesh.visible = false;
