@@ -362,8 +362,8 @@ function initRaceWebglBg(canvas) {
         varying vec3 vDir;
 
         float hash31(vec3 p) {
-          p = fract(p * 0.1031);
-          p += dot(p, p.yzx + 33.33);
+          p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+          p += dot(p, p.yxz + 33.33);
           return fract((p.x + p.y) * p.z);
         }
 
@@ -380,23 +380,45 @@ function initRaceWebglBg(canvas) {
           );
         }
 
+        float fbm4(vec3 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise3(p);
+            p = p * 2.07 + vec3(13.1, 7.7, 19.3);
+            a *= 0.5;
+          }
+          return v;
+        }
+
         void main() {
           vec3 dir = normalize(vDir);
           vec4 base = textureCube(uSky, dir);
 
-          // Clean alias-free 3D GPU turbulence for crisp contours without speckled grain
-          float n1 = noise3(dir * 10.0);
-          float n2 = noise3(dir * 22.0 + n1 * 1.4);
-          float detail = n1 * 0.58 + n2 * 0.42;
+          // Native-resolution domain-warped 3D nebula filaments (NaN-free, zero blur)
+          vec3 q = vec3(
+            fbm4(dir * 3.8),
+            fbm4(dir * 3.8 + vec3(5.2, 1.3, 8.1)),
+            fbm4(dir * 3.8 + vec3(2.8, 9.4, 4.3))
+          );
+          float f = fbm4(dir * 7.5 + q * 1.9);
+          float fine = fbm4(dir * 21.0 + q * 2.5);
 
-          float ridge = pow(1.0 - abs(n2 * 2.0 - 1.0), 3.0);
-          float contour = smoothstep(0.25, 0.72, detail);
-          float rim = exp(-pow((detail - 0.46) / 0.085, 2.0));
+          float r1 = max(0.0, 1.0 - abs(noise3(dir * 14.0 + q * 2.2) * 2.0 - 1.0));
+          float r2 = max(0.0, 1.0 - abs(noise3(dir * 32.0 + q * 2.8) * 2.0 - 1.0));
+          float wisps = (r1 * r1 * r1) * 0.62 + (r2 * r2 * r2 * r2) * 0.38;
+
+          float contour = smoothstep(0.30, 0.72, f * 0.65 + fine * 0.35);
+          float edge = (f - 0.47) / 0.055;
+          float rim = exp(-(edge * edge));
 
           float lum = dot(base.rgb, vec3(0.3, 0.5, 0.2));
-          vec3 col = base.rgb * (0.72 + 0.52 * contour);
-          col += base.rgb * ridge * 0.45;
-          col += vec3(0.92, 0.30, 0.34) * rim * smoothstep(0.05, 0.28, lum) * 0.30;
+          float cloudMask = smoothstep(0.03, 0.24, lum);
+
+          vec3 col = base.rgb * (0.58 + 0.92 * contour);
+          col += base.rgb * wisps * (0.55 + 0.75 * cloudMask);
+          col += vec3(0.95, 0.34, 0.38) * rim * cloudMask * 0.34;
+          col += vec3(0.16, 0.28, 0.52) * wisps * (1.0 - cloudMask) * 0.16;
 
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
@@ -425,31 +447,6 @@ function initRaceWebglBg(canvas) {
     heroGalaxyMesh.visible = false;
     scene.add(heroGalaxyMesh);
 
-    // Volumetric 3D world-space dust-pillar layers inside the sphere for real parallax
-    if (!cachedPillarTex) cachedPillarTex = makeDustPillarTexture();
-    orbitVolumetricGroup = new THREE.Group();
-    const pillarSpecs = [
-      [-9200, 1200, -8200, 8800, 0.25],
-      [7800, -1600, 8600, 9600, -0.45],
-      [-2400, 2600, 10800, 8400, 0.65],
-    ];
-    for (const [px, py, pz, sz, rot] of pillarSpecs) {
-      const pMat = new THREE.MeshBasicMaterial({
-        map: cachedPillarTex,
-        transparent: true,
-        opacity: 0.92,
-        depthWrite: false,
-        fog: false,
-      });
-      const pMesh = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), pMat);
-      pMesh.position.set(px, py, pz);
-      pMesh.lookAt(0, 0, 0);
-      pMesh.rotateZ(rot);
-      orbitVolumetricGroup.add(pMesh);
-    }
-    orbitVolumetricGroup.visible = false;
-    scene.add(orbitVolumetricGroup);
-
     initialized = true;
     return true;
   } catch (err) {
@@ -472,11 +469,9 @@ function syncSkyDome() {
     skyDome.visible = false;
     orbitSkyBox.visible = true;
     heroGalaxyMesh.visible = true;
-    orbitVolumetricGroup.visible = true;
   } else {
     orbitSkyBox.visible = false;
     heroGalaxyMesh.visible = false;
-    orbitVolumetricGroup.visible = false;
     skyDome.visible = true;
     if (imgReady) {
       const tex = new THREE.CanvasTexture(img);
