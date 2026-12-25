@@ -13,8 +13,11 @@ let lastW = 0;
 let lastH = 0;
 
 let skyDome = null;
+let orbitSkyBox = null;
+let heroGalaxyMesh = null;
 let lastDomeKey = '';
-let cachedOrbitSkyTex = null;
+let cachedOrbitCubeTex = null;
+let cachedGalaxyTex = null;
 
 const reducedMotionQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -22,285 +25,219 @@ function isCanvasOrLoadedImage(img) {
   return Boolean(img && (img instanceof HTMLCanvasElement || (img.complete && img.naturalWidth > 0)));
 }
 
-// Rich deep-space crimson nebula, dark dust rifts, violet-blue ionized pockets, spiral & distant galaxies, and dense starfield
-function makeOrbitSkyTexture() {
-  const w = 4096;
-  const h = 2048;
-  const nw = 1024;
-  const nh = 512;
-
-  // Deterministic PRNG
+// 3D periodic value noise (seamless across all 6 cube faces — zero pole pinching, no stars)
+function makeOrbitCubeTexture() {
+  const size = 512;
+  const N = 32;
   let seed = 0x9e3779b9;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 
-  // Seamless periodic 2D value noise (periodic in X so 0..360 deg wraps cleanly)
-  const makeNoise = (gx, gy) => {
-    const grid = new Float32Array(gx * gy);
-    for (let i = 0; i < grid.length; i++) grid[i] = rand();
+  const grid = new Float32Array(N * N * N);
+  for (let i = 0; i < grid.length; i++) grid[i] = rand();
+
+  const noise3 = (x, y, z) => {
+    const fx = (((x % N) + N) % N);
+    const fy = (((y % N) + N) % N);
+    const fz = (((z % N) + N) % N);
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const z0 = Math.floor(fz);
+    const x1 = (x0 + 1) % N;
+    const y1 = (y0 + 1) % N;
+    const z1 = (z0 + 1) % N;
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const tz = fz - z0;
+    const sx = tx * tx * (3 - 2 * tx);
+    const sy = ty * ty * (3 - 2 * ty);
+    const sz = tz * tz * (3 - 2 * tz);
+
+    const idx = (ix, iy, iz) => (iz * N + iy) * N + ix;
+    const c000 = grid[idx(x0, y0, z0)];
+    const c100 = grid[idx(x1, y0, z0)];
+    const c010 = grid[idx(x0, y1, z0)];
+    const c110 = grid[idx(x1, y1, z0)];
+    const c001 = grid[idx(x0, y0, z1)];
+    const c101 = grid[idx(x1, y0, z1)];
+    const c011 = grid[idx(x0, y1, z1)];
+    const c111 = grid[idx(x1, y1, z1)];
+
+    const nx00 = c000 + (c100 - c000) * sx;
+    const nx10 = c010 + (c110 - c010) * sx;
+    const nx01 = c001 + (c101 - c001) * sx;
+    const nx11 = c011 + (c111 - c011) * sx;
+    const nxy0 = nx00 + (nx10 - nx00) * sy;
+    const nxy1 = nx01 + (nx11 - nx01) * sy;
+    return nxy0 + (nxy1 - nxy0) * sz;
+  };
+
+  const fbm3 = (x, y, z) =>
+    noise3(x * 2.1, y * 2.1, z * 2.1) * 0.48 +
+    noise3(x * 4.3 + 7.1, y * 4.3 + 3.7, z * 4.3 + 11.3) * 0.27 +
+    noise3(x * 8.7 + 13.4, y * 8.7 + 19.2, z * 8.7 + 5.9) * 0.15 +
+    noise3(x * 17.5 + 23.1, y * 17.5 + 2.8, z * 17.5 + 14.7) * 0.10;
+
+  // Standard WebGL cubemap face basis: [right, up, forward]
+  const faces = [
+    [[0, 0, -1], [0, -1, 0], [1, 0, 0]],   // +X
+    [[0, 0, 1], [0, -1, 0], [-1, 0, 0]],   // -X
+    [[1, 0, 0], [0, 0, 1], [0, 1, 0]],     // +Y
+    [[1, 0, 0], [0, 0, -1], [0, -1, 0]],   // -Y
+    [[1, 0, 0], [0, -1, 0], [0, 0, 1]],    // +Z
+    [[-1, 0, 0], [0, -1, 0], [0, 0, -1]],  // -Z
+  ];
+
+  const canvases = faces.map(([right, up, fwd]) => {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const img = g.createImageData(size, size);
+    const d = img.data;
+
+    for (let py = 0; py < size; py++) {
+      const v = ((py + 0.5) / size) * 2 - 1;
+      for (let px = 0; px < size; px++) {
+        const u = ((px + 0.5) / size) * 2 - 1;
+        let dx = fwd[0] + right[0] * u + up[0] * v;
+        let dy = fwd[1] + right[1] * u + up[1] * v;
+        let dz = fwd[2] + right[2] * u + up[2] * v;
+        const inv = 1 / Math.hypot(dx, dy, dz);
+        dx *= inv;
+        dy *= inv;
+        dz *= inv;
+
+        // 3D domain-warped cosmic nebula (no poles, no seams, no stars)
+        const wx = fbm3(dx + 1.3, dy + 2.7, dz + 0.9) - 0.5;
+        const wy = fbm3(dx + 5.1, dy + 0.4, dz + 3.8) - 0.5;
+        const wz = fbm3(dx + 2.9, dy + 6.2, dz + 1.7) - 0.5;
+        const qx = dx + wx * 0.42;
+        const qy = dy + wy * 0.42;
+        const qz = dz + wz * 0.42;
+
+        const base = fbm3(qx, qy, qz);
+        const ridge = 1 - Math.abs(fbm3(qx * 1.9 + 4.2, qy * 1.9 + 1.1, qz * 1.9 + 7.5) * 2 - 1);
+        const dust = fbm3(qx * 1.25 + 8.3, qy * 1.25 + 2.4, qz * 1.25 + 6.1);
+        const ion = fbm3(dx * 1.1 + 3.6, dy * 1.1 + 9.2, dz * 1.1 + 4.4);
+
+        const latBand = 0.42 + 0.58 * Math.exp(-Math.pow(dy / 0.65, 2));
+        const cloud = clamp((base - 0.31) * 2.05, 0, 1) * latBand;
+        const filament = Math.pow(clamp(ridge, 0, 1), 2.6) * cloud;
+        const dustMask = clamp((dust - 0.45) * 3.0, 0, 0.86);
+        const rim = Math.exp(-Math.pow((dust - 0.46) / 0.055, 2)) * cloud;
+        const net = cloud * (1 - dustMask * 0.75);
+        const bluePocket = Math.pow(clamp((ion - 0.55) * 2.6, 0, 1), 1.65) * net;
+
+        const idx = (py * size + px) * 4;
+        d[idx] = clamp(2 + net * 155 + filament * 120 + rim * 92 - bluePocket * 35, 0, 255);
+        d[idx + 1] = clamp(1 + net * 13 + filament * 44 + rim * 36 + bluePocket * 46, 0, 255);
+        d[idx + 2] = clamp(3 + net * 22 + filament * 20 + rim * 12 + bluePocket * 125, 0, 255);
+        d[idx + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  });
+
+  const cubeTex = new THREE.CubeTexture(canvases);
+  cubeTex.colorSpace = THREE.SRGBColorSpace;
+  cubeTex.needsUpdate = true;
+  return cubeTex;
+}
+
+// High-detail per-pixel procedural spiral galaxy (continuous logarithmic arms, dark dust lanes, golden core, H-II crimson & blue outer arms)
+function makeSpiralGalaxyTexture() {
+  const size = 1024;
+  const N = 32;
+  let seed = 0x51a7b3d1;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const make2D = (gSize) => {
+    const g = new Float32Array(gSize * gSize);
+    for (let i = 0; i < g.length; i++) g[i] = rand();
     return (u, v) => {
-      const fx = (((u % 1) + 1) % 1) * gx;
-      const fy = clamp(v, 0, 0.9999) * (gy - 1);
+      const fx = (((u % 1) + 1) % 1) * gSize;
+      const fy = (((v % 1) + 1) % 1) * gSize;
       const x0 = Math.floor(fx);
       const y0 = Math.floor(fy);
-      const x1 = (x0 + 1) % gx;
-      const y1 = Math.min(y0 + 1, gy - 1);
+      const x1 = (x0 + 1) % gSize;
+      const y1 = (y0 + 1) % gSize;
       const tx = fx - x0;
       const ty = fy - y0;
       const sx = tx * tx * (3 - 2 * tx);
       const sy = ty * ty * (3 - 2 * ty);
-      const n00 = grid[y0 * gx + x0];
-      const n10 = grid[y0 * gx + x1];
-      const n01 = grid[y1 * gx + x0];
-      const n11 = grid[y1 * gx + x1];
-      const nx0 = n00 + (n10 - n00) * sx;
-      const nx1 = n01 + (n11 - n01) * sx;
-      return nx0 + (nx1 - nx0) * sy;
+      const n00 = g[y0 * gSize + x0];
+      const n10 = g[y0 * gSize + x1];
+      const n01 = g[y1 * gSize + x0];
+      const n11 = g[y1 * gSize + x1];
+      return (n00 + (n10 - n00) * sx) + ((n01 + (n11 - n01) * sx) - (n00 + (n10 - n00) * sx)) * sy;
     };
   };
-
-  const n1 = makeNoise(12, 6);
-  const n2 = makeNoise(24, 12);
-  const n3 = makeNoise(48, 24);
-  const n4 = makeNoise(96, 48);
-  const n5 = makeNoise(192, 96);
-
-  const fbm = (u, v) =>
-    n1(u, v) * 0.46 + n2(u, v) * 0.25 + n3(u, v) * 0.15 + n4(u, v) * 0.09 + n5(u, v) * 0.05;
-
-  // 1. Render high-detail seamless filamentary nebula & sharp dark dust rifts
-  const nc = document.createElement('canvas');
-  nc.width = nw;
-  nc.height = nh;
-  const ng = nc.getContext('2d');
-  const img = ng.createImageData(nw, nh);
-  const d = img.data;
-
-  for (let y = 0; y < nh; y++) {
-    const v = y / (nh - 1);
-    const latBand = Math.exp(-Math.pow((v - 0.5) / 0.4, 2));
-    for (let x = 0; x < nw; x++) {
-      const u = x / nw;
-      // Two-stage domain warp for intricate swirling cosmic gas
-      const wx1 = fbm(u + 0.17, v * 0.92 + 0.11);
-      const wy1 = fbm(u + 0.53, v * 0.92 + 0.37);
-      const wu = u + (wx1 - 0.5) * 0.18;
-      const wv = clamp(v + (wy1 - 0.5) * 0.18, 0, 1);
-
-      const base = fbm(wu, wv);
-      const fine = n4(wu * 1.5 + 0.29, wv) * 0.6 + n5(wu * 1.5 + 0.61, wv) * 0.4;
-      const ridge1 = 1 - Math.abs(fbm(wu * 1.8 + 0.31, wv) * 2 - 1);
-      const ridge2 = 1 - Math.abs(fine * 2 - 1);
-      const ion = fbm(u + 0.71, v + 0.23);
-
-      // Nebula density, crisp filaments, and dark dust lanes
-      const cloud = clamp((base - 0.30) * 2.0, 0, 1) * (0.34 + 0.66 * latBand);
-      const filament = (Math.pow(clamp(ridge1, 0, 1), 2.5) * 0.65 + Math.pow(clamp(ridge2, 0, 1), 3.2) * 0.35) * cloud;
-      const dustVal = fbm(wu + 0.41, wv + 0.63);
-      const dustMask = clamp((dustVal - 0.45) * 3.1, 0, 0.88);
-      // Warm glowing rim where bright gas meets dark dust rifts
-      const rim = Math.exp(-Math.pow((dustVal - 0.46) / 0.055, 2)) * cloud;
-      const net = cloud * (1 - dustMask * 0.76);
-
-      // Ionized blue-violet pockets
-      const bluePocket = Math.pow(clamp((ion - 0.53) * 2.6, 0, 1), 1.65) * net;
-      const r = clamp(2 + net * 150 + filament * 125 + rim * 95 - bluePocket * 38, 0, 255);
-      const g = clamp(1 + net * 12 + filament * 46 + rim * 38 + bluePocket * 48, 0, 255);
-      const b = clamp(3 + net * 22 + filament * 22 + rim * 12 + bluePocket * 130, 0, 255);
-
-      const idx = (y * nw + x) * 4;
-      d[idx] = r;
-      d[idx + 1] = g;
-      d[idx + 2] = b;
-      d[idx + 3] = 255;
-    }
-  }
-  ng.putImageData(img, 0, 0);
+  const nA = make2D(N);
+  const nB = make2D(N * 2);
+  const nC = make2D(N * 4);
+  const fbm2 = (u, v) => nA(u, v) * 0.52 + nB(u, v) * 0.30 + nC(u, v) * 0.18;
 
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
+  c.width = size;
+  c.height = size;
   const g = c.getContext('2d');
-  g.imageSmoothingEnabled = true;
-  g.drawImage(nc, 0, 0, w, h);
+  const img = g.createImageData(size, size);
+  const d = img.data;
 
-  // 2. Dark ionized cavity + luminous crimson/violet nebula cores
-  g.save();
-  const cavityX = 0.28 * w;
-  const cavityY = 0.48 * h;
-  const cavGrad = g.createRadialGradient(cavityX, cavityY, 24, cavityX, cavityY, 280);
-  cavGrad.addColorStop(0, 'rgba(2,1,4,0.88)');
-  cavGrad.addColorStop(0.52, 'rgba(4,2,8,0.62)');
-  cavGrad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = cavGrad;
-  g.beginPath();
-  g.arc(cavityX, cavityY, 280, 0, TAU);
-  g.fill();
+  for (let py = 0; py < size; py++) {
+    const ny = (py / (size - 1)) * 2 - 1;
+    for (let px = 0; px < size; px++) {
+      const nx = (px / (size - 1)) * 2 - 1;
+      // Tilted elliptical projection
+      const rx = nx * 0.92 + ny * 0.32;
+      const ry = (ny * 0.92 - nx * 0.32) * 1.42;
+      const r = Math.hypot(rx, ry);
+      if (r >= 1) continue;
 
-  g.globalCompositeOperation = 'screen';
-  const cores = [
-    [0.21, 0.45, 0.14, 0.09, -0.32, 'rgba(220,38,48,0.26)'],
-    [0.34, 0.52, 0.11, 0.07, 0.25, 'rgba(105,145,240,0.22)'],
-    [0.74, 0.45, 0.17, 0.11, 0.18, 'rgba(235,52,32,0.26)'],
-    [0.52, 0.66, 0.14, 0.08, -0.15, 'rgba(190,28,68,0.22)'],
-    [0.88, 0.36, 0.12, 0.08, 0.35, 'rgba(135,95,215,0.18)'],
-  ];
-  for (const [cx, cy, rx, ry, rot, col] of cores) {
-    g.save();
-    g.translate(cx * w, cy * h);
-    g.rotate(rot);
-    g.scale(1, ry / rx);
-    const r = rx * w;
-    const rg = g.createRadialGradient(0, 0, r * 0.05, 0, 0, r);
-    rg.addColorStop(0, col);
-    rg.addColorStop(0.5, col.replace(/[\d.]+\)$/, '0.08)'));
-    rg.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = rg;
-    g.beginPath();
-    g.arc(0, 0, r, 0, TAU);
-    g.fill();
-    g.restore();
-  }
-  g.restore();
+      const ang = Math.atan2(ry, rx);
+      const env = Math.pow(clamp(1 - r, 0, 1), 1.65);
+      const turb = fbm2(rx * 1.4 + 0.5, ry * 1.4 + 0.5);
+      const fine = fbm2(rx * 3.8 + 0.2, ry * 3.8 + 0.7);
 
-  // 3. Hero Spiral Galaxy (golden-white core + dark dust lanes + crimson/blue spiral arms)
-  {
-    const gx = 0.62 * w;
-    const gy = 0.36 * h;
-    const gr = 310;
-    g.save();
-    g.translate(gx, gy);
-    g.rotate(-0.38);
-    g.scale(1.22, 0.72);
-    g.globalCompositeOperation = 'screen';
+      // Continuous logarithmic 2-arm + secondary spur spiral
+      const logR = Math.log(r + 0.055);
+      const phase1 = 2 * ang - 5.4 * logR + (turb - 0.5) * 2.2;
+      const phase2 = 2 * ang - 5.4 * logR - 0.55 + (fine - 0.5) * 1.6;
+      const arm = Math.pow(0.5 + 0.5 * Math.cos(phase1), 2.4) * 0.75 + Math.pow(0.5 + 0.5 * Math.cos(phase2), 3.5) * 0.35;
 
-    const halo = g.createRadialGradient(0, 0, 4, 0, 0, gr);
-    halo.addColorStop(0, 'rgba(255,248,225,0.98)');
-    halo.addColorStop(0.09, 'rgba(255,195,125,0.78)');
-    halo.addColorStop(0.28, 'rgba(210,55,60,0.34)');
-    halo.addColorStop(0.65, 'rgba(120,20,38,0.10)');
-    halo.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = halo;
-    g.beginPath();
-    g.arc(0, 0, gr, 0, TAU);
-    g.fill();
+      // Sharp dark dust lane along inner edge of arms
+      const dustPhase = 2 * ang - 5.4 * logR - 0.75 + (turb - 0.5) * 2.4;
+      const dustLane = Math.pow(0.5 + 0.5 * Math.cos(dustPhase), 5.0) * clamp((r - 0.06) * 4, 0, 1) * clamp((fine - 0.25) * 1.5, 0, 1);
 
-    // Spiral arms with star-forming H-II knots & blue young clusters
-    for (let arm = 0; arm < 3; arm++) {
-      const baseAngle = (arm * TAU) / 3;
-      for (let i = 0; i < 360; i++) {
-        const t = i / 360;
-        const rad = 18 + t * (gr * 0.90);
-        const ang = baseAngle + t * 4.4 + (rand() - 0.5) * (0.24 + t * 0.24);
-        const px = Math.cos(ang) * rad;
-        const py = Math.sin(ang) * rad;
-        const sz = (1 - t * 0.62) * (3 + rand() * 8.5);
-        const roll = rand();
-        g.fillStyle = roll < 0.26
-          ? `rgba(155,195,255,${(1 - t) * 0.24})`
-          : roll < 0.45
-            ? `rgba(255,65,85,${(1 - t) * 0.26})`
-            : `rgba(255,${Math.floor(125 + (1 - t) * 110)},${Math.floor(80 + (1 - t) * 95)},${(1 - t) * 0.22})`;
-        g.beginPath();
-        g.arc(px, py, sz, 0, TAU);
-        g.fill();
-      }
+      // Core bulge + arm glow + H-II crimson knots + blue outer rim
+      const core = Math.exp(-r * 6.8) * 1.25 + Math.exp(-r * 2.6) * 0.42;
+      const armDensity = arm * env * (0.45 + 0.55 * fine) * (1 - dustLane * 0.78);
+      const total = clamp(core + armDensity * 0.95, 0, 1.35);
+
+      const h2Knot = Math.pow(clamp((fine - 0.55) * 2.3, 0, 1), 1.5) * arm * env;
+      const outerBlue = clamp((r - 0.32) * 1.6, 0, 1) * armDensity;
+
+      const red = clamp(total * 245 + h2Knot * 95 - outerBlue * 40, 0, 255);
+      const green = clamp(core * 215 + armDensity * 92 + h2Knot * 18 + outerBlue * 48, 0, 255);
+      const blue = clamp(core * 175 + armDensity * 78 + outerBlue * 145, 0, 255);
+      const alpha = clamp((core * 1.15 + armDensity * 0.95 + env * 0.16) * 255, 0, 255);
+
+      const idx = (py * size + px) * 4;
+      d[idx] = red;
+      d[idx + 1] = green;
+      d[idx + 2] = blue;
+      d[idx + 3] = alpha;
     }
-
-    // Subtle dark dust lanes inside spiral arms
-    g.globalCompositeOperation = 'source-over';
-    for (let arm = 0; arm < 3; arm++) {
-      const baseAngle = (arm * TAU) / 3 - 0.14;
-      for (let i = 0; i < 90; i++) {
-        const t = 0.08 + (i / 90) * 0.72;
-        const rad = 18 + t * (gr * 0.85);
-        const ang = baseAngle + t * 4.4 + (rand() - 0.5) * 0.12;
-        g.fillStyle = `rgba(12,2,5,${(1 - t) * 0.22})`;
-        g.beginPath();
-        g.arc(Math.cos(ang) * rad, Math.sin(ang) * rad, 4 + rand() * 7, 0, TAU);
-        g.fill();
-      }
-    }
-    g.restore();
   }
-
-  // 3b. Two distant background galaxies (edge-on amber lenticular + tiny blue-rose spiral)
-  const drawMiniGalaxy = (mx, my, mr, rot, sy, coreCol, outerCol) => {
-    g.save();
-    g.translate(mx * w, my * h);
-    g.rotate(rot);
-    g.scale(1, sy);
-    g.globalCompositeOperation = 'screen';
-    const mg = g.createRadialGradient(0, 0, 1, 0, 0, mr);
-    mg.addColorStop(0, coreCol);
-    mg.addColorStop(0.28, outerCol);
-    mg.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = mg;
-    g.beginPath();
-    g.arc(0, 0, mr, 0, TAU);
-    g.fill();
-    g.restore();
-  };
-  drawMiniGalaxy(0.84, 0.24, 58, 0.42, 0.28, 'rgba(255,220,170,0.85)', 'rgba(210,95,55,0.28)');
-  drawMiniGalaxy(0.14, 0.30, 44, -0.55, 0.62, 'rgba(215,225,255,0.75)', 'rgba(155,95,185,0.24)');
-
-  // 4. Dense multi-scale circular starfield (latitude-compensated) + 4-point diffraction spikes
-  g.save();
-  g.globalCompositeOperation = 'screen';
-  for (let i = 0; i < 4500; i++) {
-    const sx = rand() * w;
-    const sy = rand() * h;
-    const lat = (sy / h - 0.5) * Math.PI;
-    const xScale = 1 / Math.max(0.28, Math.cos(lat));
-    const bright = rand();
-    const r = bright > 0.993 ? 2.8 + rand() * 1.6 : bright > 0.88 ? 1.3 + rand() * 0.9 : 0.55 + rand() * 0.65;
-    const alpha = bright > 0.9 ? 0.94 : 0.28 + rand() * 0.58;
-    const tint = rand();
-    const col = tint < 0.28
-      ? `rgba(175,212,255,${alpha})`
-      : tint < 0.56
-        ? `rgba(255,222,172,${alpha})`
-        : tint < 0.72
-          ? `rgba(255,175,185,${alpha})`
-          : `rgba(255,250,248,${alpha})`;
-
-    g.save();
-    g.translate(sx, sy);
-    g.scale(xScale, 1);
-
-    if (bright > 0.993) {
-      const sg = g.createRadialGradient(0, 0, 0, 0, 0, r * 6.5);
-      sg.addColorStop(0, col);
-      sg.addColorStop(0.28, col.replace(/[\d.]+\)$/, '0.32)'));
-      sg.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = sg;
-      g.beginPath();
-      g.arc(0, 0, r * 6.5, 0, TAU);
-      g.fill();
-
-      g.strokeStyle = col.replace(/[\d.]+\)$/, '0.72)');
-      g.lineWidth = 1.1;
-      g.beginPath();
-      g.moveTo(-r * 7.5, 0);
-      g.lineTo(r * 7.5, 0);
-      g.moveTo(0, -r * 7.5);
-      g.lineTo(0, r * 7.5);
-      g.stroke();
-    } else {
-      g.fillStyle = col;
-      g.beginPath();
-      g.arc(0, 0, r, 0, TAU);
-      g.fill();
-    }
-    g.restore();
-  }
-  g.restore();
+  g.putImageData(img, 0, 0);
 
   const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
@@ -318,7 +255,7 @@ function initRaceWebglBg(canvas) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color('#030104');
 
-    camera = new THREE.PerspectiveCamera(50, 16 / 9, 1, 45000);
+    camera = new THREE.PerspectiveCamera(50, 16 / 9, 1, 50000);
 
     const domeGeo = new THREE.SphereGeometry(20000, 48, 24);
     const domeMat = new THREE.MeshBasicMaterial({
@@ -329,6 +266,48 @@ function initRaceWebglBg(canvas) {
     });
     skyDome = new THREE.Mesh(domeGeo, domeMat);
     scene.add(skyDome);
+
+    if (!cachedOrbitCubeTex) cachedOrbitCubeTex = makeOrbitCubeTexture();
+    const boxGeo = new THREE.BoxGeometry(36000, 36000, 36000);
+    const boxMat = new THREE.ShaderMaterial({
+      uniforms: { uSky: { value: cachedOrbitCubeTex } },
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform samplerCube uSky;
+        varying vec3 vDir;
+        void main() {
+          gl_FragColor = textureCube(uSky, normalize(vDir));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+      side: THREE.BackSide,
+      depthWrite: false,
+    });
+    orbitSkyBox = new THREE.Mesh(boxGeo, boxMat);
+    orbitSkyBox.visible = false;
+    scene.add(orbitSkyBox);
+
+    if (!cachedGalaxyTex) cachedGalaxyTex = makeSpiralGalaxyTexture();
+    const galGeo = new THREE.PlaneGeometry(9200, 9200);
+    const galMat = new THREE.MeshBasicMaterial({
+      map: cachedGalaxyTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    heroGalaxyMesh = new THREE.Mesh(galGeo, galMat);
+    heroGalaxyMesh.position.set(9200, 3800, -11200);
+    heroGalaxyMesh.lookAt(0, 0, 0);
+    heroGalaxyMesh.visible = false;
+    scene.add(heroGalaxyMesh);
 
     initialized = true;
     return true;
@@ -349,20 +328,24 @@ function syncSkyDome() {
   lastDomeKey = key;
 
   if (route === 'orbit') {
-    if (!cachedOrbitSkyTex) cachedOrbitSkyTex = makeOrbitSkyTexture();
-    skyDome.material.color.set('#ffffff');
-    skyDome.material.map = cachedOrbitSkyTex;
-    skyDome.material.needsUpdate = true;
-  } else if (imgReady) {
-    const tex = new THREE.CanvasTexture(img);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.repeat.set(3, 1);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    skyDome.material.color.set('#ffffff');
-    skyDome.material.map = tex;
-    skyDome.material.needsUpdate = true;
+    skyDome.visible = false;
+    orbitSkyBox.visible = true;
+    heroGalaxyMesh.visible = true;
+  } else {
+    orbitSkyBox.visible = false;
+    heroGalaxyMesh.visible = false;
+    skyDome.visible = true;
+    if (imgReady) {
+      const tex = new THREE.CanvasTexture(img);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.repeat.set(3, 1);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      skyDome.material.color.set('#ffffff');
+      skyDome.material.map = tex;
+      skyDome.material.needsUpdate = true;
+    }
   }
 }
 
