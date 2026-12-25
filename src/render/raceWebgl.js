@@ -49,6 +49,10 @@ function makeOrbitSkyTexture() {
     [0.54, 0.34, 0.20, 0.11, 0.12, 'rgba(110,8,22,0.42)'],
     [0.10, 0.58, 0.18, 0.12, 0.25, 'rgba(130,10,28,0.38)'],
     [0.90, 0.54, 0.20, 0.12, -0.18, 'rgba(145,12,30,0.40)'],
+    [0.18, 0.20, 0.22, 0.12, 0.30, 'rgba(140,12,30,0.42)'],
+    [0.62, 0.18, 0.24, 0.13, -0.24, 'rgba(175,18,38,0.38)'],
+    [0.44, 0.78, 0.24, 0.13, 0.18, 'rgba(150,14,32,0.40)'],
+    [0.82, 0.76, 0.20, 0.11, -0.26, 'rgba(180,22,42,0.36)'],
   ];
   for (const [cx, cy, rx, ry, rot, col] of blobs) {
     g.save();
@@ -151,6 +155,7 @@ export function renderWebglRaceBg() {
   let cYaw = yaw;
   let cPitch = pitch;
   let focal = dynamicFocal;
+  let fy = H * 0.57;
 
   if (phase === 'countdown' && !reducedMotionQuery?.matches) {
     const t = smooth(clamp(elapsed / 3, 0, 1));
@@ -161,6 +166,7 @@ export function renderWebglRaceBg() {
     cYaw = reducedMotionQuery?.matches ? yaw : yaw + Math.sin(age * 0.42) * 0.32 + Math.min(age, 12) * 0.06;
     cPitch = reducedMotionQuery?.matches ? pitch : pitch + Math.sin(age * 0.55) * 0.05;
     focal = Math.min(H * 0.8, W * 0.76);
+    fy = H * 0.69;
   }
 
   syncSkyDome();
@@ -176,7 +182,7 @@ export function renderWebglRaceBg() {
     const R_ORBIT = 3200;
     const a = (TAU * player.z) / Math.max(1, race.length);
     camX = -R_ORBIT * Math.cos(a) + px;
-    camZ = R_ORBIT * Math.sin(a);
+    camZ = -R_ORBIT * Math.sin(a);
     worldYaw = cYaw - a;
   } else {
     const progress = clamp(player.z / Math.max(1, race.length), 0, 1);
@@ -185,11 +191,12 @@ export function renderWebglRaceBg() {
 
   camera.aspect = W / Math.max(1, H);
   camera.fov = (2 * Math.atan(H / (2 * focal)) * 180) / Math.PI;
+  camera.setViewOffset(W, H, 0, -(fy - H * 0.5), W, H);
   camera.updateProjectionMatrix();
   camera.position.set(camX, camY, camZ);
   camera.lookAt(
-    camX + Math.sin(worldYaw) * Math.cos(cPitch),
-    camY + Math.sin(cPitch),
+    camX - Math.sin(worldYaw) * Math.cos(cPitch),
+    camY - Math.sin(cPitch),
     camZ - Math.cos(worldYaw) * Math.cos(cPitch)
   );
 
