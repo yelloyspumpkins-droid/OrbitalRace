@@ -15,11 +15,12 @@ let lastH = 0;
 let skyDome = null;
 let orbitSkyBox = null;
 let heroGalaxyMesh = null;
-let orbitVolumetricGroup = null;
+let orbitNebulaGroup = null;
 let lastDomeKey = '';
 let cachedOrbitCubeTex = null;
 let cachedGalaxyTex = null;
-let cachedPillarTex = null;
+let cachedNebulaRoundTex = null;
+let cachedNebulaWispTex = null;
 
 const reducedMotionQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -153,81 +154,84 @@ function makeOrbitCubeTexture() {
   return cubeTex;
 }
 
-// Sculpted volumetric dust pillar / ionization front texture for 3D parallax layers
-function makeDustPillarTexture() {
-  const size = 1024;
-  const N = 32;
-  let seed = 0x3b8c91a7;
+// Volumetric 3D nebula clouds placed directly along and around the Orbit track using the sketch PNGs
+function buildOrbitNebulaGroup() {
+  const loader = new THREE.TextureLoader();
+  if (!cachedNebulaRoundTex) {
+    cachedNebulaRoundTex = loader.load('./assets/images/nebula-round.png');
+    cachedNebulaRoundTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  if (!cachedNebulaWispTex) {
+    cachedNebulaWispTex = loader.load('./assets/images/nebula-wisp.png');
+    cachedNebulaWispTex.colorSpace = THREE.SRGBColorSpace;
+  }
+
+  const group = new THREE.Group();
+  let seed = 0x7a4d2c91;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const make2D = (gSize) => {
-    const g = new Float32Array(gSize * gSize);
-    for (let i = 0; i < g.length; i++) g[i] = rand();
-    return (u, v) => {
-      const fx = (((u % 1) + 1) % 1) * gSize;
-      const fy = (((v % 1) + 1) % 1) * gSize;
-      const x0 = Math.floor(fx);
-      const y0 = Math.floor(fy);
-      const x1 = (x0 + 1) % gSize;
-      const y1 = (y0 + 1) % gSize;
-      const tx = fx - x0;
-      const ty = fy - y0;
-      const sx = tx * tx * (3 - 2 * tx);
-      const sy = ty * ty * (3 - 2 * ty);
-      const n00 = g[y0 * gSize + x0];
-      const n10 = g[y0 * gSize + x1];
-      const n01 = g[y1 * gSize + x0];
-      const n11 = g[y1 * gSize + x1];
-      return (n00 + (n10 - n00) * sx) + ((n01 + (n11 - n01) * sx) - (n00 + (n10 - n00) * sx)) * sy;
-    };
-  };
-  const nA = make2D(N);
-  const nB = make2D(N * 2);
-  const nC = make2D(N * 4);
-  const nD = make2D(N * 8);
-  const fbm = (u, v) => nA(u, v) * 0.45 + nB(u, v) * 0.28 + nC(u, v) * 0.17 + nD(u, v) * 0.10;
 
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const g = c.getContext('2d');
-  const img = g.createImageData(size, size);
-  const d = img.data;
+  const palette = ['#ff4842', '#ff6e54', '#e82d4d', '#ff9266', '#d8386a', '#ff584a'];
+  const R_ORBIT = 3200;
 
-  for (let py = 0; py < size; py++) {
-    const ny = (py / (size - 1)) * 2 - 1;
-    for (let px = 0; px < size; px++) {
-      const nx = (px / (size - 1)) * 2 - 1;
-      const r = Math.hypot(nx, ny);
-      if (r >= 1) continue;
+  // 1. Clouds right on and beside the orbital path (player flies past & through them)
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU + (rand() - 0.5) * 0.18;
+    const radialOffset = (i % 2 === 0) ? (rand() - 0.5) * 280 : (rand() < 0.5 ? -1 : 1) * (360 + rand() * 480);
+    const r = R_ORBIT + radialOffset;
+    const x = -r * Math.cos(a);
+    const z = -r * Math.sin(a);
+    const y = (rand() - 0.5) * 620;
 
-      const edgeFade = smooth(1 - r);
-      const wx = fbm(nx * 0.8 + 0.5, ny * 0.8 + 0.5) - 0.5;
-      const wy = fbm(nx * 0.8 + 0.2, ny * 0.8 + 0.9) - 0.5;
-      const density = fbm(nx * 1.4 + wx * 0.45, ny * 1.4 + wy * 0.45);
-      const fine = fbm(nx * 4.5 + wx * 0.2, ny * 4.5 + wy * 0.2);
-
-      // Smooth sculpted pillar body + clean ionization rim (no speckled aliasing)
-      const shape = density * 0.72 + (1 - r) * 0.34 - 0.52;
-      const solid = smooth(shape * 4.5) * edgeFade;
-      const rim = Math.exp(-Math.pow(shape / 0.08, 2)) * (0.65 + 0.35 * fine) * edgeFade;
-      const mist = smooth((shape + 0.18) * 2.6) * 0.30 * edgeFade;
-
-      const idx = (py * size + px) * 4;
-      d[idx] = clamp(rim * 245 + mist * 165 + solid * 10, 0, 255);
-      d[idx + 1] = clamp(rim * 78 + mist * 24 + solid * 3, 0, 255);
-      d[idx + 2] = clamp(rim * 98 + mist * 48 + solid * 8, 0, 255);
-      d[idx + 3] = clamp(Math.max(solid * 0.85, rim * 0.88, mist) * 255, 0, 255);
-    }
+    const isWisp = rand() < 0.55;
+    const tex = isWisp ? cachedNebulaWispTex : cachedNebulaRoundTex;
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      color: palette[Math.floor(rand() * palette.length)],
+      transparent: true,
+      opacity: 0.34 + rand() * 0.18,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      rotation: rand() * TAU,
+    });
+    const sprite = new THREE.Sprite(mat);
+    const baseScale = isWisp ? 1400 + rand() * 900 : 1150 + rand() * 750;
+    sprite.scale.set(baseScale * (isWisp ? 1.25 : 1.0), baseScale, 1);
+    sprite.position.set(x, y, z);
+    group.add(sprite);
   }
-  g.putImageData(img, 0, 0);
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+  // 2. Larger volumetric nebula clouds framing the surrounding space around the track
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + rand() * 0.25;
+    const r = 4800 + rand() * 3800;
+    const x = -r * Math.cos(a);
+    const z = -r * Math.sin(a);
+    const y = (rand() - 0.5) * 3200;
+
+    const isWisp = rand() < 0.5;
+    const tex = isWisp ? cachedNebulaWispTex : cachedNebulaRoundTex;
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      color: palette[Math.floor(rand() * palette.length)],
+      transparent: true,
+      opacity: 0.30 + rand() * 0.18,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      rotation: rand() * TAU,
+    });
+    const sprite = new THREE.Sprite(mat);
+    const s = 2600 + rand() * 2000;
+    sprite.scale.set(s * (isWisp ? 1.3 : 1.0), s, 1);
+    sprite.position.set(x, y, z);
+    group.add(sprite);
+  }
+
+  return group;
 }
 
 // High-detail per-pixel procedural spiral galaxy (continuous logarithmic arms, dark dust lanes, golden core, H-II crimson & blue outer arms)
@@ -380,10 +384,10 @@ function initRaceWebglBg(canvas) {
           );
         }
 
-        float fbm4(vec3 p) {
+        float fbm3(vec3 p) {
           float v = 0.0;
           float a = 0.5;
-          for (int i = 0; i < 4; i++) {
+          for (int i = 0; i < 3; i++) {
             v += a * noise3(p);
             p = p * 2.07 + vec3(13.1, 7.7, 19.3);
             a *= 0.5;
@@ -395,20 +399,17 @@ function initRaceWebglBg(canvas) {
           vec3 dir = normalize(vDir);
           vec4 base = textureCube(uSky, dir);
 
-          // Native-resolution domain-warped 3D nebula filaments (NaN-free, zero blur)
-          vec3 q = vec3(
-            fbm4(dir * 3.8),
-            fbm4(dir * 3.8 + vec3(5.2, 1.3, 8.1)),
-            fbm4(dir * 3.8 + vec3(2.8, 9.4, 4.3))
-          );
-          float f = fbm4(dir * 7.5 + q * 1.9);
-          float fine = fbm4(dir * 21.0 + q * 2.5);
+          // Fast native-resolution domain-warped 3D nebula filaments (NaN-free, zero blur)
+          float wx = fbm3(dir * 3.8);
+          float wy = fbm3(dir * 3.8 + vec3(5.2, 1.3, 8.1));
+          vec3 q = vec3(wx, wy, (wx + wy) * 0.5);
+          float f = fbm3(dir * 7.5 + q * 1.9);
 
           float r1 = max(0.0, 1.0 - abs(noise3(dir * 14.0 + q * 2.2) * 2.0 - 1.0));
-          float r2 = max(0.0, 1.0 - abs(noise3(dir * 32.0 + q * 2.8) * 2.0 - 1.0));
+          float r2 = max(0.0, 1.0 - abs(noise3(dir * 28.0 + q * 2.6) * 2.0 - 1.0));
           float wisps = (r1 * r1 * r1) * 0.62 + (r2 * r2 * r2 * r2) * 0.38;
 
-          float contour = smoothstep(0.30, 0.72, f * 0.65 + fine * 0.35);
+          float contour = smoothstep(0.28, 0.72, f);
           float edge = (f - 0.47) / 0.055;
           float rim = exp(-(edge * edge));
 
@@ -447,6 +448,10 @@ function initRaceWebglBg(canvas) {
     heroGalaxyMesh.visible = false;
     scene.add(heroGalaxyMesh);
 
+    orbitNebulaGroup = buildOrbitNebulaGroup();
+    orbitNebulaGroup.visible = false;
+    scene.add(orbitNebulaGroup);
+
     initialized = true;
     return true;
   } catch (err) {
@@ -469,9 +474,11 @@ function syncSkyDome() {
     skyDome.visible = false;
     orbitSkyBox.visible = true;
     heroGalaxyMesh.visible = true;
+    orbitNebulaGroup.visible = true;
   } else {
     orbitSkyBox.visible = false;
     heroGalaxyMesh.visible = false;
+    orbitNebulaGroup.visible = false;
     skyDome.visible = true;
     if (imgReady) {
       const tex = new THREE.CanvasTexture(img);
