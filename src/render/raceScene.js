@@ -1648,7 +1648,7 @@ function drawRearMirror() {
   }
 }
 
-export function raceScene({ skip3d = false } = {}) {
+export function raceScene() {
   const { player, race, bots, particles, phase, elapsed, finishFilm, yaw, pitch, zoom, W, H, ctx } = state;
   state.fogColor =
     race.kind === 'duel'
@@ -1673,125 +1673,118 @@ export function raceScene({ skip3d = false } = {}) {
     shakeX = Math.sin(elapsed * 95) * amp;
     shakeY = Math.cos(elapsed * 113) * amp * 0.8;
   }
-  if (!skip3d) {
-    let camX = px * followX;
-    let camY = py * 0.73 + 0.9;
-    if (race.kind !== 'orbit') {
-      camX = px - clamp(px - camX, -4.8, 4.8);
-      camY = py + 0.9 - clamp(py + 0.9 - camY, -3.2, 3.2);
-    }
-    if (phase === 'countdown' && !reducedMotionQuery?.matches) {
-      const t = smooth(clamp(elapsed / 3, 0, 1));
-      cameraAt(
-        [camX + shakeX, camY + shakeY + 0.55 * t, 2],
-        mix(11, 18.5, t) * zoom,
-        yaw + 0.28 * t,
-        pitch + 0.16 * t,
-        W * 0.5,
-        H * 0.57,
-        dynamicFocal
-      );
-    } else {
-      cameraAt([camX + shakeX, camY + shakeY, 2], 11 * zoom, yaw, pitch, W * 0.5, H * 0.57, dynamicFocal);
-    }
+  let camX = px * followX;
+  let camY = py * 0.73 + 0.9;
+  if (race.kind !== 'orbit') {
+    camX = px - clamp(px - camX, -4.8, 4.8);
+    camY = py + 0.9 - clamp(py + 0.9 - camY, -3.2, 3.2);
+  }
+  if (phase === 'countdown' && !reducedMotionQuery?.matches) {
+    const t = smooth(clamp(elapsed / 3, 0, 1));
+    cameraAt(
+      [camX + shakeX, camY + shakeY + 0.55 * t, 2],
+      mix(11, 18.5, t) * zoom,
+      yaw + 0.28 * t,
+      pitch + 0.16 * t,
+      W * 0.5,
+      H * 0.57,
+      dynamicFocal
+    );
+  } else {
+    cameraAt([camX + shakeX, camY + shakeY, 2], 11 * zoom, yaw, pitch, W * 0.5, H * 0.57, dynamicFocal);
   }
   if (phase === 'result' && finishFilm) {
-    if (!skip3d) {
-      const age = finishFilm.age || 0;
-      const orbitYaw = reducedMotionQuery?.matches ? yaw : yaw + Math.sin(age * 0.42) * 0.32 + Math.min(age, 12) * 0.06;
-      const orbitPitch = reducedMotionQuery?.matches ? pitch : pitch + Math.sin(age * 0.55) * 0.05;
-      cameraAt([px, py + 0.8, 2], W < H ? 30 : 21, orbitYaw, orbitPitch, W * 0.5, H * 0.69, Math.min(H * 0.8, W * 0.76));
-    }
+    const age = finishFilm.age || 0;
+    const orbitYaw = reducedMotionQuery?.matches ? yaw : yaw + Math.sin(age * 0.42) * 0.32 + Math.min(age, 12) * 0.06;
+    const orbitPitch = reducedMotionQuery?.matches ? pitch : pitch + Math.sin(age * 0.55) * 0.05;
+    cameraAt([px, py + 0.8, 2], W < H ? 30 : 21, orbitYaw, orbitPitch, W * 0.5, H * 0.69, Math.min(H * 0.8, W * 0.76));
     positionFinishScreens();
   }
-  let shipFaces = null;
-  if (!skip3d) {
-    drawCosmicScale();
-    const track = ringPoint;
-    if (race.kind === 'orbit' || race.kind === 'duel') drawOrbitGuard();
-    drawLaneLamps();
-    if (race.kind === 'fork') drawForkSigns();
-    if (race.kind === 'highway' || race.kind === 'fork') {
-      const RING_STEP = 450;
-      const firstRing = Math.max(1, Math.ceil((player.z - 60) / RING_STEP));
-      const lastRing = Math.floor((player.z + 800) / RING_STEP);
-      const isFork = race.kind === 'fork';
-      for (const branch of isFork ? ['large', 'small'] : ['large']) {
-        if (isFork && race.branch && branch !== race.branch && player.z >= FORK_AT + 1000) continue;
-        const end = isFork ? (branch === 'small' ? 15000 : 30000) : race.length;
-        for (let idx = firstRing; idx <= lastRing; idx++) {
-          const station = idx * RING_STEP;
-          if (station > end - 500) continue;
-          if (isFork && branch === 'small' && station < FORK_AT) continue;
-          const dz = station - player.z;
-          const atZ = (x, y, d) => (isFork ? forkPoint(x, y, d, branch) : ringPoint(x, y, d));
-          const center = atZ(0, -1.5, dz);
-          const ahead = atZ(0, -1.5, dz + 6);
-          const rightPt = atZ(1, -1.5, dz);
-          const tx = ahead[0] - center[0];
-          const ty = ahead[1] - center[1];
-          const tz = ahead[2] - center[2];
-          const tLen = Math.hypot(tx, ty, tz) || 1;
-          const T = [tx / tLen, ty / tLen, tz / tLen];
-          let rx = T[2];
-          let rz = -T[0];
-          const rLen = Math.hypot(rx, rz) || 1;
-          rx /= rLen;
-          rz /= rLen;
-          if (rx * (rightPt[0] - center[0]) + rz * (rightPt[2] - center[2]) < 0) {
-            rx = -rx;
-            rz = -rz;
-          }
-          const R = [rx, 0, rz];
-          const U = [T[1] * R[2] - T[2] * R[1], T[2] * R[0] - T[0] * R[2], T[0] * R[1] - T[1] * R[0]];
-          const rad = 19.5;
-          checkpointRingHalf([center[0] - rad * R[0], center[1] - rad * R[1], center[2] - rad * R[2]], false, [R, U, T]);
-          checkpointRingHalf([center[0] + rad * R[0], center[1] + rad * R[1], center[2] + rad * R[2]], true, [R, U, T]);
+  drawCosmicScale();
+  const track = ringPoint;
+  if (race.kind === 'orbit' || race.kind === 'duel') drawOrbitGuard();
+  drawLaneLamps();
+  if (race.kind === 'fork') drawForkSigns();
+  if (race.kind === 'highway' || race.kind === 'fork') {
+    const RING_STEP = 450;
+    const firstRing = Math.max(1, Math.ceil((player.z - 60) / RING_STEP));
+    const lastRing = Math.floor((player.z + 800) / RING_STEP);
+    const isFork = race.kind === 'fork';
+    for (const branch of isFork ? ['large', 'small'] : ['large']) {
+      if (isFork && race.branch && branch !== race.branch && player.z >= FORK_AT + 1000) continue;
+      const end = isFork ? (branch === 'small' ? 15000 : 30000) : race.length;
+      for (let idx = firstRing; idx <= lastRing; idx++) {
+        const station = idx * RING_STEP;
+        if (station > end - 500) continue;
+        if (isFork && branch === 'small' && station < FORK_AT) continue;
+        const dz = station - player.z;
+        const atZ = (x, y, d) => (isFork ? forkPoint(x, y, d, branch) : ringPoint(x, y, d));
+        const center = atZ(0, -1.5, dz);
+        const ahead = atZ(0, -1.5, dz + 6);
+        const rightPt = atZ(1, -1.5, dz);
+        const tx = ahead[0] - center[0];
+        const ty = ahead[1] - center[1];
+        const tz = ahead[2] - center[2];
+        const tLen = Math.hypot(tx, ty, tz) || 1;
+        const T = [tx / tLen, ty / tLen, tz / tLen];
+        let rx = T[2];
+        let rz = -T[0];
+        const rLen = Math.hypot(rx, rz) || 1;
+        rx /= rLen;
+        rz /= rLen;
+        if (rx * (rightPt[0] - center[0]) + rz * (rightPt[2] - center[2]) < 0) {
+          rx = -rx;
+          rz = -rz;
         }
+        const R = [rx, 0, rz];
+        const U = [T[1] * R[2] - T[2] * R[1], T[2] * R[0] - T[0] * R[2], T[0] * R[1] - T[1] * R[0]];
+        const rad = 19.5;
+        checkpointRingHalf([center[0] - rad * R[0], center[1] - rad * R[1], center[2] - rad * R[2]], false, [R, U, T]);
+        checkpointRingHalf([center[0] + rad * R[0], center[1] + rad * R[1], center[2] + rad * R[2]], true, [R, U, T]);
       }
     }
-    drawGate();
-    drawBoostPads();
-    drawFields();
-    drawScatteredDebris();
-    drawMeteors();
-    drawTrails();
-    if (race.kind === 'orbit' || phase === 'result') drawFinishProjectors();
-    const firstShipFace = state.faces.length;
-    for (let i = 0; i < bots.length; i++) {
-      const b = bots[i];
-      const z = b.z - player.z;
-      if (b.destroyedAt != null) {
-        const t = race.time - b.destroyedAt;
-        if (t >= 0 && t < 2.4 && Math.abs(z) < 800) {
-          for (const q of b.blast || []) {
-            const size = q.size * (1 - t / 2.4);
-            box(track(b.x * LANE + q.vx * t, b.y * LEVEL + q.vy * t, z + q.vz * t), 0, 0, size, size * 0.7, 0, size * 0.4, q.c);
-          }
-        }
-        continue;
-      }
-      if (Math.abs(z) < 800) rivalShip(track(b.x * LANE, b.y * LEVEL, z), b.profileIndex ?? (i % 3), b.roll ?? 0, b.tilt ?? 0);
-    }
-    const finishAge = phase === 'result' && finishFilm ? finishFilm.age : null;
-    const swayAmount = finishAge === null ? 1 : clamp(1 - finishAge / 10, 0, 1);
-    const underLight = finishAge === null ? 0 : smooth(clamp((finishAge - 9.65) / 0.35, 0, 1));
-    if (phase !== 'wreck') {
-      const roll = phase === 'race' ? state.shipRoll : 0;
-      const tilt = phase === 'race' ? state.shipTilt : 0;
-      ship([px, py, 0], swayAmount, underLight, roll, tilt);
-    } else {
-      for (const q of particles) {
-        const t = elapsed;
-        const d = q.drag || 1.2;
-        const k = (1 - Math.exp(-d * t)) / d;
-        const pos = [px + q.vx * k, py + q.vy * k - 2.4 * t * t, q.vz * k];
-        box(pos, 0, 0, q.size, q.size * 0.7, 0, q.size * 0.4, q.c);
-      }
-    }
-    shipFaces = phase === 'result' ? state.faces.slice(firstShipFace) : null;
-    paint();
   }
+  drawGate();
+  drawBoostPads();
+  drawFields();
+  drawScatteredDebris();
+  drawMeteors();
+  drawTrails();
+  if (race.kind === 'orbit' || phase === 'result') drawFinishProjectors();
+  const firstShipFace = state.faces.length;
+  for (let i = 0; i < bots.length; i++) {
+    const b = bots[i];
+    const z = b.z - player.z;
+    if (b.destroyedAt != null) {
+      const t = race.time - b.destroyedAt;
+      if (t >= 0 && t < 2.4 && Math.abs(z) < 800) {
+        for (const q of b.blast || []) {
+          const size = q.size * (1 - t / 2.4);
+          box(track(b.x * LANE + q.vx * t, b.y * LEVEL + q.vy * t, z + q.vz * t), 0, 0, size, size * 0.7, 0, size * 0.4, q.c);
+        }
+      }
+      continue;
+    }
+    if (Math.abs(z) < 800) rivalShip(track(b.x * LANE, b.y * LEVEL, z), b.profileIndex ?? (i % 3), b.roll ?? 0, b.tilt ?? 0);
+  }
+  const finishAge = phase === 'result' && finishFilm ? finishFilm.age : null;
+  const swayAmount = finishAge === null ? 1 : clamp(1 - finishAge / 10, 0, 1);
+  const underLight = finishAge === null ? 0 : smooth(clamp((finishAge - 9.65) / 0.35, 0, 1));
+  if (phase !== 'wreck') {
+    const roll = phase === 'race' ? state.shipRoll : 0;
+    const tilt = phase === 'race' ? state.shipTilt : 0;
+    ship([px, py, 0], swayAmount, underLight, roll, tilt);
+  } else {
+    for (const q of particles) {
+      const t = elapsed;
+      const d = q.drag || 1.2;
+      const k = (1 - Math.exp(-d * t)) / d;
+      const pos = [px + q.vx * k, py + q.vy * k - 2.4 * t * t, q.vz * k];
+      box(pos, 0, 0, q.size, q.size * 0.7, 0, q.size * 0.4, q.c);
+    }
+  }
+  const shipFaces = phase === 'result' ? state.faces.slice(firstShipFace) : null;
+  paint();
   drawRivalBlasts();
   if (phase !== 'wreck') {
     drawEngineBloom(px, py);
