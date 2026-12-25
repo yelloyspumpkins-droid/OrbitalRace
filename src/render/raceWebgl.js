@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three/three.module.js';
 import { TAU, clamp, smooth } from '../core/math.js';
 import { state } from '../core/state.js';
 import { LANE, LEVEL } from '../data/constants.js';
+import { getPlanetBastionMesh } from '../data/planetBastionMesh.js';
 import { $ } from '../ui/dom.js';
 
 let renderer = null;
@@ -16,11 +17,15 @@ let skyDome = null;
 let orbitSkyBox = null;
 let heroGalaxyMesh = null;
 let orbitNebulaGroup = null;
+let orbitStarfield = null;
+let planetBastionMesh = null;
 let lastDomeKey = '';
 let cachedOrbitCubeTex = null;
 let cachedGalaxyTex = null;
 let cachedNebulaRoundTex = null;
 let cachedNebulaWispTex = null;
+let cachedStarTex = null;
+let cachedPlanetTex = null;
 
 const reducedMotionQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -176,14 +181,13 @@ function buildOrbitNebulaGroup() {
   const palette = ['#ff4842', '#ff6e54', '#e82d4d', '#ff9266', '#d8386a', '#ff584a'];
   const R_ORBIT = 3200;
 
-  // 1. Clouds right on and beside the orbital path (player flies past & through them)
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * TAU + (rand() - 0.5) * 0.18;
-    const radialOffset = (i % 2 === 0) ? (rand() - 0.5) * 280 : (rand() < 0.5 ? -1 : 1) * (360 + rand() * 480);
-    const r = R_ORBIT + radialOffset;
+  // 1. Clouds placed dead-center on the orbital path so the player flies straight through them
+  for (let i = 0; i < 12; i++) {
+    const a = 0.08 + (i / 12) * (TAU - 0.14) + (rand() - 0.5) * 0.08;
+    const r = R_ORBIT + (rand() - 0.5) * 90;
     const x = -r * Math.cos(a);
     const z = -r * Math.sin(a);
-    const y = (rand() - 0.5) * 620;
+    const y = (rand() - 0.5) * 90;
 
     const isWisp = rand() < 0.55;
     const tex = isWisp ? cachedNebulaWispTex : cachedNebulaRoundTex;
@@ -191,14 +195,14 @@ function buildOrbitNebulaGroup() {
       map: tex,
       color: palette[Math.floor(rand() * palette.length)],
       transparent: true,
-      opacity: 0.34 + rand() * 0.18,
+      opacity: 0.36 + rand() * 0.18,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
       rotation: rand() * TAU,
     });
     const sprite = new THREE.Sprite(mat);
-    const baseScale = isWisp ? 1400 + rand() * 900 : 1150 + rand() * 750;
+    const baseScale = isWisp ? 1400 + rand() * 800 : 1150 + rand() * 700;
     sprite.scale.set(baseScale * (isWisp ? 1.25 : 1.0), baseScale, 1);
     sprite.position.set(x, y, z);
     group.add(sprite);
@@ -232,6 +236,131 @@ function buildOrbitNebulaGroup() {
   }
 
   return group;
+}
+
+// Circular radial-gradient star texture (zero square point sprites)
+function getStarPointTexture() {
+  if (cachedStarTex) return cachedStarTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  rg.addColorStop(0, 'rgba(255,255,255,1)');
+  rg.addColorStop(0.28, 'rgba(255,255,255,0.75)');
+  rg.addColorStop(0.65, 'rgba(255,255,255,0.16)');
+  rg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 64, 64);
+  cachedStarTex = new THREE.CanvasTexture(c);
+  cachedStarTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedStarTex;
+}
+
+// 3D world-space starfield scattered across different depths and angles inside the sphere
+function buildOrbitStarfield() {
+  const count = 900;
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  let seed = 0x2f6e2b11;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  for (let i = 0; i < count; i++) {
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    // Keep stars outside the immediate track tube corridor
+    for (let tries = 0; tries < 8; tries++) {
+      const a = rand() * TAU;
+      const dist = 3600 + rand() * 13000;
+      const elev = (rand() - 0.5) * 1.45;
+      const rXZ = dist * Math.cos(elev);
+      x = rXZ * Math.cos(a);
+      z = rXZ * Math.sin(a);
+      y = dist * Math.sin(elev);
+      if (Math.abs(rXZ - 3200) > 260 || Math.abs(y) > 220) break;
+    }
+    pos[i * 3] = x;
+    pos[i * 3 + 1] = y;
+    pos[i * 3 + 2] = z;
+
+    const tint = rand();
+    const bright = 0.65 + rand() * 0.35;
+    if (tint < 0.28) {
+      col[i * 3] = 0.72 * bright;
+      col[i * 3 + 1] = 0.85 * bright;
+      col[i * 3 + 2] = 1.0 * bright;
+    } else if (tint < 0.56) {
+      col[i * 3] = 1.0 * bright;
+      col[i * 3 + 1] = 0.88 * bright;
+      col[i * 3 + 2] = 0.68 * bright;
+    } else if (tint < 0.74) {
+      col[i * 3] = 1.0 * bright;
+      col[i * 3 + 1] = 0.72 * bright;
+      col[i * 3 + 2] = 0.76 * bright;
+    } else {
+      col[i * 3] = 1.0 * bright;
+      col[i * 3 + 1] = 0.98 * bright;
+      col[i * 3 + 2] = 0.96 * bright;
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.PointsMaterial({
+    size: 75,
+    map: getStarPointTexture(),
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.92,
+    alphaTest: 0.01,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+    fog: false,
+  });
+  return new THREE.Points(geo, mat);
+}
+
+// Crimson Orbit Bastion 3D planetoid positioned on the left when looking forward at race start
+function buildPlanetBastion() {
+  const { coords, norms, uvs, faces } = getPlanetBastionMesh();
+  const nVerts = coords.length / 3;
+  const pos = new Float32Array(nVerts * 3);
+  const nrm = new Float32Array(nVerts * 3);
+  const uvArr = new Float32Array(nVerts * 2);
+  for (let i = 0; i < nVerts; i++) {
+    pos[i * 3] = coords[i * 3] / 2000;
+    pos[i * 3 + 1] = coords[i * 3 + 1] / 2000;
+    pos[i * 3 + 2] = coords[i * 3 + 2] / 2000;
+    nrm[i * 3] = norms[i * 3] / 127;
+    nrm[i * 3 + 1] = norms[i * 3 + 1] / 127;
+    nrm[i * 3 + 2] = norms[i * 3 + 2] / 127;
+    uvArr[i * 2] = uvs[i * 2] / 65535;
+    uvArr[i * 2 + 1] = uvs[i * 2 + 1] / 65535;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(faces), 1));
+
+  if (!cachedPlanetTex) {
+    cachedPlanetTex = new THREE.TextureLoader().load('./assets/images/planet-bastion.jpg');
+    cachedPlanetTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const mat = new THREE.MeshLambertMaterial({
+    map: cachedPlanetTex,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(-7600, 450, -6400);
+  mesh.scale.setScalar(2200);
+  mesh.rotation.set(0.18, 0.55, -0.12);
+  return mesh;
 }
 
 // High-detail per-pixel procedural spiral galaxy (continuous logarithmic arms, dark dust lanes, golden core, H-II crimson & blue outer arms)
@@ -452,6 +581,23 @@ function initRaceWebglBg(canvas) {
     orbitNebulaGroup.visible = false;
     scene.add(orbitNebulaGroup);
 
+    orbitStarfield = buildOrbitStarfield();
+    orbitStarfield.visible = false;
+    scene.add(orbitStarfield);
+
+    const ambLight = new THREE.AmbientLight('#662834', 1.25);
+    scene.add(ambLight);
+    const keyLight = new THREE.DirectionalLight('#ffd9c8', 2.4);
+    keyLight.position.set(1, 0.55, 0.65);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight('#5577bb', 0.9);
+    rimLight.position.set(-1, -0.4, -0.6);
+    scene.add(rimLight);
+
+    planetBastionMesh = buildPlanetBastion();
+    planetBastionMesh.visible = false;
+    scene.add(planetBastionMesh);
+
     initialized = true;
     return true;
   } catch (err) {
@@ -475,10 +621,14 @@ function syncSkyDome() {
     orbitSkyBox.visible = true;
     heroGalaxyMesh.visible = true;
     orbitNebulaGroup.visible = true;
+    orbitStarfield.visible = true;
+    planetBastionMesh.visible = true;
   } else {
     orbitSkyBox.visible = false;
     heroGalaxyMesh.visible = false;
     orbitNebulaGroup.visible = false;
+    orbitStarfield.visible = false;
+    planetBastionMesh.visible = false;
     skyDome.visible = true;
     if (imgReady) {
       const tex = new THREE.CanvasTexture(img);
