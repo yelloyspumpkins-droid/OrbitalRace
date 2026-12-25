@@ -825,6 +825,103 @@ function drawOrbitGuard() {
   }
 }
 
+const laneLampSprites = new Map();
+function getLaneLampSprite(tierIdx, colorRgb) {
+  if (laneLampSprites.has(tierIdx)) return laneLampSprites.get(tierIdx);
+  const s = 128;
+  const cx = s * 0.5;
+  const cy = s * 0.5;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const g = c.getContext('2d');
+
+  // Outer ambient neon glow
+  const outerGlow = g.createRadialGradient(cx, cy, s * 0.14, cx, cy, s * 0.49);
+  outerGlow.addColorStop(0, `rgba(${colorRgb},0.55)`);
+  outerGlow.addColorStop(0.55, `rgba(${colorRgb},0.18)`);
+  outerGlow.addColorStop(1, `rgba(${colorRgb},0)`);
+  g.fillStyle = outerGlow;
+  g.beginPath();
+  g.arc(cx, cy, s * 0.49, 0, TAU);
+  g.fill();
+
+  // Gunmetal saucer disc body (3D bevel + lower rim)
+  g.save();
+  g.translate(cx, cy);
+  g.scale(1, 0.82);
+
+  // Lower metallic rim shadow (side profile depth from IMG_0585)
+  g.fillStyle = '#181e28';
+  g.beginPath();
+  g.arc(0, 5, s * 0.34, 0, TAU);
+  g.fill();
+
+  // Main gunmetal housing
+  const bodyGrad = g.createRadialGradient(-s * 0.08, -s * 0.10, s * 0.05, 0, 0, s * 0.35);
+  bodyGrad.addColorStop(0, '#5a6678');
+  bodyGrad.addColorStop(0.55, '#2b3340');
+  bodyGrad.addColorStop(1, '#141922');
+  g.fillStyle = bodyGrad;
+  g.beginPath();
+  g.arc(0, 0, s * 0.34, 0, TAU);
+  g.fill();
+
+  // Panel seam & vents
+  g.strokeStyle = 'rgba(10,14,20,0.85)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(0, 0, s * 0.27, 0, TAU);
+  g.stroke();
+
+  // 4 side emitters around perimeter (cyan/mint/violet glow)
+  for (let i = 0; i < 4; i++) {
+    const a = (i * TAU) / 4;
+    const ex = Math.cos(a) * s * 0.31;
+    const ey = Math.sin(a) * s * 0.31;
+    g.fillStyle = `rgb(${colorRgb})`;
+    g.beginPath();
+    g.arc(ex, ey, s * 0.036, 0, TAU);
+    g.fill();
+  }
+
+  // 4 metallic bolts/rivets on diagonal corners
+  g.fillStyle = '#738196';
+  for (let i = 0; i < 4; i++) {
+    const a = (i * TAU) / 4 + Math.PI / 4;
+    g.beginPath();
+    g.arc(Math.cos(a) * s * 0.29, Math.sin(a) * s * 0.29, s * 0.022, 0, TAU);
+    g.fill();
+  }
+
+  // Glowing neon ring around central dome
+  g.strokeStyle = `rgb(${colorRgb})`;
+  g.lineWidth = 4.2;
+  g.beginPath();
+  g.arc(0, 0, s * 0.20, 0, TAU);
+  g.stroke();
+
+  // Inner dark collar
+  g.fillStyle = '#141820';
+  g.beginPath();
+  g.arc(0, 0, s * 0.16, 0, TAU);
+  g.fill();
+
+  // Glowing central dome with specular highlight
+  const domeGrad = g.createRadialGradient(-s * 0.03, -s * 0.04, s * 0.01, 0, -1, s * 0.13);
+  domeGrad.addColorStop(0, '#ffffff');
+  domeGrad.addColorStop(0.38, `rgb(${colorRgb})`);
+  domeGrad.addColorStop(1, `rgba(${colorRgb},0.75)`);
+  g.fillStyle = domeGrad;
+  g.beginPath();
+  g.arc(0, -1, s * 0.125, 0, TAU);
+  g.fill();
+
+  g.restore();
+  laneLampSprites.set(tierIdx, c);
+  return c;
+}
+
 function drawLaneLamps() {
   const { player, race, ctx, W, H, focal } = state;
   const blend = speedBlend();
@@ -841,6 +938,7 @@ function drawLaneLamps() {
       if (branch === 'small' && row !== 0) continue;
       const brightness = 0.28 + 0.72 * Math.max(0, 1 - Math.abs(player.y - row));
       const color = tierColors[row + 1];
+      const sprite = getLaneLampSprite(row + 1, color);
       for (let index = first; index <= last; index++) {
         const station = index * pitchMetres;
         if ((!loop && (station < 0 || station > end)) || (branch === 'small' && station < FORK_AT)) continue;
@@ -866,17 +964,18 @@ function drawLaneLamps() {
           const screen = project(fork ? forkPoint(x, y, distance, branch) : ringPoint(x, y, distance));
           if (!screen) continue;
           const [sx, sy, d] = screen;
-          if (sx < -12 || sx > W + 12 || sy < -12 || sy > H + 12) continue;
-          const size = clamp((focal * (accent ? 0.14 : 0.10)) / d, 0.65, 7.5);
+          if (sx < -24 || sx > W + 24 || sy < -24 || sy > H + 24) continue;
+          const size = clamp((focal * (accent ? 0.34 : 0.24)) / d, 0.75, 16);
           const alpha = (1 - blend) * brightness * Math.min(1, 420 / d);
-          ctx.fillStyle = 'rgba(' + color + ',' + alpha + ')';
-          ctx.beginPath();
-          ctx.arc(sx, sy, size, 0, TAU);
-          ctx.fill();
-          if (size > 1.5) {
-            ctx.fillStyle = 'rgba(' + color + ',' + 0.24 * alpha + ')';
+          if (size >= 2.2) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(sprite, sx - size, sy - size, size * 2, size * 2);
+            ctx.restore();
+          } else {
+            ctx.fillStyle = 'rgba(' + color + ',' + alpha + ')';
             ctx.beginPath();
-            ctx.arc(sx, sy, size * 2.2, 0, TAU);
+            ctx.arc(sx, sy, size, 0, TAU);
             ctx.fill();
           }
         }
