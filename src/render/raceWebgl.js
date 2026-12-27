@@ -19,8 +19,10 @@ let heroGalaxyMesh = null;
 let orbitNebulaGroup = null;
 let orbitStarfield = null;
 let planetBastionMesh = null;
+let rearCamera = null;
+let lastRearCapture = -1;
 let lastDomeKey = '';
-let cachedOrbitCubeTex = null;
+const cachedCubeTex = {};
 let cachedGalaxyTex = null;
 let cachedNebulaRoundTex = null;
 let cachedNebulaWispTex = null;
@@ -33,11 +35,12 @@ function isCanvasOrLoadedImage(img) {
   return Boolean(img && (img instanceof HTMLCanvasElement || (img.complete && img.naturalWidth > 0)));
 }
 
-// 3D periodic value noise (seamless across all 6 cube faces — zero pole pinching, no stars)
-function makeOrbitCubeTexture() {
+// 3D periodic value noise (seamless across all 6 cube faces — zero pole pinching)
+function makeOrbitCubeTexture(route = 'orbit') {
+  if (cachedCubeTex[route]) return cachedCubeTex[route];
   const size = 512;
   const N = 32;
-  let seed = 0x9e3779b9;
+  let seed = route === 'star' ? 0x4b72e193 : route === 'duel' ? 0xd98a2f47 : 0x9e3779b9;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -117,7 +120,6 @@ function makeOrbitCubeTexture() {
         dy *= inv;
         dz *= inv;
 
-        // 3D domain-warped cosmic nebula with sharp sculpted dust rifts & ionized violet heart
         const wx = fbm3(dx + 1.3, dy + 2.7, dz + 0.9) - 0.5;
         const wy = fbm3(dx + 5.1, dy + 0.4, dz + 3.8) - 0.5;
         const wz = fbm3(dx + 2.9, dy + 6.2, dz + 1.7) - 0.5;
@@ -133,19 +135,27 @@ function makeOrbitCubeTexture() {
         const latBand = 0.40 + 0.60 * Math.exp(-Math.pow(dy / 0.68, 2));
         const cloud = smooth((base - 0.30) * 1.95) * latBand;
         const filament = Math.pow(clamp(ridge, 0, 1), 3.4) * cloud;
-        // Steep dust contour for crisp silhouettes (not mushy gradient)
         const dustMask = smooth((dust - 0.44) * 5.2) * 0.92;
         const rim = Math.exp(-Math.pow((dust - 0.45) / 0.032, 2)) * cloud;
         const net = cloud * (1 - dustMask);
-        const bluePocket = Math.pow(clamp((ion - 0.54) * 2.8, 0, 1), 1.8) * net;
-        // Subtle deep cosmic blue-indigo glow in parts of the dark voids
-        const voidBlueNoise = fbm3(dx * 0.9 + 6.1, dy * 0.9 + 1.9, dz * 0.9 + 8.4);
-        const voidBlue = smooth((voidBlueNoise - 0.43) * 3.2) * (0.45 + 0.55 * ion) * (1 - clamp(net * 2.2, 0, 1));
+        const ionPocket = Math.pow(clamp((ion - 0.54) * 2.8, 0, 1), 1.8) * net;
+        const voidNoise = fbm3(dx * 0.9 + 6.1, dy * 0.9 + 1.9, dz * 0.9 + 8.4);
+        const voidTint = smooth((voidNoise - 0.43) * 3.2) * (0.45 + 0.55 * ion) * (1 - clamp(net * 2.2, 0, 1));
 
         const idx = (py * size + px) * 4;
-        d[idx] = clamp(2 + net * 165 + filament * 140 + rim * 125 - bluePocket * 40 + voidBlue * 10, 0, 255);
-        d[idx + 1] = clamp(1 + net * 14 + filament * 52 + rim * 54 + bluePocket * 62 + voidBlue * 26, 0, 255);
-        d[idx + 2] = clamp(3 + net * 24 + filament * 24 + rim * 22 + bluePocket * 150 + voidBlue * 62, 0, 255);
+        if (route === 'star') {
+          d[idx] = clamp(2 + net * 18 + filament * 48 + rim * 42 + ionPocket * 85 + voidTint * 16, 0, 255);
+          d[idx + 1] = clamp(3 + net * 92 + filament * 145 + rim * 120 + ionPocket * 42 + voidTint * 24, 0, 255);
+          d[idx + 2] = clamp(6 + net * 175 + filament * 155 + rim * 135 + ionPocket * 125 + voidTint * 68, 0, 255);
+        } else if (route === 'duel') {
+          d[idx] = clamp(4 + net * 170 + filament * 150 + rim * 135 - ionPocket * 20 + voidTint * 14, 0, 255);
+          d[idx + 1] = clamp(2 + net * 98 + filament * 112 + rim * 88 - ionPocket * 10 + voidTint * 20, 0, 255);
+          d[idx + 2] = clamp(3 + net * 18 + filament * 32 + rim * 24 + ionPocket * 85 + voidTint * 48, 0, 255);
+        } else {
+          d[idx] = clamp(2 + net * 165 + filament * 140 + rim * 125 - ionPocket * 40 + voidTint * 10, 0, 255);
+          d[idx + 1] = clamp(1 + net * 14 + filament * 52 + rim * 54 + ionPocket * 62 + voidTint * 26, 0, 255);
+          d[idx + 2] = clamp(3 + net * 24 + filament * 24 + rim * 22 + ionPocket * 150 + voidTint * 62, 0, 255);
+        }
         d[idx + 3] = 255;
       }
     }
@@ -156,6 +166,7 @@ function makeOrbitCubeTexture() {
   const cubeTex = new THREE.CubeTexture(canvases);
   cubeTex.colorSpace = THREE.SRGBColorSpace;
   cubeTex.needsUpdate = true;
+  cachedCubeTex[route] = cubeTex;
   return cubeTex;
 }
 
@@ -205,6 +216,9 @@ function buildOrbitNebulaGroup() {
     const baseScale = isWisp ? 1400 + rand() * 800 : 1150 + rand() * 700;
     sprite.scale.set(baseScale * (isWisp ? 1.25 : 1.0), baseScale, 1);
     sprite.position.set(x, y, z);
+    sprite.userData.colorIdx = Math.floor(rand() * palette.length);
+    sprite.userData.orbitPos = [x, y, z];
+    sprite.userData.linearPos = [(rand() - 0.5) * 260, (rand() - 0.5) * 140, -5600 + (i / 11) * 11200];
     group.add(sprite);
   }
 
@@ -232,6 +246,9 @@ function buildOrbitNebulaGroup() {
     const s = 2600 + rand() * 2000;
     sprite.scale.set(s * (isWisp ? 1.3 : 1.0), s, 1);
     sprite.position.set(x, y, z);
+    sprite.userData.colorIdx = Math.floor(rand() * palette.length);
+    sprite.userData.orbitPos = [x, y, z];
+    sprite.userData.linearPos = [(i % 2 === 0 ? -1 : 1) * (2400 + rand() * 2600), (rand() - 0.5) * 2600, -5200 + (i / 7) * 10400];
     group.add(sprite);
   }
 
@@ -283,8 +300,8 @@ function buildOrbitStarfield() {
     pos[i * 3 + 1] = dist * Math.sin(elev);
     pos[i * 3 + 2] = rXZ * Math.sin(a);
 
-    // Small distant pinpoint sizes (with occasional slightly brighter stars)
-    sizes[i] = rand() > 0.92 ? 32 + rand() * 18 : 16 + rand() * 16;
+    // Larger distant pinpoint sizes (with occasional bright hero stars)
+    sizes[i] = rand() > 0.90 ? 54 + rand() * 32 : 28 + rand() * 24;
     // Sequential wave phase + slight individual offset
     phases[i] = a * 2.0 + elev * 1.5 + rand() * 3.2;
     speeds[i] = 1.6 + rand() * 2.6;
@@ -336,7 +353,7 @@ function buildOrbitStarfield() {
         vTwinkle = 0.18 + 0.82 * smoothstep(-0.25, 0.92, sin(uTime * aSpeed + aPhase));
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
-        gl_PointSize = clamp(aSize * uHeight / max(1.0, -mvPosition.z), 1.3, 6.0);
+        gl_PointSize = clamp(aSize * uHeight / max(1.0, -mvPosition.z), 1.8, 9.5);
       }
     `,
     fragmentShader: `
@@ -561,6 +578,7 @@ function initRaceWebglBg(canvas) {
     scene.background = new THREE.Color('#030104');
 
     camera = new THREE.PerspectiveCamera(50, 16 / 9, 1, 50000);
+    rearCamera = new THREE.PerspectiveCamera(50, 16 / 9, 1, 50000);
 
     const domeGeo = new THREE.SphereGeometry(20000, 48, 24);
     const domeMat = new THREE.MeshBasicMaterial({
@@ -572,10 +590,14 @@ function initRaceWebglBg(canvas) {
     skyDome = new THREE.Mesh(domeGeo, domeMat);
     scene.add(skyDome);
 
-    if (!cachedOrbitCubeTex) cachedOrbitCubeTex = makeOrbitCubeTexture();
+    const initCube = makeOrbitCubeTexture('orbit');
     const boxGeo = new THREE.BoxGeometry(36000, 36000, 36000);
     const boxMat = new THREE.ShaderMaterial({
-      uniforms: { uSky: { value: cachedOrbitCubeTex } },
+      uniforms: {
+        uSky: { value: initCube },
+        uRimColor: { value: new THREE.Vector3(0.95, 0.34, 0.38) },
+        uVoidTint: { value: new THREE.Vector3(0.16, 0.28, 0.52) },
+      },
       vertexShader: `
         varying vec3 vDir;
         void main() {
@@ -586,6 +608,8 @@ function initRaceWebglBg(canvas) {
       fragmentShader: `
         precision highp float;
         uniform samplerCube uSky;
+        uniform vec3 uRimColor;
+        uniform vec3 uVoidTint;
         varying vec3 vDir;
 
         float hash31(vec3 p) {
@@ -641,8 +665,8 @@ function initRaceWebglBg(canvas) {
 
           vec3 col = base.rgb * (0.58 + 0.92 * contour);
           col += base.rgb * wisps * (0.55 + 0.75 * cloudMask);
-          col += vec3(0.95, 0.34, 0.38) * rim * cloudMask * 0.34;
-          col += vec3(0.16, 0.28, 0.52) * wisps * (1.0 - cloudMask) * 0.16;
+          col += uRimColor * rim * cloudMask * 0.34;
+          col += uVoidTint * wisps * (1.0 - cloudMask) * 0.16;
           col *= 0.62;
 
           gl_FragColor = vec4(col, 1.0);
@@ -693,41 +717,54 @@ function initRaceWebglBg(canvas) {
   }
 }
 
+const ROUTE_PALETTES = {
+  orbit: {
+    rim: [0.95, 0.34, 0.38],
+    voidTint: [0.16, 0.28, 0.52],
+    nebula: ['#ff4842', '#ff6e54', '#e82d4d', '#ff9266', '#d8386a', '#ff584a'],
+    galaxyTint: '#ffffff',
+  },
+  star: {
+    rim: [0.28, 0.82, 1.0],
+    voidTint: [0.22, 0.18, 0.55],
+    nebula: ['#38bdf8', '#22d3ee', '#60a5fa', '#818cf8', '#0ea5e9', '#67e8f9'],
+    galaxyTint: '#a5d8ff',
+  },
+  duel: {
+    rim: [1.0, 0.72, 0.22],
+    voidTint: [0.14, 0.22, 0.42],
+    nebula: ['#fbbf24', '#f59e0b', '#fb923c', '#fcd34d', '#d97706', '#fdba74'],
+    galaxyTint: '#ffe0a3',
+  },
+};
+
 function syncSkyDome() {
   const { race } = state;
   const route = race.kind === 'duel' ? 'duel' : race.kind === 'orbit' ? 'orbit' : 'star';
-  const img = route === 'duel' && state.duelSky ? state.duelSky : state.starSky;
-  const imgReady = route === 'orbit' ? true : isCanvasOrLoadedImage(img);
-  const key = `${route}:${imgReady}`;
-  if (key === lastDomeKey) return;
-  lastDomeKey = key;
+  if (route === lastDomeKey) return;
+  lastDomeKey = route;
 
-  if (route === 'orbit') {
-    skyDome.visible = false;
-    orbitSkyBox.visible = true;
-    heroGalaxyMesh.visible = true;
-    orbitNebulaGroup.visible = true;
-    orbitStarfield.visible = true;
-    planetBastionMesh.visible = true;
-  } else {
-    orbitSkyBox.visible = false;
-    heroGalaxyMesh.visible = false;
-    orbitNebulaGroup.visible = false;
-    orbitStarfield.visible = false;
-    planetBastionMesh.visible = false;
-    skyDome.visible = true;
-    if (imgReady) {
-      const tex = new THREE.CanvasTexture(img);
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.ClampToEdgeWrapping;
-      tex.repeat.set(3, 1);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.needsUpdate = true;
-      skyDome.material.color.set('#ffffff');
-      skyDome.material.map = tex;
-      skyDome.material.needsUpdate = true;
-    }
+  const theme = ROUTE_PALETTES[route];
+  skyDome.visible = false;
+  orbitSkyBox.visible = true;
+  orbitSkyBox.material.uniforms.uSky.value = makeOrbitCubeTexture(route);
+  orbitSkyBox.material.uniforms.uRimColor.value.set(...theme.rim);
+  orbitSkyBox.material.uniforms.uVoidTint.value.set(...theme.voidTint);
+
+  heroGalaxyMesh.visible = true;
+  heroGalaxyMesh.material.color.set(theme.galaxyTint);
+
+  orbitNebulaGroup.visible = true;
+  const isOrbit = route === 'orbit';
+  for (const sprite of orbitNebulaGroup.children) {
+    const idx = sprite.userData.colorIdx || 0;
+    sprite.material.color.set(theme.nebula[idx % theme.nebula.length]);
+    const p = isOrbit ? sprite.userData.orbitPos : sprite.userData.linearPos;
+    if (p) sprite.position.set(p[0], p[1], p[2]);
   }
+
+  orbitStarfield.visible = true;
+  planetBastionMesh.visible = isOrbit;
 }
 
 export function renderWebglRaceBg() {
@@ -782,6 +819,55 @@ export function renderWebglRaceBg() {
     camZ = (progress - 0.5) * 12000;
   }
 
+  if (orbitStarfield && orbitStarfield.visible) {
+    orbitStarfield.material.uniforms.uTime.value = reducedMotionQuery?.matches ? 0 : performance.now() * 0.001;
+    orbitStarfield.material.uniforms.uHeight.value = H * (renderer.getPixelRatio() || 1);
+  }
+
+  // Capture backward-looking 3D WebGL view for the rear-view mirror
+  const rearEl = $('rearCam');
+  const hasRivals = race && (race.kind === 'orbit' || race.kind === 'duel');
+  if (rearEl && hasRivals && !state.cleanRaceUI && phase === 'race' && state.clock - lastRearCapture >= 0.04) {
+    lastRearCapture = state.clock;
+    const rW = Math.min(W, rearEl.width || 320);
+    const rH = Math.min(H, rearEl.height || 130);
+    const rearYaw = worldYaw + Math.PI;
+    const rearPitch = 0.04;
+    const rearFocal = Math.min(rH * 0.91, rW * 1.06);
+    rearCamera.aspect = rW / Math.max(1, rH);
+    rearCamera.fov = (2 * Math.atan(rH / (2 * rearFocal)) * 180) / Math.PI;
+    rearCamera.setViewOffset(rW, rH, 0, -(rH * 0.52 - rH * 0.5), rW, rH);
+    rearCamera.updateProjectionMatrix();
+    rearCamera.position.set(camX, py + 0.55, camZ);
+    rearCamera.lookAt(
+      camX - Math.sin(rearYaw) * Math.cos(rearPitch),
+      py + 0.55 - Math.sin(rearPitch),
+      camZ - Math.cos(rearYaw) * Math.cos(rearPitch)
+    );
+
+    renderer.setViewport(0, 0, rW, rH);
+    renderer.setScissor(0, 0, rW, rH);
+    renderer.setScissorTest(true);
+    renderer.render(scene, rearCamera);
+
+    if (!state.rearBgCanvas) {
+      state.rearBgCanvas = document.createElement('canvas');
+    }
+    if (state.rearBgCanvas.width !== rW || state.rearBgCanvas.height !== rH) {
+      state.rearBgCanvas.width = rW;
+      state.rearBgCanvas.height = rH;
+    }
+    const rCtx = state.rearBgCanvas.getContext('2d');
+    const pr = renderer.getPixelRatio() || 1;
+    const srcW = Math.round(rW * pr);
+    const srcH = Math.round(rH * pr);
+    rCtx.clearRect(0, 0, rW, rH);
+    rCtx.drawImage(canvas, 0, canvas.height - srcH, srcW, srcH, 0, 0, rW, rH);
+
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, W, H);
+  }
+
   camera.aspect = W / Math.max(1, H);
   camera.fov = (2 * Math.atan(H / (2 * focal)) * 180) / Math.PI;
   camera.setViewOffset(W, H, 0, -(fy - H * 0.5), W, H);
@@ -792,11 +878,6 @@ export function renderWebglRaceBg() {
     camY - Math.sin(cPitch),
     camZ - Math.cos(worldYaw) * Math.cos(cPitch)
   );
-
-  if (orbitStarfield && orbitStarfield.visible) {
-    orbitStarfield.material.uniforms.uTime.value = reducedMotionQuery?.matches ? 0 : performance.now() * 0.001;
-    orbitStarfield.material.uniforms.uHeight.value = H * (renderer.getPixelRatio() || 1);
-  }
 
   renderer.render(scene, camera);
   return true;

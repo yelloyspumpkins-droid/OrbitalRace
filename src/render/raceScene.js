@@ -1709,17 +1709,21 @@ function drawRearMirror() {
     const px = player.x * LANE;
     const py = player.y * LEVEL;
     ctx.clearRect(0, 0, W, H);
-    // Render backward-facing sky scaled to rear camera viewport
-    ctx.save();
-    const skyRef = race.kind === 'orbit' ? state.sky : race.kind === 'duel' && state.duelSky ? state.duelSky : state.starSky;
-    if (skyRef && skyRef.height > 0) {
-      const sy = (H * 1.45) / skyRef.height;
-      state.H = Math.round(H / sy);
-      ctx.scale(1, sy);
-      drawSky();
-      state.H = H;
+    if (state.rearBgCanvas && state.rearBgCanvas.width > 0) {
+      ctx.drawImage(state.rearBgCanvas, 0, 0, W, H);
+    } else {
+      // Fallback backward-facing sky scaled to rear camera viewport
+      ctx.save();
+      const skyRef = race.kind === 'orbit' ? state.sky : race.kind === 'duel' && state.duelSky ? state.duelSky : state.starSky;
+      if (skyRef && skyRef.height > 0) {
+        const sy = (H * 1.45) / skyRef.height;
+        state.H = Math.round(H / sy);
+        ctx.scale(1, sy);
+        drawSky();
+        state.H = H;
+      }
+      ctx.restore();
     }
-    ctx.restore();
     cameraAt([px, py + 0.55, -2.0], 0.1, Math.PI, 0.04, W * 0.5, H * 0.52, Math.min(H * 0.91, W * 1.06));
     if (race.kind === 'orbit' || race.kind === 'duel') drawOrbitGuard();
     drawLaneLamps();
