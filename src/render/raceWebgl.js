@@ -257,11 +257,15 @@ function getStarPointTexture() {
   return cachedStarTex;
 }
 
-// 3D world-space starfield scattered across different depths and angles inside the sphere
+// 3D world-space distant starfield with sequential twinkling across the black cosmos
 function buildOrbitStarfield() {
-  const count = 900;
+  const count = 2600;
   const pos = new Float32Array(count * 3);
   const col = new Float32Array(count * 3);
+  const sizes = new Float32Array(count);
+  const phases = new Float32Array(count);
+  const speeds = new Float32Array(count);
+
   let seed = 0x2f6e2b11;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -269,38 +273,36 @@ function buildOrbitStarfield() {
   };
 
   for (let i = 0; i < count; i++) {
-    let x = 0;
-    let y = 0;
-    let z = 0;
-    // Keep stars outside the immediate track tube corridor
-    for (let tries = 0; tries < 8; tries++) {
-      const a = rand() * TAU;
-      const dist = 3600 + rand() * 13000;
-      const elev = (rand() - 0.5) * 1.45;
-      const rXZ = dist * Math.cos(elev);
-      x = rXZ * Math.cos(a);
-      z = rXZ * Math.sin(a);
-      y = dist * Math.sin(elev);
-      if (Math.abs(rXZ - 3200) > 260 || Math.abs(y) > 220) break;
-    }
-    pos[i * 3] = x;
-    pos[i * 3 + 1] = y;
-    pos[i * 3 + 2] = z;
+    const a = rand() * TAU;
+    const dist = 9500 + rand() * 9000;
+    // Uniform-ish spherical distribution across the full sky
+    const u = rand() * 2 - 1;
+    const elev = Math.asin(u * 0.96);
+    const rXZ = dist * Math.cos(elev);
+    pos[i * 3] = rXZ * Math.cos(a);
+    pos[i * 3 + 1] = dist * Math.sin(elev);
+    pos[i * 3 + 2] = rXZ * Math.sin(a);
+
+    // Small distant pinpoint sizes (with occasional slightly brighter stars)
+    sizes[i] = rand() > 0.92 ? 32 + rand() * 18 : 16 + rand() * 16;
+    // Sequential wave phase + slight individual offset
+    phases[i] = a * 2.0 + elev * 1.5 + rand() * 3.2;
+    speeds[i] = 1.6 + rand() * 2.6;
 
     const tint = rand();
-    const bright = 0.65 + rand() * 0.35;
+    const bright = 0.68 + rand() * 0.32;
     if (tint < 0.28) {
       col[i * 3] = 0.72 * bright;
-      col[i * 3 + 1] = 0.85 * bright;
+      col[i * 3 + 1] = 0.86 * bright;
       col[i * 3 + 2] = 1.0 * bright;
     } else if (tint < 0.56) {
       col[i * 3] = 1.0 * bright;
       col[i * 3 + 1] = 0.88 * bright;
-      col[i * 3 + 2] = 0.68 * bright;
+      col[i * 3 + 2] = 0.70 * bright;
     } else if (tint < 0.74) {
       col[i * 3] = 1.0 * bright;
-      col[i * 3 + 1] = 0.72 * bright;
-      col[i * 3 + 2] = 0.76 * bright;
+      col[i * 3 + 1] = 0.74 * bright;
+      col[i * 3 + 2] = 0.78 * bright;
     } else {
       col[i * 3] = 1.0 * bright;
       col[i * 3 + 1] = 0.98 * bright;
@@ -310,17 +312,48 @@ function buildOrbitStarfield() {
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mat = new THREE.PointsMaterial({
-    size: 75,
-    map: getStarPointTexture(),
-    vertexColors: true,
+  geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+  geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+  geo.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uHeight: { value: 720 },
+    },
+    vertexShader: `
+      uniform float uTime;
+      uniform float uHeight;
+      attribute vec3 aColor;
+      attribute float aSize;
+      attribute float aPhase;
+      attribute float aSpeed;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main() {
+        vColor = aColor;
+        vTwinkle = 0.18 + 0.82 * smoothstep(-0.25, 0.92, sin(uTime * aSpeed + aPhase));
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = clamp(aSize * uHeight / max(1.0, -mvPosition.z), 1.3, 6.0);
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main() {
+        vec2 d = gl_PointCoord - 0.5;
+        float r = length(d) * 2.0;
+        if (r > 1.0) discard;
+        float glow = exp(-r * r * 5.2);
+        gl_FragColor = vec4(vColor * glow * vTwinkle, glow * vTwinkle);
+      }
+    `,
     transparent: true,
-    opacity: 0.92,
-    alphaTest: 0.01,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
-    sizeAttenuation: true,
     fog: false,
   });
   return new THREE.Points(geo, mat);
@@ -759,6 +792,11 @@ export function renderWebglRaceBg() {
     camY - Math.sin(cPitch),
     camZ - Math.cos(worldYaw) * Math.cos(cPitch)
   );
+
+  if (orbitStarfield && orbitStarfield.visible) {
+    orbitStarfield.material.uniforms.uTime.value = reducedMotionQuery?.matches ? 0 : performance.now() * 0.001;
+    orbitStarfield.material.uniforms.uHeight.value = H * (renderer.getPixelRatio() || 1);
+  }
 
   renderer.render(scene, camera);
   return true;
