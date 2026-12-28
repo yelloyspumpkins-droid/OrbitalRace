@@ -1687,8 +1687,10 @@ function drawRearMirror() {
       ctx.restore();
     }
     cameraAt([px, py + 0.55, -2.0], 0.1, Math.PI, 0.04, W * 0.5, H * 0.52, Math.min(H * 0.91, W * 1.06));
-    if (race.kind === 'orbit' || race.kind === 'duel') drawOrbitGuard();
-    drawLaneLamps();
+    if (!state.webglTrackActive) {
+      if (race.kind === 'orbit' || race.kind === 'duel') drawOrbitGuard();
+      drawLaneLamps();
+    }
     drawGate();
     drawBoostPads();
     drawFields();
@@ -1780,8 +1782,10 @@ export function raceScene() {
   }
   drawCosmicScale();
   const track = ringPoint;
-  if (race.kind === 'orbit' || race.kind === 'duel') drawOrbitGuard();
-  drawLaneLamps();
+  if (!state.webglTrackActive) {
+    if (race.kind === 'orbit' || race.kind === 'duel') drawOrbitGuard();
+    drawLaneLamps();
+  }
   if (race.kind === 'fork') drawForkSigns();
   if (race.kind === 'highway' || race.kind === 'fork') {
     const RING_STEP = 450;

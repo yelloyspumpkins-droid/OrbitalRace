@@ -72,6 +72,7 @@ function render(ms) {
   } else if (!settingsOpen) {
     if ($('hangarWebgl')) $('hangarWebgl').hidden = true;
     const bgOk = renderWebglRaceBg();
+    if (!bgOk) state.webglTrackActive = false;
     if ($('raceWebgl')) $('raceWebgl').hidden = !bgOk;
     if (bgOk) state.ctx?.clearRect(0, 0, state.W, state.H);
     else drawSky();

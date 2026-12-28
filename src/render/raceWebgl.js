@@ -1,9 +1,10 @@
 import * as THREE from '../../vendor/three/three.module.js';
-import { TAU, clamp, smooth } from '../core/math.js';
+import { TAU, clamp, mix, smooth } from '../core/math.js';
 import { state } from '../core/state.js';
 import { LANE, LEVEL } from '../data/constants.js';
 import { getPlanetBastionMesh } from '../data/planetBastionMesh.js';
 import { $ } from '../ui/dom.js';
+import { createRaceTrackLayer } from './raceTrackWebgl.js';
 
 let renderer = null;
 let scene = null;
@@ -19,6 +20,7 @@ let heroGalaxyMesh = null;
 let orbitNebulaGroup = null;
 let orbitStarfield = null;
 let planetBastionMesh = null;
+let trackLayer = null;
 let rearCamera = null;
 let lastRearCapture = -1;
 let lastDomeKey = '';
@@ -756,6 +758,10 @@ function initRaceWebglBg(canvas) {
     planetBastionMesh.visible = false;
     scene.add(planetBastionMesh);
 
+    trackLayer = createRaceTrackLayer();
+    trackLayer.root.visible = false;
+    scene.add(trackLayer.root);
+
     initialized = true;
     return true;
   } catch (err) {
@@ -820,18 +826,40 @@ export function renderWebglRaceBg() {
   if (!canvas) return false;
   if (!initRaceWebglBg(canvas)) return false;
 
-  const { W, H, yaw, pitch, phase, race, player, finishFilm, elapsed } = state;
+  const { W, H, yaw, pitch, zoom = 1, phase, race, player, finishFilm, elapsed } = state;
   if (W !== lastW || H !== lastH) {
     lastW = W;
     lastH = H;
     renderer.setSize(W, H, false);
   }
 
+  const px = player.x * LANE;
+  const py = player.y * LEVEL;
+  const followX = clamp(1 - (W / (W + H)) * 0.58, 0.56, 0.86);
   const speedRatio = phase === 'race' ? clamp((player.v * 3.6 - 480) / 420, 0, 1) : 0;
   const baseFocal = Math.min(H * 0.91, W * 1.06);
   const dynamicFocal = baseFocal * (1 - 0.13 * speedRatio);
+  let shakeX = 0;
+  let shakeY = 0;
+  if (phase === 'race' && speedRatio > 0.35 && race.gas > 0 && !reducedMotionQuery?.matches) {
+    const amp = (speedRatio - 0.35) * 0.15;
+    shakeX = Math.sin(state.clock * 47) * amp;
+    shakeY = Math.cos(state.clock * 59) * amp * 0.7;
+  } else if (phase === 'wreck' && elapsed < 0.45 && !reducedMotionQuery?.matches) {
+    const amp = (1 - elapsed / 0.45) * 0.45;
+    shakeX = Math.sin(elapsed * 95) * amp;
+    shakeY = Math.cos(elapsed * 113) * amp * 0.8;
+  }
+  let targetX = px * followX;
+  let targetY = py * 0.73 + 0.9;
+  if (race.kind !== 'orbit') {
+    targetX = px - clamp(px - targetX, -4.8, 4.8);
+    targetY = py + 0.9 - clamp(py + 0.9 - targetY, -3.2, 3.2);
+  }
+
   let cYaw = yaw;
   let cPitch = pitch;
+  let cDist = 11 * zoom;
   let focal = dynamicFocal;
   let fy = H * 0.57;
 
@@ -839,12 +867,24 @@ export function renderWebglRaceBg() {
     const t = smooth(clamp(elapsed / 3, 0, 1));
     cYaw = yaw + 0.28 * t;
     cPitch = pitch + 0.16 * t;
+    cDist = mix(11, 18.5, t) * zoom;
+    targetY += 0.55 * t;
   } else if (phase === 'result' && finishFilm) {
     const age = finishFilm.age || 0;
     cYaw = reducedMotionQuery?.matches ? yaw : yaw + Math.sin(age * 0.42) * 0.32 + Math.min(age, 12) * 0.06;
     cPitch = reducedMotionQuery?.matches ? pitch : pitch + Math.sin(age * 0.55) * 0.05;
+    cDist = W < H ? 30 : 21;
+    targetX = px;
+    targetY = py + 0.8;
     focal = Math.min(H * 0.8, W * 0.76);
     fy = H * 0.69;
+  } else {
+    targetX += shakeX;
+    targetY += shakeY;
+  }
+  if (phase === 'countdown' && !reducedMotionQuery?.matches) {
+    targetX += shakeX;
+    targetY += shakeY;
   }
 
   syncSkyDome();
@@ -852,11 +892,10 @@ export function renderWebglRaceBg() {
     orbitSkyBox.material.uniforms.uTime.value = reducedMotionQuery?.matches ? 0 : performance.now() * 0.001;
   }
 
-  const px = player.x * LANE;
-  const py = player.y * LEVEL;
   let camX = px;
   let camY = py;
   let camZ = 0;
+  let trackYaw = 0;
   let worldYaw = cYaw;
 
   if (race.kind === 'orbit') {
@@ -864,6 +903,7 @@ export function renderWebglRaceBg() {
     const a = (TAU * player.z) / Math.max(1, race.length);
     camX = -R_ORBIT * Math.cos(a) + px;
     camZ = -R_ORBIT * Math.sin(a);
+    trackYaw = -a;
     worldYaw = cYaw - a;
   } else {
     const progress = clamp(player.z / Math.max(1, race.length), 0, 1);
@@ -875,6 +915,19 @@ export function renderWebglRaceBg() {
     orbitStarfield.material.uniforms.uHeight.value = H * (renderer.getPixelRatio() || 1);
   }
 
+  const placeTrackRelativeTo = (camWorldX, camWorldY, camWorldZ, localCamX, localCamY, localCamZ) => {
+    if (!trackLayer) return;
+    const cosT = Math.cos(trackYaw);
+    const sinT = Math.sin(trackYaw);
+    const rx = localCamX * cosT + localCamZ * sinT;
+    const rz = -localCamX * sinT + localCamZ * cosT;
+    trackLayer.root.visible = true;
+    trackLayer.root.rotation.y = trackYaw;
+    trackLayer.root.position.set(camWorldX - rx, camWorldY - localCamY, camWorldZ - rz);
+  };
+
+  const pr = renderer.getPixelRatio() || 1;
+
   // Capture backward-looking 3D WebGL view for the rear-view mirror
   const rearEl = $('rearCam');
   const hasRivals = race && (race.kind === 'orbit' || race.kind === 'duel');
@@ -882,7 +935,7 @@ export function renderWebglRaceBg() {
     lastRearCapture = state.clock;
     const rW = Math.min(W, rearEl.width || 320);
     const rH = Math.min(H, rearEl.height || 130);
-    const rearYaw = worldYaw + Math.PI;
+    const rearYaw = trackYaw + Math.PI;
     const rearPitch = 0.04;
     const rearFocal = Math.min(rH * 0.91, rW * 1.06);
     rearCamera.aspect = rW / Math.max(1, rH);
@@ -895,6 +948,10 @@ export function renderWebglRaceBg() {
       py + 0.55 - Math.sin(rearPitch),
       camZ - Math.cos(rearYaw) * Math.cos(rearPitch)
     );
+    if (trackLayer) {
+      placeTrackRelativeTo(camX, py + 0.55, camZ, px, py + 0.55, 1.9);
+      trackLayer.update(rearFocal * pr, true);
+    }
 
     renderer.setViewport(0, 0, rW, rH);
     renderer.setScissor(0, 0, rW, rH);
@@ -909,7 +966,6 @@ export function renderWebglRaceBg() {
       state.rearBgCanvas.height = rH;
     }
     const rCtx = state.rearBgCanvas.getContext('2d');
-    const pr = renderer.getPixelRatio() || 1;
     const srcW = Math.round(rW * pr);
     const srcH = Math.round(rH * pr);
     rCtx.clearRect(0, 0, rW, rH);
@@ -919,18 +975,31 @@ export function renderWebglRaceBg() {
     renderer.setViewport(0, 0, W, H);
   }
 
+  const cPitchCos = Math.cos(cPitch);
+  const cPitchSin = Math.sin(cPitch);
+  const cYawSin = Math.sin(cYaw);
+  const cYawCos = Math.cos(cYaw);
+  const localCamX = targetX + cDist * cPitchCos * cYawSin;
+  const localCamY = targetY + cDist * cPitchSin;
+  const localCamZ = -(2 - cDist * cPitchCos * cYawCos);
+  if (trackLayer) {
+    placeTrackRelativeTo(camX, camY, camZ, localCamX, localCamY, localCamZ);
+    trackLayer.update(focal * pr, false);
+  }
+
   camera.aspect = W / Math.max(1, H);
   camera.fov = (2 * Math.atan(H / (2 * focal)) * 180) / Math.PI;
   camera.setViewOffset(W, H, 0, -(fy - H * 0.5), W, H);
   camera.updateProjectionMatrix();
   camera.position.set(camX, camY, camZ);
   camera.lookAt(
-    camX - Math.sin(worldYaw) * Math.cos(cPitch),
-    camY - Math.sin(cPitch),
-    camZ - Math.cos(worldYaw) * Math.cos(cPitch)
+    camX - Math.sin(worldYaw) * cPitchCos,
+    camY - cPitchSin,
+    camZ - Math.cos(worldYaw) * cPitchCos
   );
 
   renderer.render(scene, camera);
+  state.webglTrackActive = true;
   return true;
 }
 
@@ -948,6 +1017,7 @@ export function captureRaceBackdrop(route = 'orbit', width = 1024, height = 512,
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
   syncSkyDome(r);
+  if (trackLayer) trackLayer.root.visible = false;
 
   if (orbitStarfield && orbitStarfield.visible) {
     orbitStarfield.material.uniforms.uTime.value = 0.4;
