@@ -314,7 +314,7 @@ function buildOrbitStarfield() {
     speeds[i] = 1.6 + rand() * 2.6;
 
     const tint = rand();
-    const bright = 0.38 + rand() * 0.38;
+    const bright = 0.54 + rand() * 0.38;
     if (tint < 0.28) {
       col[i * 3] = 0.72 * bright;
       col[i * 3 + 1] = 0.86 * bright;
@@ -714,8 +714,8 @@ function initRaceWebglBg(canvas) {
           float s3 = starLayer(dir + vec3(0.61, 0.13, 0.83), 460.0, 0.93 - 0.16 * dustMask);
           vec3 starCol1 = mix(vec3(0.85, 0.92, 1.0), vec3(1.0, 0.88, 0.82), hash31(floor(dir * 145.0)));
           vec3 starCol2 = mix(uRimColor * 0.75 + vec3(0.35), vec3(1.0, 0.94, 0.90), dustMask);
-          col += starCol1 * s1 * 0.58;
-          col += starCol2 * (s2 * 0.44 + s3 * 0.34) * (0.42 + 0.75 * dustMask);
+          col += starCol1 * s1 * 0.84;
+          col += starCol2 * (s2 * 0.64 + s3 * 0.48) * (0.45 + 0.78 * dustMask);
 
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
