@@ -298,8 +298,9 @@ export function createRaceTrackLayer() {
         varying vec3 vColor;
         void main() {
           vec4 tex = texture2D(uMap, gl_PointCoord);
-          if (tex.a < 0.02) discard;
-          gl_FragColor = vec4(tex.rgb * vColor, tex.a);
+          float a = tex.a * vColor.r;
+          if (a < 0.015) discard;
+          gl_FragColor = vec4(tex.rgb, a);
         }
       `,
       transparent: true,
@@ -419,6 +420,7 @@ export function createRaceTrackLayer() {
       }
     `,
     transparent: true,
+    side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     fog: false,
