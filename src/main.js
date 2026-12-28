@@ -8,7 +8,7 @@ import { renderWebglRaceBg } from './render/raceWebgl.js';
 import { drawHangarMap, bayWorldPos } from './render/hangarMap.js';
 import { onStartingGrid, updateGridFeed, raceScene } from './render/raceScene.js';
 import { bindSound, updateSound } from './audio/sound.js';
-import { $, updateResume, focusBaseOnBay, syncTheme, hideDialog } from './ui/dom.js';
+import { $, updateResume, focusBaseOnBay, syncTheme, modeOptions, hideDialog } from './ui/dom.js';
 import { hud } from './ui/hud.js';
 import { laintWallet, refreshLaints, purchaseGuide, studyGuide, reactionTicks, useHangarKey, grantXp } from './game/economy.js';
 import { startGame, tick, finish, hitField } from './game/simulation.js';
@@ -27,6 +27,7 @@ refreshLaints();
 bindSound();
 bindInputs();
 syncTheme($('route').value || 'orbit');
+modeOptions();
 focusBaseOnBay(laintWallet.activeBay || 'alpha-1');
 updateResume();
 

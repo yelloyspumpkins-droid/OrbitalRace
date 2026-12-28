@@ -174,8 +174,19 @@ export function startGame(resume = false) {
     const rTheme = state.race.kind === 'orbit' ? 'orbit' : state.race.kind === 'duel' ? 'duel' : 'star';
     syncTheme(rTheme);
     modeOptions();
-    $('mode').value = state.race.kind === 'fork' ? 'fork' : String(state.race.length / 1000);
     state.race.kind ??= 'orbit';
+    if (!Number.isFinite(state.race.length) || state.race.length <= 0) {
+      state.race.length =
+        state.race.kind === 'fork'
+          ? 30000
+          : state.race.kind === 'duel'
+            ? 19000
+            : state.race.kind === 'highway'
+              ? 40000
+              : 15000;
+    }
+    $('mode').value = state.race.kind === 'fork' ? 'fork' : String(state.race.length / 1000);
+    if (!$('mode').value) modeOptions();
     state.race.boostPads ??= makeBoostPads(state.race.kind, state.race.length);
     state.race.ionZones ??= makeIonZones(state.race.kind, state.race.length);
     state.race.dynamicEvents ??= makeDynamicEvents(state.race.kind, state.race.length);
@@ -183,7 +194,11 @@ export function startGame(resume = false) {
     if (state.race.kind === 'highway' && state.bots.some((b) => b.cruise == null)) state.bots = traffic();
   } else {
     const routeVal = $('route').value;
-    const mode = $('mode').value;
+    let mode = $('mode').value;
+    if (!mode) {
+      modeOptions();
+      mode = $('mode').value;
+    }
     const kind =
       routeVal === 'duel'
         ? 'duel'
@@ -192,7 +207,17 @@ export function startGame(resume = false) {
           : Number(mode) === 40 || Number(mode) === 20
             ? 'highway'
             : 'orbit';
-    const length = kind === 'fork' ? 30000 : kind === 'duel' ? 19000 : Number(mode) * 1000;
+    const rawLen = Number(mode) * 1000;
+    const length =
+      kind === 'fork'
+        ? 30000
+        : kind === 'duel'
+          ? 19000
+          : Number.isFinite(rawLen) && rawLen > 0
+            ? rawLen
+            : kind === 'highway'
+              ? 40000
+              : 15000;
     state.race = {
       kind,
       length,
@@ -275,6 +300,7 @@ export function restartRace() {
   $('route').value = state.race.kind === 'orbit' ? 'orbit' : state.race.kind === 'duel' ? 'duel' : 'star';
   modeOptions();
   $('mode').value = state.race.kind === 'fork' ? 'fork' : String(state.race.length / 1000);
+  if (!$('mode').value) modeOptions();
   startGame();
 }
 

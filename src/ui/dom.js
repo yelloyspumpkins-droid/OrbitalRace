@@ -116,6 +116,9 @@ export function syncTheme(route) {
 export function syncModeUi() {
   const r = $('route').value;
   const sel = $('mode');
+  if ((!sel.value || sel.selectedIndex < 0) && sel.options.length > 0) {
+    sel.selectedIndex = 0;
+  }
   const opt = sel.options[sel.selectedIndex];
   if ($('modeSub') && opt) $('modeSub').textContent = opt.textContent;
   document.querySelectorAll('.routeModeBtn').forEach((btn) => {

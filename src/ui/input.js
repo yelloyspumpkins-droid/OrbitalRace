@@ -66,6 +66,8 @@ export function bindInputs() {
       if ($('route').value !== route) {
         syncTheme(route);
         modeOptions();
+      } else if (!$('mode').value) {
+        modeOptions();
       }
       $('routes').close();
     };

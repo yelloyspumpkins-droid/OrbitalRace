@@ -819,7 +819,7 @@ export function openDamageReport({ bayId = currentBaseBayId(), fromRace = true, 
       '<small>' +
       (blocked ? 'ДОПУСК ЗАБЛОКИРОВАН' : fromRace ? 'ОСМОТР ПОСЛЕ ЗАЕЗДА' : 'ТЕХОСМОТР') +
       '</small><h2>' +
-      bay.name +
+      (bay.shipTitle || bay.label || 'Лайнлид') +
       '</h2>' +
       '<div class="dmgMeterWrap"><div class="dmgMeterHead"><span>Общая целостность</span><span>' +
       integrity +
