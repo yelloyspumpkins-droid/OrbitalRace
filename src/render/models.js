@@ -746,7 +746,7 @@ const DEBRIS_VARIANTS = [
   { getMesh: getDebrisShardforgeMesh, atlas: 16 },
 ];
 
-export function debrisFieldModel(o, variant = 0, roll = 0, tilt = 0, scaleMul = 7.6) {
+export function debrisFieldModel(o, variant = 0, roll = 0, tilt = 0, scaleMul = 12.5) {
   const idx = ((variant % DEBRIS_VARIANTS.length) + DEBRIS_VARIANTS.length) % DEBRIS_VARIANTS.length;
   const spec = DEBRIS_VARIANTS[idx];
   state.meshes.push({

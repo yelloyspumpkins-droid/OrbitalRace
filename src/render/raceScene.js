@@ -433,7 +433,7 @@ export function drawFields() {
       const seedPhase = ((field.seed >>> 0) % 6283) * 0.001;
       const roll = seedPhase + state.clock * 0.14;
       const tilt = ((field.seed >>> 10) % 3141) * 0.001 - 1.57 + state.clock * 0.08;
-      debrisFieldModel(at(0, 0, 0), field.variant, roll, tilt, 7.6);
+      debrisFieldModel(at(0, 0, 0), field.variant, roll, tilt, 12.5);
     }
     const urgent = distance < 600;
     const pulse = 0.62 + 0.38 * Math.sin(state.clock * (urgent ? 11 : 5) + field.seed);
