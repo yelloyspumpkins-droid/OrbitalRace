@@ -213,7 +213,7 @@ function buildOrbitNebulaGroup() {
       map: tex,
       color: palette[Math.floor(rand() * palette.length)],
       transparent: true,
-      opacity: 0.22 + rand() * 0.14,
+      opacity: 0.06 + rand() * 0.05,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
@@ -243,7 +243,7 @@ function buildOrbitNebulaGroup() {
       map: tex,
       color: palette[Math.floor(rand() * palette.length)],
       transparent: true,
-      opacity: 0.18 + rand() * 0.12,
+      opacity: 0.05 + rand() * 0.04,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
@@ -283,7 +283,7 @@ function getStarPointTexture() {
 
 // 3D world-space distant starfield with sequential twinkling across the black cosmos
 function buildOrbitStarfield() {
-  const count = 2600;
+  const count = 4800;
   const pos = new Float32Array(count * 3);
   const col = new Float32Array(count * 3);
   const sizes = new Float32Array(count);
@@ -308,7 +308,7 @@ function buildOrbitStarfield() {
     pos[i * 3 + 2] = rXZ * Math.sin(a);
 
     // Larger distant pinpoint sizes (with occasional bright hero stars)
-    sizes[i] = rand() > 0.90 ? 54 + rand() * 32 : 28 + rand() * 24;
+    sizes[i] = rand() > 0.92 ? 48 + rand() * 28 : 22 + rand() * 20;
     // Sequential wave phase + slight individual offset
     phases[i] = a * 2.0 + elev * 1.5 + rand() * 3.2;
     speeds[i] = 1.6 + rand() * 2.6;
@@ -360,7 +360,7 @@ function buildOrbitStarfield() {
         vTwinkle = 0.18 + 0.82 * smoothstep(-0.25, 0.92, sin(uTime * aSpeed + aPhase));
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
-        gl_PointSize = clamp(aSize * uHeight / max(1.0, -mvPosition.z), 1.8, 9.5);
+        gl_PointSize = clamp(aSize * uHeight / max(1.0, -mvPosition.z), 1.3, 6.8);
       }
     `,
     fragmentShader: `
@@ -371,7 +371,7 @@ function buildOrbitStarfield() {
         vec2 d = gl_PointCoord - 0.5;
         float r = length(d) * 2.0;
         if (r > 1.0) discard;
-        float glow = exp(-r * r * 5.2);
+        float glow = exp(-r * r * 6.8);
         gl_FragColor = vec4(vColor * glow * vTwinkle, glow * vTwinkle);
       }
     `,
@@ -468,23 +468,23 @@ function buildPlanetBastion() {
   });
 
   const group = new THREE.Group();
-  group.position.set(-8600, 520, -7200);
+  group.position.set(-5200, 440, -6800);
 
   const haloMat = new THREE.SpriteMaterial({
     map: getStarPointTexture(),
     color: '#4a8cff',
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.26,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     fog: false,
   });
   const halo = new THREE.Sprite(haloMat);
-  halo.scale.set(9800, 9800, 1);
+  halo.scale.set(6600, 6600, 1);
   group.add(halo);
 
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.scale.setScalar(3600);
+  mesh.scale.setScalar(2300);
   mesh.rotation.set(0.18, 0.55, -0.12);
   group.add(mesh);
 
@@ -659,32 +659,60 @@ function initRaceWebglBg(canvas) {
           return v;
         }
 
+        float starLayer(vec3 d, float scale, float thresh) {
+          vec3 p = d * scale;
+          vec3 id = floor(p);
+          vec3 f = fract(p) - 0.5;
+          float h = hash31(id);
+          if (h < thresh) return 0.0;
+          vec3 j = vec3(hash31(id + 17.3), hash31(id + 41.7), hash31(id + 73.1)) - 0.5;
+          vec3 diff = f - j * 0.55;
+          float d2 = dot(diff, diff);
+          float b = (h - thresh) / max(0.0001, 1.0 - thresh);
+          return exp(-d2 * 44.0) * (0.35 + 0.65 * b * b);
+        }
+
         void main() {
           vec3 dir = normalize(vDir);
           vec4 base = textureCube(uSky, dir);
 
-          // Fast native-resolution domain-warped 3D nebula filaments (NaN-free, zero blur)
+          // Native-resolution domain-warped 3D nebula filaments + fine cosmic dust (NaN-free)
           float wx = fbm3(dir * 3.8);
           float wy = fbm3(dir * 3.8 + vec3(5.2, 1.3, 8.1));
           vec3 q = vec3(wx, wy, (wx + wy) * 0.5);
           float f = fbm3(dir * 7.5 + q * 1.9);
 
-          float r1 = max(0.0, 1.0 - abs(noise3(dir * 14.0 + q * 2.2) * 2.0 - 1.0));
-          float r2 = max(0.0, 1.0 - abs(noise3(dir * 28.0 + q * 2.6) * 2.0 - 1.0));
-          float wisps = (r1 * r1 * r1) * 0.62 + (r2 * r2 * r2 * r2) * 0.38;
+          float r1 = max(0.0, 1.0 - abs(noise3(dir * 16.0 + q * 2.2) * 2.0 - 1.0));
+          float r2 = max(0.0, 1.0 - abs(noise3(dir * 34.0 + q * 2.7) * 2.0 - 1.0));
+          float r3 = max(0.0, 1.0 - abs(noise3(dir * 72.0 + q * 3.1) * 2.0 - 1.0));
+          float wisps = (r1 * r1 * r1) * 0.44 + (r2 * r2 * r2) * 0.34 + (r3 * r3 * r3 * r3) * 0.22;
 
-          float contour = smoothstep(0.28, 0.72, f);
-          float edge = (f - 0.47) / 0.055;
+          // Granular cosmic dust break-up so clouds never look soft or airbrushed
+          float grain = noise3(dir * 54.0 + q * 2.4) * 0.6 + noise3(dir * 112.0 + q * 3.2) * 0.4;
+          float dustRift = smoothstep(0.28, 0.78, grain);
+
+          float contour = smoothstep(0.26, 0.76, f);
+          float edge = (f - 0.47) / 0.048;
           float rim = exp(-(edge * edge));
 
           float lum = dot(base.rgb, vec3(0.3, 0.5, 0.2));
-          float cloudMask = smoothstep(0.03, 0.24, lum);
+          float cloudMask = smoothstep(0.04, 0.26, lum);
 
-          vec3 col = base.rgb * (0.58 + 0.92 * contour);
-          col += base.rgb * wisps * (0.55 + 0.75 * cloudMask);
-          col += uRimColor * rim * cloudMask * 0.34;
-          col += uVoidTint * wisps * (1.0 - cloudMask) * 0.16;
-          col *= 0.62;
+          vec3 col = base.rgb * (0.42 + 0.96 * contour) * (0.58 + 0.68 * dustRift);
+          col += base.rgb * wisps * (0.48 + 0.92 * cloudMask) * (0.65 + 0.55 * dustRift);
+          col += uRimColor * rim * cloudMask * (0.28 + 0.24 * dustRift);
+          col += uVoidTint * wisps * (1.0 - cloudMask) * 0.14;
+          col *= 0.55;
+
+          // Dense crisp pinpoint stars & galactic stardust concentrated in nebula bands
+          float dustMask = smoothstep(0.06, 0.40, lum + wisps * 0.35);
+          float s1 = starLayer(dir, 145.0, 0.87 - 0.16 * dustMask);
+          float s2 = starLayer(dir + vec3(0.37, 0.71, 0.19), 290.0, 0.85 - 0.22 * dustMask);
+          float s3 = starLayer(dir + vec3(0.61, 0.13, 0.83), 460.0, 0.88 - 0.25 * dustMask);
+          vec3 starCol1 = mix(vec3(0.85, 0.92, 1.0), vec3(1.0, 0.88, 0.82), hash31(floor(dir * 145.0)));
+          vec3 starCol2 = mix(uRimColor * 0.75 + vec3(0.35), vec3(1.0, 0.94, 0.90), dustMask);
+          col += starCol1 * s1 * 1.15;
+          col += starCol2 * (s2 * 0.85 + s3 * 0.65) * (0.45 + 0.85 * dustMask);
 
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
