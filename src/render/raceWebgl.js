@@ -283,7 +283,7 @@ function getStarPointTexture() {
 
 // 3D world-space distant starfield with sequential twinkling across the black cosmos
 function buildOrbitStarfield() {
-  const count = 4800;
+  const count = 3400;
   const pos = new Float32Array(count * 3);
   const col = new Float32Array(count * 3);
   const sizes = new Float32Array(count);
@@ -308,13 +308,13 @@ function buildOrbitStarfield() {
     pos[i * 3 + 2] = rXZ * Math.sin(a);
 
     // Larger distant pinpoint sizes (with occasional bright hero stars)
-    sizes[i] = rand() > 0.92 ? 48 + rand() * 28 : 22 + rand() * 20;
+    sizes[i] = rand() > 0.92 ? 44 + rand() * 24 : 20 + rand() * 18;
     // Sequential wave phase + slight individual offset
     phases[i] = a * 2.0 + elev * 1.5 + rand() * 3.2;
     speeds[i] = 1.6 + rand() * 2.6;
 
     const tint = rand();
-    const bright = 0.68 + rand() * 0.32;
+    const bright = 0.38 + rand() * 0.38;
     if (tint < 0.28) {
       col[i * 3] = 0.72 * bright;
       col[i * 3 + 1] = 0.86 * bright;
@@ -357,10 +357,10 @@ function buildOrbitStarfield() {
       varying float vTwinkle;
       void main() {
         vColor = aColor;
-        vTwinkle = 0.18 + 0.82 * smoothstep(-0.25, 0.92, sin(uTime * aSpeed + aPhase));
+        vTwinkle = 0.08 + 0.92 * smoothstep(-0.35, 0.88, sin(uTime * aSpeed + aPhase));
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
-        gl_PointSize = clamp(aSize * uHeight / max(1.0, -mvPosition.z), 1.3, 6.8);
+        gl_PointSize = clamp(aSize * uHeight / max(1.0, -mvPosition.z), 1.2, 6.2);
       }
     `,
     fragmentShader: `
@@ -614,6 +614,7 @@ function initRaceWebglBg(canvas) {
         uSky: { value: initCube },
         uRimColor: { value: new THREE.Vector3(0.95, 0.34, 0.38) },
         uVoidTint: { value: new THREE.Vector3(0.16, 0.28, 0.52) },
+        uTime: { value: 0 },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -627,6 +628,7 @@ function initRaceWebglBg(canvas) {
         uniform samplerCube uSky;
         uniform vec3 uRimColor;
         uniform vec3 uVoidTint;
+        uniform float uTime;
         varying vec3 vDir;
 
         float hash31(vec3 p) {
@@ -669,7 +671,8 @@ function initRaceWebglBg(canvas) {
           vec3 diff = f - j * 0.55;
           float d2 = dot(diff, diff);
           float b = (h - thresh) / max(0.0001, 1.0 - thresh);
-          return exp(-d2 * 44.0) * (0.35 + 0.65 * b * b);
+          float twinkle = 0.25 + 0.75 * smoothstep(-0.35, 0.90, sin(uTime * (1.3 + 2.5 * h) + h * 47.0));
+          return exp(-d2 * 48.0) * (0.30 + 0.70 * b * b) * twinkle;
         }
 
         void main() {
@@ -704,15 +707,15 @@ function initRaceWebglBg(canvas) {
           col += uVoidTint * wisps * (1.0 - cloudMask) * 0.14;
           col *= 0.55;
 
-          // Dense crisp pinpoint stars & galactic stardust concentrated in nebula bands
+          // Subtle twinkling pinpoint stars & galactic stardust
           float dustMask = smoothstep(0.06, 0.40, lum + wisps * 0.35);
-          float s1 = starLayer(dir, 145.0, 0.87 - 0.16 * dustMask);
-          float s2 = starLayer(dir + vec3(0.37, 0.71, 0.19), 290.0, 0.85 - 0.22 * dustMask);
-          float s3 = starLayer(dir + vec3(0.61, 0.13, 0.83), 460.0, 0.88 - 0.25 * dustMask);
+          float s1 = starLayer(dir, 145.0, 0.91 - 0.12 * dustMask);
+          float s2 = starLayer(dir + vec3(0.37, 0.71, 0.19), 290.0, 0.90 - 0.16 * dustMask);
+          float s3 = starLayer(dir + vec3(0.61, 0.13, 0.83), 460.0, 0.93 - 0.16 * dustMask);
           vec3 starCol1 = mix(vec3(0.85, 0.92, 1.0), vec3(1.0, 0.88, 0.82), hash31(floor(dir * 145.0)));
           vec3 starCol2 = mix(uRimColor * 0.75 + vec3(0.35), vec3(1.0, 0.94, 0.90), dustMask);
-          col += starCol1 * s1 * 1.15;
-          col += starCol2 * (s2 * 0.85 + s3 * 0.65) * (0.45 + 0.85 * dustMask);
+          col += starCol1 * s1 * 0.58;
+          col += starCol2 * (s2 * 0.44 + s3 * 0.34) * (0.42 + 0.75 * dustMask);
 
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
@@ -845,6 +848,9 @@ export function renderWebglRaceBg() {
   }
 
   syncSkyDome();
+  if (orbitSkyBox && orbitSkyBox.visible) {
+    orbitSkyBox.material.uniforms.uTime.value = reducedMotionQuery?.matches ? 0 : performance.now() * 0.001;
+  }
 
   const px = player.x * LANE;
   const py = player.y * LEVEL;

@@ -749,10 +749,10 @@ function drawOrbitGuard() {
         ctx.moveTo(p[0], p[1]);
         ctx.lineTo(q[0], q[1]);
       }
-      ctx.lineWidth = clamp((focal * 0.033) / Math.max(Math.abs(d), 6), 0.65, 2.0);
+      ctx.lineWidth = clamp((focal * (isDuel ? 0.038 : 0.033)) / Math.max(Math.abs(d), 6), isDuel ? 0.8 : 0.65, isDuel ? 2.3 : 2.0);
       ctx.strokeStyle =
-        (isDuel ? 'rgba(255,196,86,' : 'rgba(110,236,255,') +
-        clamp(fade * (1 - 0.34 * blend) * (highlight ? 0.66 : 0.38), 0, 0.72).toFixed(3) +
+        (isDuel ? 'rgba(118,242,255,' : 'rgba(110,236,255,') +
+        clamp(fade * (1 - 0.34 * blend) * (highlight ? (isDuel ? 0.82 : 0.66) : isDuel ? 0.56 : 0.38), 0, 0.85).toFixed(3) +
         ')';
       ctx.stroke();
       ctx.restore();
