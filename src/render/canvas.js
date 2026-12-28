@@ -1,6 +1,7 @@
 import { TAU, clamp, random } from '../core/math.js';
 import { state } from '../core/state.js';
 import { $ } from '../ui/dom.js';
+import { captureRaceBackdrop } from './raceWebgl.js';
 
 const stars = Array.from({ length: 900 }, () => [random(), random(), random(), random()]);
 
@@ -443,50 +444,32 @@ function projectSkyBody(bearing, height, pitch, W, H) {
 
 function syncRoutePreviews() {
   if (typeof document === 'undefined') return;
-  const pickOrbit = $('pickorbit');
-  const pickStar = $('pickstar');
-  const pickDuel = $('pickduel');
-  if (!pickOrbit && !pickStar && !pickDuel) return;
-  const pw = 1280;
-  const ph = 480;
+  const entries = [
+    ['orbit', $('pickorbit'), state.sky],
+    ['star', $('pickstar'), state.starSky],
+    ['duel', $('pickduel'), state.duelSky],
+  ];
+  if (entries.every(([, el]) => !el)) return;
+  const pw = 1024;
+  const ph = 384;
   const c = document.createElement('canvas');
   c.width = pw;
   c.height = ph;
   const g = c.getContext('2d');
-  if (pickOrbit && state.sky) {
-    const sh = state.sky.height;
-    const sliceH = Math.round(sh / 2.6);
-    const sy = Math.round((sh - sliceH) * 0.44);
-    g.drawImage(state.sky, 0, sy, state.sky.width, sliceH, 0, 0, pw, ph);
-    if (state.secondaryPlanetSprite) {
-      g.save();
-      g.globalAlpha = 0.54;
-      g.drawImage(state.secondaryPlanetSprite, pw * 0.76, ph * 0.14, 116, 116);
-      g.restore();
+  for (const [route, el, fallbackSky] of entries) {
+    if (!el) continue;
+    const snap = captureRaceBackdrop(route, pw, ph, syncRoutePreviews);
+    const row = el.closest('.routeItem') || el;
+    if (snap) {
+      row.style.setProperty('--race-preview', `url("${snap.toDataURL('image/jpeg', 0.92)}")`);
+    } else if (fallbackSky) {
+      const sh = fallbackSky.height;
+      const sliceH = Math.round(sh / 2.6);
+      const sy = Math.round((sh - sliceH) * 0.48);
+      g.clearRect(0, 0, pw, ph);
+      g.drawImage(fallbackSky, 0, sy, fallbackSky.width, sliceH, 0, 0, pw, ph);
+      row.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.92)}")`);
     }
-    if (state.planetSprite) {
-      g.drawImage(state.planetSprite, pw * 0.04, -ph * 0.16, 500, 500);
-    }
-    const row = pickOrbit.closest('.routeItem') || pickOrbit;
-    row.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.92)}")`);
-  }
-  if (pickStar && state.starSky) {
-    const sh = state.starSky.height;
-    const sliceH = Math.round(sh / 2.6);
-    const sy = Math.round((sh - sliceH) * 0.5);
-    g.clearRect(0, 0, pw, ph);
-    g.drawImage(state.starSky, 0, sy, state.starSky.width, sliceH, 0, 0, pw, ph);
-    const row = pickStar.closest('.routeItem') || pickStar;
-    row.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.92)}")`);
-  }
-  if (pickDuel && state.duelSky) {
-    const sh = state.duelSky.height;
-    const sliceH = Math.round(sh / 2.6);
-    const sy = Math.round((sh - sliceH) * 0.5);
-    g.clearRect(0, 0, pw, ph);
-    g.drawImage(state.duelSky, 0, sy, state.duelSky.width, sliceH, 0, 0, pw, ph);
-    const row = pickDuel.closest('.routeItem') || pickDuel;
-    row.style.setProperty('--race-preview', `url("${c.toDataURL('image/jpeg', 0.92)}")`);
   }
 }
 

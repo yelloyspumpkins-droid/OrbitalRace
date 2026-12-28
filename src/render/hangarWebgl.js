@@ -10,6 +10,7 @@ import { getAlpha2Mesh } from '../data/alpha2Mesh.js';
 import { getAlpha3Mesh } from '../data/alpha3Mesh.js';
 import { $, baseBaySlots, currentBaseBayId } from '../ui/dom.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin, getShipIntegrity } from '../game/economy.js';
+import { captureRaceBackdrop, isRacePlanetTexReady } from './raceWebgl.js';
 
 let renderer = null;
 let scene = null;
@@ -810,15 +811,24 @@ export function renderWebglHangar() {
 
   // Sync theme colors & panoramic space backdrop
   const tc = activeThemeColors();
+  const planetReady = isRacePlanetTexReady();
+  const webglBackdrop = captureRaceBackdrop(tc.route, 1024, 512);
   const skyTexImg = tc.route === 'orbit' ? state.sky : tc.route === 'duel' ? state.duelSky : state.starSky;
-  const themeKey = `${tc.route}:${Boolean(skyTexImg)}:${Boolean(state.planetSprite)}`;
+  const themeKey = `${tc.route}:${Boolean(webglBackdrop)}:${planetReady ? 1 : 0}:${Boolean(skyTexImg)}:${Boolean(state.planetSprite)}`;
   if (themeKey !== lastThemeKey) {
     lastThemeKey = themeKey;
     pillarMats.forEach((m, idx) => m.color.copy(idx === pillarMats.length - 1 ? tc.strip : tc.core));
     padArcMats.forEach((m) => m.color.copy(tc.core));
     if (centerDoorMat) centerDoorMat.color.copy(tc.core);
     themeLights.forEach((l) => l.color.copy(tc.core));
-    if (spaceMesh && skyTexImg) {
+    if (spaceMesh && webglBackdrop) {
+      const tex = new THREE.CanvasTexture(webglBackdrop);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      spaceMesh.material.map = tex;
+      spaceMesh.material.color.set('#ffffff');
+      spaceMesh.material.needsUpdate = true;
+    } else if (spaceMesh && skyTexImg) {
       const sc = document.createElement('canvas');
       sc.width = 1024;
       sc.height = 512;

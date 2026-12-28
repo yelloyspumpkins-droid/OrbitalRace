@@ -28,6 +28,13 @@ let cachedNebulaRoundTex = null;
 let cachedNebulaWispTex = null;
 let cachedStarTex = null;
 let cachedPlanetTex = null;
+let planetTexReady = false;
+const backdropCache = new Map();
+const planetReadyCallbacks = new Set();
+
+export function isRacePlanetTexReady() {
+  return planetTexReady;
+}
 
 const reducedMotionQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -400,7 +407,17 @@ function buildPlanetBastion() {
   geo.setIndex(new THREE.BufferAttribute(new Uint16Array(faces), 1));
 
   if (!cachedPlanetTex) {
-    cachedPlanetTex = new THREE.TextureLoader().load('./assets/images/planet-bastion.jpg');
+    cachedPlanetTex = new THREE.TextureLoader().load('./assets/images/planet-bastion.jpg', () => {
+      planetTexReady = true;
+      for (const key of Array.from(backdropCache.keys())) {
+        if (key.startsWith('orbit:')) backdropCache.delete(key);
+      }
+      for (const cb of planetReadyCallbacks) {
+        try {
+          cb();
+        } catch {}
+      }
+    });
     cachedPlanetTex.colorSpace = THREE.SRGBColorSpace;
   }
 
@@ -738,9 +755,9 @@ const ROUTE_PALETTES = {
   },
 };
 
-function syncSkyDome() {
+function syncSkyDome(routeOverride = null) {
   const { race } = state;
-  const route = race.kind === 'duel' ? 'duel' : race.kind === 'orbit' ? 'orbit' : 'star';
+  const route = routeOverride || (race.kind === 'duel' ? 'duel' : race.kind === 'orbit' ? 'orbit' : 'star');
   if (route === lastDomeKey) return;
   lastDomeKey = route;
 
@@ -881,4 +898,61 @@ export function renderWebglRaceBg() {
 
   renderer.render(scene, camera);
   return true;
+}
+
+export function captureRaceBackdrop(route = 'orbit', width = 1024, height = 512, onReady = null) {
+  if (onReady && !planetTexReady) planetReadyCallbacks.add(onReady);
+  const r = route === 'duel' ? 'duel' : route === 'star' ? 'star' : 'orbit';
+  const key = `${r}:${width}x${height}`;
+  const cached = backdropCache.get(key);
+  if (cached) return cached;
+
+  const canvas = $('raceWebgl');
+  if (!canvas || !initRaceWebglBg(canvas)) return null;
+
+  const prevPR = renderer.getPixelRatio();
+  renderer.setPixelRatio(1);
+  renderer.setSize(width, height, false);
+  syncSkyDome(r);
+
+  if (orbitStarfield && orbitStarfield.visible) {
+    orbitStarfield.material.uniforms.uTime.value = 0.4;
+    orbitStarfield.material.uniforms.uHeight.value = height;
+  }
+
+  const camX = r === 'orbit' ? -3200 : 0;
+  const camY = 0;
+  const camZ = r === 'orbit' ? 0 : -6000;
+  const yaw = r === 'orbit' ? 0.14 : 0;
+  const pitch = 0.09;
+
+  rearCamera.aspect = width / Math.max(1, height);
+  rearCamera.fov = 52;
+  rearCamera.clearViewOffset();
+  rearCamera.updateProjectionMatrix();
+  rearCamera.position.set(camX, camY, camZ);
+  rearCamera.lookAt(
+    camX - Math.sin(yaw) * Math.cos(pitch),
+    camY - Math.sin(pitch),
+    camZ - Math.cos(yaw) * Math.cos(pitch)
+  );
+
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, width, height);
+  renderer.render(scene, rearCamera);
+
+  const snap = document.createElement('canvas');
+  snap.width = width;
+  snap.height = height;
+  snap.getContext('2d').drawImage(canvas, 0, 0, width, height);
+
+  renderer.setPixelRatio(prevPR);
+  lastW = -1;
+  lastH = -1;
+  lastDomeKey = '';
+
+  if (r !== 'orbit' || planetTexReady) {
+    backdropCache.set(key, snap);
+  }
+  return snap;
 }
