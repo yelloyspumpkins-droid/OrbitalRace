@@ -44,7 +44,7 @@ const wallProfile = Array.from({ length: WALL_SEGS + 1 }, (_, i) => {
 });
 
 function speedBlend() {
-  const t = clamp((state.player.v * 3.6 - 640) / 60, 0, 1);
+  const t = clamp((state.player.v * 3.6 - 560) / 200, 0, 1);
   return t * t * (3 - 2 * t);
 }
 
@@ -162,19 +162,34 @@ export function createRaceTrackLayer() {
   const MAX_GUARD_RINGS = 84;
   const maxGuardSegs = MAX_GUARD_RINGS * guardEdges.length;
   const guardPos = new Float32Array(maxGuardSegs * 6);
-  const guardCol = new Float32Array(maxGuardSegs * 6);
+  const guardCol = new Float32Array(maxGuardSegs * 8);
   const guardGeo = new THREE.BufferGeometry();
   const guardPosAttr = new THREE.BufferAttribute(guardPos, 3);
-  const guardColAttr = new THREE.BufferAttribute(guardCol, 3);
+  const guardColAttr = new THREE.BufferAttribute(guardCol, 4);
   guardPosAttr.setUsage(THREE.DynamicDrawUsage);
   guardColAttr.setUsage(THREE.DynamicDrawUsage);
   guardGeo.setAttribute('position', guardPosAttr);
   guardGeo.setAttribute('color', guardColAttr);
   guardGeo.setDrawRange(0, 0);
-  const guardMat = new THREE.LineBasicMaterial({
-    vertexColors: true,
+  const guardMat = new THREE.ShaderMaterial({
+    vertexShader: `
+      attribute vec4 color;
+      varying vec4 vColor;
+      void main() {
+        vColor = color;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      varying vec4 vColor;
+      void main() {
+        if (vColor.a <= 0.005) discard;
+        gl_FragColor = vColor;
+      }
+    `,
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
     depthWrite: false,
     fog: false,
     toneMapped: false,
@@ -182,6 +197,32 @@ export function createRaceTrackLayer() {
   const guardLines = new THREE.LineSegments(guardGeo, guardMat);
   guardLines.frustumCulled = false;
   root.add(guardLines);
+
+  // 1b. Distant tunnel darkening layer (dims background where barrier fades out)
+  const DIM_RINGS = 10;
+  const maxDimVerts = DIM_RINGS * WALL_SEGS * 6 + WALL_SEGS * 3;
+  const dimPos = new Float32Array(maxDimVerts * 3);
+  const dimCol = new Float32Array(maxDimVerts * 4);
+  const dimGeo = new THREE.BufferGeometry();
+  const dimPosAttr = new THREE.BufferAttribute(dimPos, 3);
+  const dimColAttr = new THREE.BufferAttribute(dimCol, 4);
+  dimPosAttr.setUsage(THREE.DynamicDrawUsage);
+  dimColAttr.setUsage(THREE.DynamicDrawUsage);
+  dimGeo.setAttribute('position', dimPosAttr);
+  dimGeo.setAttribute('color', dimColAttr);
+  dimGeo.setDrawRange(0, 0);
+  const dimMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    side: THREE.DoubleSide,
+    blending: THREE.NormalBlending,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+  });
+  const dimMesh = new THREE.Mesh(dimGeo, dimMat);
+  dimMesh.frustumCulled = false;
+  root.add(dimMesh);
 
   // 2. Translucent speed wall (700-850 km/h)
   const maxWallVerts = MAX_GUARD_RINGS * WALL_SEGS * 6;
@@ -272,29 +313,120 @@ export function createRaceTrackLayer() {
     return { pts, pos, col, sz, posAttr, colAttr, szAttr, geo, mat };
   });
 
-  // 4. High-speed lane streaks (640-700+ km/h)
+  // 4. High-speed lane streaks (560-760+ km/h) rendered as wide glowing ribbons
   const MAX_STREAKS = 3600;
-  const streakPos = new Float32Array(MAX_STREAKS * 6);
-  const streakCol = new Float32Array(MAX_STREAKS * 6);
+  const streakPos = new Float32Array(MAX_STREAKS * 12);
+  const streakOther = new Float32Array(MAX_STREAKS * 12);
+  const streakCol = new Float32Array(MAX_STREAKS * 12);
+  const streakSide = new Float32Array(MAX_STREAKS * 4);
+  const streakEnd = new Float32Array(MAX_STREAKS * 4);
+  const streakWidth = new Float32Array(MAX_STREAKS * 4);
+  const streakIdx = new Uint16Array(MAX_STREAKS * 6);
+  for (let i = 0; i < MAX_STREAKS; i++) {
+    const v = i * 4;
+    const ix = i * 6;
+    streakSide[v] = -1;
+    streakSide[v + 1] = 1;
+    streakSide[v + 2] = -1;
+    streakSide[v + 3] = 1;
+    streakEnd[v] = 0;
+    streakEnd[v + 1] = 0;
+    streakEnd[v + 2] = 1;
+    streakEnd[v + 3] = 1;
+    streakIdx[ix] = v;
+    streakIdx[ix + 1] = v + 1;
+    streakIdx[ix + 2] = v + 2;
+    streakIdx[ix + 3] = v + 2;
+    streakIdx[ix + 4] = v + 1;
+    streakIdx[ix + 5] = v + 3;
+  }
   const streakGeo = new THREE.BufferGeometry();
   const streakPosAttr = new THREE.BufferAttribute(streakPos, 3);
+  const streakOtherAttr = new THREE.BufferAttribute(streakOther, 3);
   const streakColAttr = new THREE.BufferAttribute(streakCol, 3);
+  const streakWidthAttr = new THREE.BufferAttribute(streakWidth, 1);
   streakPosAttr.setUsage(THREE.DynamicDrawUsage);
+  streakOtherAttr.setUsage(THREE.DynamicDrawUsage);
   streakColAttr.setUsage(THREE.DynamicDrawUsage);
+  streakWidthAttr.setUsage(THREE.DynamicDrawUsage);
   streakGeo.setAttribute('position', streakPosAttr);
+  streakGeo.setAttribute('aOther', streakOtherAttr);
   streakGeo.setAttribute('color', streakColAttr);
+  streakGeo.setAttribute('aSide', new THREE.BufferAttribute(streakSide, 1));
+  streakGeo.setAttribute('aEnd', new THREE.BufferAttribute(streakEnd, 1));
+  streakGeo.setAttribute('aWidth', streakWidthAttr);
+  streakGeo.setIndex(new THREE.BufferAttribute(streakIdx, 1));
   streakGeo.setDrawRange(0, 0);
-  const streakMat = new THREE.LineBasicMaterial({
-    vertexColors: true,
+  const streakMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uFocal: { value: 600 },
+    },
+    vertexShader: `
+      uniform float uFocal;
+      attribute vec3 aOther;
+      attribute vec3 color;
+      attribute float aSide;
+      attribute float aEnd;
+      attribute float aWidth;
+      varying vec3 vColor;
+      varying float vSide;
+      void main() {
+        vColor = color;
+        vSide = aSide;
+        vec4 mvA = modelViewMatrix * vec4(position, 1.0);
+        vec4 mvB = modelViewMatrix * vec4(aOther, 1.0);
+        if (mvA.z > -0.25 && mvB.z > -0.25) {
+          gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+          return;
+        }
+        if (mvA.z > -0.25) {
+          float t = (-0.25 - mvA.z) / (mvB.z - mvA.z);
+          mvA = mix(mvA, mvB, clamp(t, 0.0, 1.0));
+        }
+        if (mvB.z > -0.25) {
+          float t = (-0.25 - mvB.z) / (mvA.z - mvB.z);
+          mvB = mix(mvB, mvA, clamp(t, 0.0, 1.0));
+        }
+        vec4 clipA = projectionMatrix * mvA;
+        vec4 clipB = projectionMatrix * mvB;
+        vec2 ndcA = clipA.xy / clipA.w;
+        vec2 ndcB = clipB.xy / clipB.w;
+        vec2 diff = (ndcB - ndcA) * (aEnd > 0.5 ? -1.0 : 1.0);
+        float len = length(diff);
+        vec2 dir = len > 1e-5 ? diff / len : vec2(0.0, 1.0);
+        vec2 perp = vec2(-dir.y, dir.x);
+        float d = max(1.0, -mvA.z);
+        float pxScale = clamp(uFocal / 600.0, 0.55, 1.6);
+        float pxWidth = clamp(aWidth * pxScale * (38.0 / d + 0.42), 1.4, 8.5);
+        vec2 ndcOffset = perp * aSide * (pxWidth / max(320.0, uFocal * 0.85));
+        gl_Position = clipA;
+        gl_Position.xy += ndcOffset * clipA.w;
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      varying vec3 vColor;
+      varying float vSide;
+      void main() {
+        float d = abs(vSide);
+        float glow = exp(-d * 1.85);
+        float core = exp(-d * 4.5);
+        float peak = max(vColor.r, max(vColor.g, vColor.b));
+        vec3 col = vColor * (glow * 1.25) + vec3(core * 0.72 * peak);
+        float alpha = clamp(glow * 1.1, 0.0, 1.0);
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     fog: false,
     toneMapped: false,
   });
-  const streakLines = new THREE.LineSegments(streakGeo, streakMat);
-  streakLines.frustumCulled = false;
-  root.add(streakLines);
+  const streakMesh = new THREE.Mesh(streakGeo, streakMat);
+  streakMesh.frustumCulled = false;
+  root.add(streakMesh);
 
   function update(focalPx, isRear = false) {
     const { player, race, phase, elapsed } = state;
@@ -303,6 +435,7 @@ export function createRaceTrackLayer() {
     // --- A. Hexagonal protective barrier (orbit & duel) ---
     let gSegs = 0;
     let wVerts = 0;
+    let dVerts = 0;
     if (race.kind === 'orbit' || race.kind === 'duel') {
       const isDuel = race.kind === 'duel';
       const blend = guardBlend() * (phase === 'wreck' ? Math.max(0, 1 - elapsed * 5) : 1);
@@ -312,9 +445,67 @@ export function createRaceTrackLayer() {
       const last = Math.ceil((player.z + GUARD_RANGE) / GUARD_STEP);
       const radius = race.length / TAU;
 
-      const baseR = isDuel ? 1.0 : 110 / 255;
-      const baseG = isDuel ? 72 / 255 : 236 / 255;
-      const baseB = isDuel ? 88 / 255 : 1.0;
+      // Distant tunnel darkening layer (dims background where barrier hasn't loaded yet)
+      const dirSign = isRear ? -1 : 1;
+      const dimDistances = [75, 115, 155, 195, 240, 290, 345, 410];
+      const dimAlphas = [0.0, 0.10, 0.24, 0.40, 0.52, 0.58, 0.62, 0.62];
+      const dr = isDuel ? 0.04 : 0.02;
+      const dg = isDuel ? 0.015 : 0.015;
+      const db = isDuel ? 0.015 : 0.045;
+      for (let rIdx = 0; rIdx < dimDistances.length - 1; rIdx++) {
+        if (dVerts + WALL_SEGS * 6 > maxDimVerts) break;
+        const d0 = dimDistances[rIdx] * dirSign;
+        const d1 = dimDistances[rIdx + 1] * dirSign;
+        const a0 = dimAlphas[rIdx];
+        const a1 = dimAlphas[rIdx + 1];
+        for (let j = 0; j < WALL_SEGS; j++) {
+          const p00 = trackPoint(wallProfile[j][0], wallProfile[j][1], d0);
+          const p10 = trackPoint(wallProfile[j + 1][0], wallProfile[j + 1][1], d0);
+          const p01 = trackPoint(wallProfile[j][0], wallProfile[j][1], d1);
+          const p11 = trackPoint(wallProfile[j + 1][0], wallProfile[j + 1][1], d1);
+          const pts = [p00, p10, p11, p00, p11, p01];
+          const als = [a0, a0, a1, a0, a1, a1];
+          for (let k = 0; k < 6; k++) {
+            const vi = (dVerts + k) * 3;
+            const ci = (dVerts + k) * 4;
+            dimPos[vi] = pts[k][0];
+            dimPos[vi + 1] = pts[k][1];
+            dimPos[vi + 2] = -pts[k][2];
+            dimCol[ci] = dr;
+            dimCol[ci + 1] = dg;
+            dimCol[ci + 2] = db;
+            dimCol[ci + 3] = als[k];
+          }
+          dVerts += 6;
+        }
+      }
+      // Far end cap at d = 410 * dirSign to soften the distant center hole
+      if (dVerts + WALL_SEGS * 3 <= maxDimVerts) {
+        const dFar = 410 * dirSign;
+        const centerPt = trackPoint(0, GUARD_AXIS_Y, dFar);
+        for (let j = 0; j < WALL_SEGS; j++) {
+          const p0 = trackPoint(wallProfile[j][0], wallProfile[j][1], dFar);
+          const p1 = trackPoint(wallProfile[j + 1][0], wallProfile[j + 1][1], dFar);
+          const pts = [centerPt, p0, p1];
+          const als = [0.54, 0.62, 0.62];
+          for (let k = 0; k < 3; k++) {
+            const vi = (dVerts + k) * 3;
+            const ci = (dVerts + k) * 4;
+            dimPos[vi] = pts[k][0];
+            dimPos[vi + 1] = pts[k][1];
+            dimPos[vi + 2] = -pts[k][2];
+            dimCol[ci] = dr;
+            dimCol[ci + 1] = dg;
+            dimCol[ci + 2] = db;
+            dimCol[ci + 3] = als[k];
+          }
+          dVerts += 3;
+        }
+      }
+
+      const baseR = isDuel ? 1.0 : 42 / 255;
+      const baseG = isDuel ? 56 / 255 : 224 / 255;
+      const baseB = isDuel ? 76 / 255 : 1.0;
 
       const hitBoost = state.barrierFlash > 0 ? clamp(state.barrierFlash / 0.45, 0, 1) : 0;
       const pulse = 0.72 + 0.28 * Math.sin(state.clock * 14);
@@ -331,9 +522,9 @@ export function createRaceTrackLayer() {
 
         if (blend > 0.01 && wVerts + WALL_SEGS * 6 <= maxWallVerts) {
           const wf = fade * blend;
-          const wr = (isDuel ? 1.0 : 96 / 255) * wf;
-          const wg = (isDuel ? 72 / 255 : 226 / 255) * wf;
-          const wb = (isDuel ? 88 / 255 : 1.0) * wf;
+          const wr = (isDuel ? 1.0 : 48 / 255) * wf;
+          const wg = (isDuel ? 58 / 255 : 216 / 255) * wf;
+          const wb = (isDuel ? 76 / 255 : 1.0) * wf;
           for (let j = 0; j < WALL_SEGS; j++) {
             const p00 = trackPoint(wallProfile[j][0], wallProfile[j][1], d);
             const p10 = trackPoint(wallProfile[j + 1][0], wallProfile[j + 1][1], d);
@@ -383,7 +574,7 @@ export function createRaceTrackLayer() {
           nodeCrest[nIdx] = Math.abs(amplitude);
         }
 
-        const baseAlpha = clamp(fade * (1 - 0.34 * blend) * (isDuel ? 0.62 : 0.42), 0, 0.85);
+        const baseAlpha = clamp(fade * (1 - 0.25 * blend) * (isDuel ? 0.80 : 0.64), 0, 0.92);
         const proxActive = phase === 'race' && (state.barrierProximity > 0.05 || hitBoost > 0.05) && Math.abs(d) < 46;
         const proxFade = proxActive ? Math.max(state.barrierProximity * pulse, hitBoost * 1.15) * (1 - Math.abs(d) / 46) : 0;
 
@@ -392,25 +583,27 @@ export function createRaceTrackLayer() {
           const [a, b] = guardEdges[eIdx];
           const p = nodeCoords[a];
           const q = nodeCoords[b];
-          let r = baseR * baseAlpha;
-          let g = baseG * baseAlpha;
-          let bl = baseB * baseAlpha;
+          let r = baseR;
+          let g = baseG;
+          let bl = baseB;
+          let al = baseAlpha;
 
           if (wave && (nodeCrest[a] + nodeCrest[b]) * 0.5 >= 0.17) {
-            const ha = clamp(fade * (1 - 0.34 * blend) * 0.72, 0, 0.85);
-            r = Math.max(r, baseR * ha);
-            g = Math.max(g, baseG * ha);
-            bl = Math.max(bl, baseB * ha);
+            const ha = clamp(fade * (1 - 0.25 * blend) * 0.88, 0, 0.95);
+            al = Math.max(al, ha);
           }
 
           if (proxActive) {
             let dAng = guardNodes[a].angle - sourceAngle;
             dAng = (((dAng + Math.PI) % TAU) + TAU) % TAU - Math.PI;
             if (Math.abs(dAng) <= (hitBoost > 0.1 ? 0.92 : 0.72)) {
-              const pa = clamp(proxFade * 0.92, 0, 0.95);
-              r = Math.max(r, 1.0 * pa);
-              g = Math.max(g, (hitBoost > 0.2 ? 152 / 255 : 84 / 255) * pa);
-              bl = Math.max(bl, (hitBoost > 0.2 ? 72 / 255 : 42 / 255) * pa);
+              const pa = clamp(proxFade * 0.95, 0, 0.98);
+              if (pa > al) {
+                r = 1.0;
+                g = hitBoost > 0.2 ? 152 / 255 : 84 / 255;
+                bl = hitBoost > 0.2 ? 72 / 255 : 42 / 255;
+                al = pa;
+              }
             }
           }
 
@@ -421,12 +614,16 @@ export function createRaceTrackLayer() {
           guardPos[off + 3] = q[0];
           guardPos[off + 4] = q[1];
           guardPos[off + 5] = q[2];
-          guardCol[off] = r;
-          guardCol[off + 1] = g;
-          guardCol[off + 2] = bl;
-          guardCol[off + 3] = r;
-          guardCol[off + 4] = g;
-          guardCol[off + 5] = bl;
+
+          const cOff = gSegs * 8;
+          guardCol[cOff] = r;
+          guardCol[cOff + 1] = g;
+          guardCol[cOff + 2] = bl;
+          guardCol[cOff + 3] = al;
+          guardCol[cOff + 4] = r;
+          guardCol[cOff + 5] = g;
+          guardCol[cOff + 6] = bl;
+          guardCol[cOff + 7] = al;
           gSegs++;
         }
       }
@@ -434,6 +631,9 @@ export function createRaceTrackLayer() {
     guardGeo.setDrawRange(0, gSegs * 2);
     guardPosAttr.needsUpdate = true;
     guardColAttr.needsUpdate = true;
+    dimGeo.setDrawRange(0, dVerts);
+    dimPosAttr.needsUpdate = true;
+    dimColAttr.needsUpdate = true;
     wallGeo.setDrawRange(0, wVerts);
     wallPosAttr.needsUpdate = true;
     wallColAttr.needsUpdate = true;
@@ -447,6 +647,9 @@ export function createRaceTrackLayer() {
     const last = Math.floor((player.z + (isRear ? 120 : 800)) / pitchMetres);
     const tierCounts = [0, 0, 0];
     let sCount = 0;
+    const streakIntensity = Math.pow(blend, 0.72);
+    const lampFade = Math.pow(1 - blend, 0.85);
+    const streakLen = pitchMetres * (0.18 + 0.87 * blend);
 
     for (const branch of fork ? ['large', 'small'] : ['large']) {
       if (race.branch && branch !== race.branch && player.z >= FORK_AT + 1000) continue;
@@ -455,7 +658,7 @@ export function createRaceTrackLayer() {
         if (branch === 'small' && row !== 0) continue;
         const tierIdx = row + 1;
         const [cr, cg, cb] = TIER_COLORS[tierIdx];
-        const brightness = 0.52 + 0.48 * Math.max(0, 1 - Math.abs(player.y - row));
+        const brightness = 0.72 + 0.28 * Math.max(0, 1 - Math.abs(player.y - row));
         const lp = lampPoints[tierIdx];
 
         for (let index = first; index <= last; index++) {
@@ -464,7 +667,7 @@ export function createRaceTrackLayer() {
           const distance = station - player.z;
           const periodic = loop ? ((index % (race.length / pitchMetres)) + race.length / pitchMetres) % (race.length / pitchMetres) : index;
           const accent = periodic % 5 === 0;
-          const distFade = clamp(560 / Math.max(20, Math.abs(distance)), 0.12, 1.0);
+          const distFade = clamp(560 / Math.max(20, Math.abs(distance)), 0.14, 1.0);
 
           for (let edge = -1.5; edge <= 1.5; edge++) {
             const x = edge * LANE;
@@ -472,29 +675,56 @@ export function createRaceTrackLayer() {
 
             if (blend > 0.01 && (loop || station + pitchMetres <= end) && sCount < MAX_STREAKS) {
               const p0 = trackPoint(x, y, distance, branch);
-              const p1 = trackPoint(x, y, distance + pitchMetres * blend, branch);
-              const sa = clamp(brightness * blend * distFade * 1.15, 0, 1);
-              const off = sCount * 6;
-              streakPos[off] = p0[0];
-              streakPos[off + 1] = p0[1];
-              streakPos[off + 2] = -p0[2];
-              streakPos[off + 3] = p1[0];
-              streakPos[off + 4] = p1[1];
-              streakPos[off + 5] = -p1[2];
-              streakCol[off] = cr * sa;
-              streakCol[off + 1] = cg * sa;
-              streakCol[off + 2] = cb * sa;
-              streakCol[off + 3] = cr * sa;
-              streakCol[off + 4] = cg * sa;
-              streakCol[off + 5] = cb * sa;
+              const p1 = trackPoint(x, y, distance + streakLen, branch);
+              const sa = clamp(brightness * streakIntensity * distFade * 1.45, 0, 1.0);
+              const sr = cr * sa;
+              const sg = cg * sa;
+              const sb = cb * sa;
+              const sw = 4.2 + 2.6 * blend;
+
+              const vOff = sCount * 12;
+              const wOff = sCount * 4;
+              // v0, v1 at p0; v2, v3 at p1
+              streakPos[vOff] = p0[0];
+              streakPos[vOff + 1] = p0[1];
+              streakPos[vOff + 2] = -p0[2];
+              streakPos[vOff + 3] = p0[0];
+              streakPos[vOff + 4] = p0[1];
+              streakPos[vOff + 5] = -p0[2];
+              streakPos[vOff + 6] = p1[0];
+              streakPos[vOff + 7] = p1[1];
+              streakPos[vOff + 8] = -p1[2];
+              streakPos[vOff + 9] = p1[0];
+              streakPos[vOff + 10] = p1[1];
+              streakPos[vOff + 11] = -p1[2];
+
+              streakOther[vOff] = p1[0];
+              streakOther[vOff + 1] = p1[1];
+              streakOther[vOff + 2] = -p1[2];
+              streakOther[vOff + 3] = p1[0];
+              streakOther[vOff + 4] = p1[1];
+              streakOther[vOff + 5] = -p1[2];
+              streakOther[vOff + 6] = p0[0];
+              streakOther[vOff + 7] = p0[1];
+              streakOther[vOff + 8] = -p0[2];
+              streakOther[vOff + 9] = p0[0];
+              streakOther[vOff + 10] = p0[1];
+              streakOther[vOff + 11] = -p0[2];
+
+              for (let k = 0; k < 4; k++) {
+                streakCol[vOff + k * 3] = sr;
+                streakCol[vOff + k * 3 + 1] = sg;
+                streakCol[vOff + k * 3 + 2] = sb;
+                streakWidth[wOff + k] = sw;
+              }
               sCount++;
-              if (blend >= 0.99) continue;
+              if (blend >= 0.98) continue;
             }
 
             const cnt = tierCounts[tierIdx];
             if (cnt < MAX_LAMPS_PER_TIER) {
               const p = trackPoint(x, y, distance, branch);
-              const alpha = clamp((1 - blend) * brightness * distFade * 1.15, 0, 1);
+              const alpha = clamp(lampFade * brightness * distFade * 1.18, 0, 1);
               const vi = cnt * 3;
               lp.pos[vi] = p[0];
               lp.pos[vi + 1] = p[1];
@@ -502,7 +732,7 @@ export function createRaceTrackLayer() {
               lp.col[vi] = alpha;
               lp.col[vi + 1] = alpha;
               lp.col[vi + 2] = alpha;
-              lp.sz[cnt] = accent ? 1.12 : 0.80;
+              lp.sz[cnt] = (accent ? 1.12 : 0.80) * (1 + 0.25 * blend);
               tierCounts[tierIdx]++;
             }
           }
@@ -518,9 +748,12 @@ export function createRaceTrackLayer() {
       lp.colAttr.needsUpdate = true;
       lp.szAttr.needsUpdate = true;
     }
-    streakGeo.setDrawRange(0, sCount * 2);
+    streakMat.uniforms.uFocal.value = focalPx;
+    streakGeo.setDrawRange(0, sCount * 6);
     streakPosAttr.needsUpdate = true;
+    streakOtherAttr.needsUpdate = true;
     streakColAttr.needsUpdate = true;
+    streakWidthAttr.needsUpdate = true;
   }
 
   return { root, update };
