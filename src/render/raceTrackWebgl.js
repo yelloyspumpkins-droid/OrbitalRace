@@ -655,7 +655,7 @@ export function createRaceTrackLayer() {
 
     for (const branch of fork ? ['large', 'small'] : ['large']) {
       if (race.branch && branch !== race.branch && player.z >= FORK_AT + 1000) continue;
-      const end = fork ? (branch === 'small' ? 15000 : 30000) : race.length;
+      const end = fork ? (branch === 'small' ? 10000 : 20000) : race.length;
       for (let row = -1; row <= 1; row++) {
         if (branch === 'small' && row !== 0) continue;
         const tierIdx = row + 1;

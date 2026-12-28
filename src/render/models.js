@@ -714,7 +714,14 @@ export function rivalShip(o, index, roll = 0, tilt = 0) {
   }
 }
 
-export function checkpointRingHalf(o, rightSide = false, basis = null) {
+export function checkpointRingHalf(o, rightSide = false, basis = null, dz = 0) {
+  const tRaw = clamp((Math.abs(dz) - 90) / 620, 0, 1);
+  const farT = tRaw * tRaw * (3 - 2 * tRaw);
+  const alpha = clamp(1 - 0.88 * farT, 0.08, 1);
+  const tintR = 0.16 + (0.06 - 0.16) * farT;
+  const tintG = 0.56 + (0.32 - 0.56) * farT;
+  const tintB = 0.96 + (0.68 - 0.96) * farT;
+  const tintA = 0.38 + (0.78 - 0.38) * farT;
   state.meshes.push({
     mesh: getRingMesh(),
     origin: o,
@@ -724,19 +731,22 @@ export function checkpointRingHalf(o, rightSide = false, basis = null) {
     flipXZ: rightSide,
     basis,
     atlas: 9,
-    tint: [0.16, 0.58, 0.96, 0.36],
+    tint: [tintR, tintG, tintB, tintA],
+    alpha,
     modelTransform: state.modelTransform,
     displayOffset: [...state.displayOffset],
   });
-  const tx = rightSide ? -9.5 : 9.5;
-  const ty = 19.5;
-  if (basis) {
-    const [bR, bU] = basis;
-    lamp([o[0] + tx * bR[0] + ty * bU[0], o[1] + tx * bR[1] + ty * bU[1], o[2] + tx * bR[2] + ty * bU[2]], 2);
-    lamp([o[0] + tx * bR[0] - ty * bU[0], o[1] + tx * bR[1] - ty * bU[1], o[2] + tx * bR[2] - ty * bU[2]], 2);
-  } else {
-    lamp([o[0] + tx, o[1] + ty, o[2]], 2);
-    lamp([o[0] + tx, o[1] - ty, o[2]], 2);
+  if (Math.abs(dz) < 420) {
+    const tx = rightSide ? -9.5 : 9.5;
+    const ty = 19.5;
+    if (basis) {
+      const [bR, bU] = basis;
+      lamp([o[0] + tx * bR[0] + ty * bU[0], o[1] + tx * bR[1] + ty * bU[1], o[2] + tx * bR[2] + ty * bU[2]], 2);
+      lamp([o[0] + tx * bR[0] - ty * bU[0], o[1] + tx * bR[1] - ty * bU[1], o[2] + tx * bR[2] - ty * bU[2]], 2);
+    } else {
+      lamp([o[0] + tx, o[1] + ty, o[2]], 2);
+      lamp([o[0] + tx, o[1] - ty, o[2]], 2);
+    }
   }
 }
 

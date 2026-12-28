@@ -176,7 +176,7 @@ export function initMeshRenderer() {
     program,
     shader(
       gl.FRAGMENT_SHADER,
-      'precision mediump float; varying mediump vec3 color; varying mediump float bright; varying mediump float vShade; varying mediump float vFog; uniform sampler2D coating; uniform vec4 uMeshTint; uniform mediump vec4 uFogColor; void main(){vec4 surface=color.z<0.0?texture2D(coating,color.xy/(-color.z)):vec4(color,1.0);vec3 lit=mix(surface.rgb*vShade,uMeshTint.rgb,uMeshTint.a);vec3 baseCol=mix(lit,vec3(1.0),bright);gl_FragColor=vec4(mix(baseCol,uFogColor.rgb,vFog),surface.a);}'
+      'precision mediump float; varying mediump vec3 color; varying mediump float bright; varying mediump float vShade; varying mediump float vFog; uniform sampler2D coating; uniform vec4 uMeshTint; uniform float uMeshAlpha; uniform mediump vec4 uFogColor; void main(){vec4 surface=color.z<0.0?texture2D(coating,color.xy/(-color.z)):vec4(color,1.0);vec3 lit=mix(surface.rgb*vShade,uMeshTint.rgb,uMeshTint.a);vec3 baseCol=mix(lit,vec3(1.0),bright);float outAlpha=surface.a*uMeshAlpha;if(outAlpha<0.01)discard;gl_FragColor=vec4(mix(baseCol,uFogColor.rgb,vFog)*uMeshAlpha,outAlpha);}'
     )
   );
   gl.linkProgram(program);
@@ -186,6 +186,7 @@ export function initMeshRenderer() {
   }
   gl.useProgram(program);
   const uMeshTintLoc = gl.getUniformLocation(program, 'uMeshTint');
+  const uMeshAlphaLoc = gl.getUniformLocation(program, 'uMeshAlpha');
   const uFogColorLoc = gl.getUniformLocation(program, 'uFogColor');
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -249,7 +250,9 @@ export function initMeshRenderer() {
     let used = 0;
     let boundSlot = -1;
     let tintKey = '';
+    let alphaKey = 1;
     if (uMeshTintLoc) gl.uniform4f(uMeshTintLoc, 0, 0, 0, 0);
+    if (uMeshAlphaLoc) gl.uniform1f(uMeshAlphaLoc, 1);
     if (uFogColorLoc) {
       const fc = state.phase !== 'garage' ? state.fogColor : null;
       if (fc) gl.uniform4f(uFogColorLoc, fc[0], fc[1], fc[2], fc[3]);
@@ -311,10 +314,10 @@ export function initMeshRenderer() {
       const invW2 = 2 / W;
       const invH2 = 2 / H;
       for (const entry of meshes) {
-        const { mesh, origin, scale, roll, tilt, flipXZ, basis, glow: mGlow = 0, atlas, tint: mTint, modelTransform, displayOffset } = entry;
+        const { mesh, origin, scale, roll, tilt, flipXZ, basis, glow: mGlow = 0, atlas, tint: mTint, alpha: mAlpha = 1, modelTransform, displayOffset } = entry;
         if (!mesh) continue;
         const nextTintKey = mTint ? mTint.join(',') : '';
-        if (atlas !== boundSlot || nextTintKey !== tintKey) {
+        if (atlas !== boundSlot || nextTintKey !== tintKey || mAlpha !== alphaKey) {
           flush();
           if (atlas !== boundSlot) {
             gl.bindTexture(gl.TEXTURE_2D, coatings[atlas] || placeholder);
@@ -326,6 +329,10 @@ export function initMeshRenderer() {
               else gl.uniform4f(uMeshTintLoc, 0, 0, 0, 0);
             }
             tintKey = nextTintKey;
+          }
+          if (mAlpha !== alphaKey) {
+            if (uMeshAlphaLoc) gl.uniform1f(uMeshAlphaLoc, mAlpha);
+            alphaKey = mAlpha;
           }
         }
         const { coords, norms, uvs, faces: mFaces } = mesh;

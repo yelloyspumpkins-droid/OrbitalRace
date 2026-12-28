@@ -136,9 +136,9 @@ export function modeOptions() {
   }
   const star = r === 'star';
   $('mode').innerHTML = star
-    ? '<option value="40">Шоссе · 40 км</option><option value="fork">Развилка 32</option>'
+    ? '<option value="27">Шоссе · 27 км</option><option value="fork">Развилка 32</option>'
     : '<option value="15">15 км · Тестовый круг</option><option value="60">60 км · Полная орбита</option>';
-  $('mode').value = star ? '40' : '15';
+  $('mode').value = star ? '27' : '15';
   syncModeUi();
 }
 

@@ -178,11 +178,11 @@ export function startGame(resume = false) {
     if (!Number.isFinite(state.race.length) || state.race.length <= 0) {
       state.race.length =
         state.race.kind === 'fork'
-          ? 30000
+          ? 20000
           : state.race.kind === 'duel'
             ? 19000
             : state.race.kind === 'highway'
-              ? 40000
+              ? 27000
               : 15000;
     }
     $('mode').value = state.race.kind === 'fork' ? 'fork' : String(state.race.length / 1000);
@@ -204,19 +204,19 @@ export function startGame(resume = false) {
         ? 'duel'
         : mode === 'fork'
           ? 'fork'
-          : Number(mode) === 40 || Number(mode) === 20
+          : Number(mode) === 27 || Number(mode) === 40 || Number(mode) === 20
             ? 'highway'
             : 'orbit';
     const rawLen = Number(mode) * 1000;
     const length =
       kind === 'fork'
-        ? 30000
+        ? 20000
         : kind === 'duel'
           ? 19000
           : Number.isFinite(rawLen) && rawLen > 0
             ? rawLen
             : kind === 'highway'
-              ? 40000
+              ? 27000
               : 15000;
     state.race = {
       kind,
@@ -925,7 +925,7 @@ function stepScatteredDebris(dt, checkHit) {
 
   if (race.kind === 'fork' && !race.branch && player.z >= FORK_AT) {
     race.branch = player.x >= 0.5 ? 'small' : 'large';
-    race.length = race.branch === 'small' ? 15000 : 30000;
+    race.length = race.branch === 'small' ? 10000 : 20000;
   }
 
   if (state.barrierHitCool > 0) state.barrierHitCool = Math.max(0, state.barrierHitCool - dt);

@@ -1101,7 +1101,7 @@ export function showAscension() {
   const recEntries = [
     ['orbit-15000', 'Орбита · 15 км'],
     ['orbit-60000', 'Орбита · 60 км'],
-    ['highway-40000', 'Шоссе · 40 км'],
+    ['highway-27000', 'Шоссе · 27 км'],
     ['fork-small', 'Развилка · малая'],
     ['fork-large', 'Развилка · большая'],
   ];
@@ -2133,7 +2133,7 @@ export function showTrackRecords() {
   const rows = [
     { key: 'orbit-15000', title: 'Орбита Кюгианун · 15 км', tag: 'Тестовый круг' },
     { key: 'orbit-60000', title: 'Орбита Кюгианун · 60 км', tag: 'Полная орбита' },
-    { key: 'highway-40000', title: 'Звездная трасса · 40 км', tag: 'Шоссе' },
+    { key: 'highway-27000', title: 'Звездная трасса · 27 км', tag: 'Шоссе' },
     { key: 'fork-small', title: 'Развилка 32 · Малая ветка', tag: 'Палисадники' },
     { key: 'fork-large', title: 'Развилка 32 · Большая ветка', tag: 'Колонии' },
     { key: 'duel-19000', title: 'Янтарный рубеж · 19 км', tag: 'Дуэль 1 на 1' },

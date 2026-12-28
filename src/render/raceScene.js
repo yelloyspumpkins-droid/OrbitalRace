@@ -904,7 +904,7 @@ function drawLaneLamps() {
   const tierColors = ['115,187,248', '123,245,207', '191,147,239'];
   for (const branch of fork ? ['large', 'small'] : ['large']) {
     if (race.branch && branch !== race.branch && player.z >= FORK_AT + 1000) continue;
-    const end = fork ? (branch === 'small' ? 15000 : 30000) : race.length;
+    const end = fork ? (branch === 'small' ? 10000 : 20000) : race.length;
     for (let row = -1; row <= 1; row++) {
       if (branch === 'small' && row !== 0) continue;
       const brightness = 0.52 + 0.48 * Math.max(0, 1 - Math.abs(player.y - row));
@@ -1794,7 +1794,7 @@ export function raceScene() {
     const isFork = race.kind === 'fork';
     for (const branch of isFork ? ['large', 'small'] : ['large']) {
       if (isFork && race.branch && branch !== race.branch && player.z >= FORK_AT + 1000) continue;
-      const end = isFork ? (branch === 'small' ? 15000 : 30000) : race.length;
+      const end = isFork ? (branch === 'small' ? 10000 : 20000) : race.length;
       for (let idx = firstRing; idx <= lastRing; idx++) {
         const station = idx * RING_STEP;
         if (station > end - 500) continue;
@@ -1821,8 +1821,8 @@ export function raceScene() {
         const R = [rx, 0, rz];
         const U = [T[1] * R[2] - T[2] * R[1], T[2] * R[0] - T[0] * R[2], T[0] * R[1] - T[1] * R[0]];
         const rad = 19.5;
-        checkpointRingHalf([center[0] - rad * R[0], center[1] - rad * R[1], center[2] - rad * R[2]], false, [R, U, T]);
-        checkpointRingHalf([center[0] + rad * R[0], center[1] + rad * R[1], center[2] + rad * R[2]], true, [R, U, T]);
+        checkpointRingHalf([center[0] - rad * R[0], center[1] - rad * R[1], center[2] - rad * R[2]], false, [R, U, T], dz);
+        checkpointRingHalf([center[0] + rad * R[0], center[1] + rad * R[1], center[2] + rad * R[2]], true, [R, U, T], dz);
       }
     }
   }
