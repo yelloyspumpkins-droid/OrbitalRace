@@ -18,6 +18,9 @@ export const MODEL_TEXTURE_URLS = [
   './assets/images/sportik-dark.jpg',
   './assets/images/alpha2-starlance.jpg',
   './assets/images/alpha3-shadow.jpg',
+  './assets/images/debris-neon.jpg',
+  './assets/images/debris-orbital.jpg',
+  './assets/images/debris-shardforge.jpg',
 ];
 
 function loadAtlasImage(url, onReady) {

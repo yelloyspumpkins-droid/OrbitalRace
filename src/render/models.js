@@ -8,6 +8,9 @@ import { getRingMesh } from '../data/ringMesh.js';
 import { getSportikMesh } from '../data/sportikMesh.js';
 import { getAlpha2Mesh } from '../data/alpha2Mesh.js';
 import { getAlpha3Mesh } from '../data/alpha3Mesh.js';
+import { getDebrisNeonMesh } from '../data/debrisNeonMesh.js';
+import { getDebrisOrbitalMesh } from '../data/debrisOrbitalMesh.js';
+import { getDebrisShardforgeMesh } from '../data/debrisShardforgeMesh.js';
 import { laintWallet, equippedShipSkin, equippedPilotSkin } from '../game/economy.js';
 import { clipFace, poly, lamp, tint, project, isOccluded } from './engine3d.js';
 import { hull, box, orb } from './primitives.js';
@@ -735,4 +738,25 @@ export function checkpointRingHalf(o, rightSide = false, basis = null) {
     lamp([o[0] + tx, o[1] + ty, o[2]], 2);
     lamp([o[0] + tx, o[1] - ty, o[2]], 2);
   }
+}
+
+const DEBRIS_VARIANTS = [
+  { getMesh: getDebrisNeonMesh, atlas: 14 },
+  { getMesh: getDebrisOrbitalMesh, atlas: 15 },
+  { getMesh: getDebrisShardforgeMesh, atlas: 16 },
+];
+
+export function debrisFieldModel(o, variant = 0, roll = 0, tilt = 0, scaleMul = 7.6) {
+  const idx = ((variant % DEBRIS_VARIANTS.length) + DEBRIS_VARIANTS.length) % DEBRIS_VARIANTS.length;
+  const spec = DEBRIS_VARIANTS[idx];
+  state.meshes.push({
+    mesh: spec.getMesh(),
+    origin: o,
+    scale: (1 / 2000) * scaleMul,
+    roll,
+    tilt,
+    atlas: spec.atlas,
+    modelTransform: state.modelTransform,
+    displayOffset: [...state.displayOffset],
+  });
 }

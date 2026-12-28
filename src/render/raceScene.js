@@ -8,7 +8,7 @@ import { cameraAt, project, viewPoint, clipFace, poly, paint, line, isOccluded }
 import { drawSky } from './canvas.js';
 import { hull, box } from './primitives.js';
 import { equippedShipSkin, getShipIntegrity, laintWallet } from '../game/economy.js';
-import { ship, rivalShip, drawWireSparks, checkpointRingHalf } from './models.js';
+import { ship, rivalShip, drawWireSparks, checkpointRingHalf, debrisFieldModel } from './models.js';
 
 const wreckageCache = new WeakMap();
 
@@ -423,55 +423,17 @@ export function drawFields() {
   for (const field of race.fields) {
     const distance = field.z - player.z;
     if (distance < -70 || distance > 1500) continue;
+    if (field.variant == null) field.variant = Math.floor(Math.random() * 3);
     const x = (field.col + 0.5) * LANE;
     const y = (field.row + 0.5) * LEVEL;
     const halfX = LANE;
     const halfY = LEVEL;
-    let parts = wreckageCache.get(field);
-    if (!parts) {
-      let s = field.seed;
-      const r = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
-      parts = Array.from({ length: 66 }, (_, i) => ({
-        x: (r() * 2 - 1) * (halfX - 0.7),
-        y: (r() * 2 - 1) * (halfY - 0.5),
-        z: (r() - 0.5) * 40,
-        w: 0.9 + r() * 2.15,
-        h: 0.55 + r() * 1.22,
-        angle: r() * TAU,
-        kind: i % 6,
-      }));
-      wreckageCache.set(field, parts);
-    }
     const at = (u, v, d) => ringPoint(x + u, y + v, distance + d);
-    if (distance < 550) {
-      for (const part of parts) {
-        const o = at(part.x, part.y, part.z);
-        const w = part.w;
-        const h = part.h;
-        if (part.kind === 0) {
-          hull(o, [[-w, -h], [w, -h], [w * 0.34, h * 1.7], [-w * 0.5, h]], -0.16, 0.17, '#956453');
-          box(o, 0, 0, w * 0.62, h * 0.86, 0.18, 0.36, '#4e6071');
-        } else if (part.kind < 4) {
-          const a = part.angle;
-          const c = Math.cos(a) * w;
-          const t = Math.sin(a) * w;
-          poly(
-            [
-              [o[0] - c, o[1] - t, o[2]],
-              [o[0] + c, o[1] + t, o[2] + 0.2],
-              [o[0] + c - h, o[1] + t + h, o[2] + 0.42],
-              [o[0] - c - h, o[1] - t + h, o[2] + 0.1],
-            ],
-            part.kind === 1 ? '#c09d83' : '#778591'
-          );
-        } else {
-          const q = project(o);
-          if (q) {
-            ctx.fillStyle = '#c8b2ac99';
-            ctx.fillRect(q[0], q[1], clamp((focal * 0.15) / q[2], 1, 5), clamp((focal * 0.15) / q[2], 1, 5));
-          }
-        }
-      }
+    if (distance < 850) {
+      const seedPhase = ((field.seed >>> 0) % 6283) * 0.001;
+      const roll = seedPhase + state.clock * 0.14;
+      const tilt = ((field.seed >>> 10) % 3141) * 0.001 - 1.57 + state.clock * 0.08;
+      debrisFieldModel(at(0, 0, 0), field.variant, roll, tilt, 7.6);
     }
     const urgent = distance < 600;
     const pulse = 0.62 + 0.38 * Math.sin(state.clock * (urgent ? 11 : 5) + field.seed);
