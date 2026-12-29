@@ -124,7 +124,7 @@ if (marketCanvas) {
       if (tip) tip.hidden = true;
       return;
     }
-    if ($('panel').open || state.phase !== 'market') {
+    if ($('panel').open || state.phase !== 'market' || !state.marketApproach?.canShop) {
       if (tip) tip.hidden = true;
       marketCanvas.style.cursor = 'default';
       return;
@@ -146,7 +146,7 @@ if (marketCanvas) {
     if (!marketDrag || marketDrag.id !== e.pointerId) return;
     const wasClick = movedDist < 8;
     marketDrag = null;
-    if (wasClick && !$('panel').open && state.phase === 'market') {
+    if (wasClick && !$('panel').open && state.phase === 'market' && state.marketApproach?.canShop) {
       const shop = pickMarketShop(e.clientX, e.clientY);
       if (shop) openMarketStall(shop.id);
     }

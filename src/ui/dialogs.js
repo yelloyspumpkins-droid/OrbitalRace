@@ -755,7 +755,7 @@ export function drawDamagePreview() {
   }
 }
 
-export function openDamageReport({ bayId = currentBaseBayId(), fromRace = true, blocked = false, onDone = garage } = {}) {
+export function openDamageReport({ bayId = currentBaseBayId(), fromRace = true, blocked = false, doneLabel = null, onDone = garage } = {}) {
   $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal', 'hangarModal');
   $('panel').style.removeProperty('--finish-sky');
   modal('', false, { win: 'damage' });
@@ -860,7 +860,7 @@ export function openDamageReport({ bayId = currentBaseBayId(), fromRace = true, 
       repairLabel +
       '</button>' +
       '<button type="button" id="damageToGarage">' +
-      (fromRace ? 'В ангар' : 'Закрыть') +
+      (doneLabel || (fromRace ? 'В ангар' : 'Закрыть')) +
       '</button>' +
       '</div>';
 
@@ -2210,24 +2210,24 @@ export function showHallOfFame(lastDrop = null) {
 }
 
 export function showMarketWelcome() {
-  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal', 'hangarModal', 'damageModal');
-  $('panel').style.removeProperty('--finish-sky');
+  $('panel').classList.remove('arrivalFinish', 'shopModal', 'ascendModal', 'hangarModal', 'damageModal');
+  $('panel').classList.add('finish', 'spamFinish');
+  $('panel').style.setProperty('--finish-sky', '#071426');
   modal(
-    '<div style="text-align:center;padding:10px 6px">' +
-      '<h2 style="margin:0 0 10px">Звездный рынок</h2>' +
-      '<p style="margin:0 0 18px;font-size:15px">Добро пожаловать на Звездный рынок!</p>' +
-      '<button type="button" class="primary" id="marketWelcomeOk">Ок</button>' +
-      '</div>',
+    '<small>ЗВЁЗДНАЯ ТРАССА · ПРИБЫТИЕ</small>' +
+      '<h2>Звездный рынок</h2>' +
+      '<p>Добро пожаловать на Звездный рынок!</p>' +
+      '<div class="row"><button type="button" class="primary" id="marketWelcomeOk">Ок</button></div>',
     false
   );
   const okBtn = $('marketWelcomeOk');
   if (okBtn) {
     okBtn.onclick = () => {
       playUiClickSfx();
+      $('panel').classList.remove('finish', 'spamFinish');
+      $('panel').style.removeProperty('--finish-sky');
       hideDialog();
-      state.phase = 'market';
-      state.marketApproach = { t: 0 };
-      if ($('marketOverlay')) $('marketOverlay').hidden = false;
+      if (state.marketApproach) state.marketApproach.canShop = true;
     };
   }
 }
@@ -2237,6 +2237,7 @@ export function openMarketStall(shopId) {
     openDamageReport({
       bayId: currentBaseBayId(),
       fromRace: true,
+      doneLabel: 'Ок',
       onDone: () => {
         $('panel').classList.remove('damageModal');
         hideDialog();

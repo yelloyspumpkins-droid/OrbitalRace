@@ -381,8 +381,9 @@ export function loseRace() {
 export function enterMarketWelcome() {
   releaseGas();
   resetSteer();
-  state.phase = 'market_welcome';
+  state.phase = 'market';
   state.elapsed = 0;
+  state.marketApproach = { t: 0, welcomed: false, canShop: false };
   save('checkpoint', null);
   if (state.race && !state.race.damageApplied) {
     state.race.damageApplied = true;
@@ -394,7 +395,6 @@ export function enterMarketWelcome() {
     applyShipRaceDamage(d, currentBaseBayId());
   }
   $('race').hidden = true;
-  state.hooks.onMarketWelcome?.();
 }
 
 export function spawnScatteredDebris(field, ox, oy) {

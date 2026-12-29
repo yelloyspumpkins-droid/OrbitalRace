@@ -191,6 +191,21 @@ function initMarketWebgl() {
   }
   scene.add(marketGroup);
 
+  // Star Highway approach lane markers leading straight into the market recess
+  const leadPts = [];
+  const leadCols = [];
+  for (let z = 92; z <= 420; z += 14) {
+    const fade = Math.max(0.1, 1 - (z - 92) / 340);
+    for (const lx of [-12, -4, 4, 12]) {
+      leadPts.push(lx, -10.5, z);
+      leadCols.push(0.45 * fade, 0.78 * fade, 1.0 * fade);
+    }
+  }
+  const leadGeo = new THREE.BufferGeometry();
+  leadGeo.setAttribute('position', new THREE.Float32BufferAttribute(leadPts, 3));
+  leadGeo.setAttribute('color', new THREE.Float32BufferAttribute(leadCols, 3));
+  scene.add(new THREE.Points(leadGeo, new THREE.PointsMaterial({ size: 2.8, vertexColors: true, transparent: true, opacity: 0.75, fog: false })));
+
   // Player's equipped ship approaching the market
   const shipHolder = new THREE.Group();
   scene.add(shipHolder);
@@ -260,45 +275,50 @@ export function renderWebglMarket(dt = 1 / 60) {
     c.lastBayId = bayId;
     while (c.shipHolder.children.length) c.shipHolder.remove(c.shipHolder.children[0]);
     const ship = createEquippedShipGroup(bayId);
-    ship.scale.setScalar(2.4);
-    ship.rotation.y = Math.PI * 0.86;
+    ship.scale.setScalar(2.6);
+    ship.rotation.y = Math.PI;
     c.shipHolder.add(ship);
   }
 
-  // Advance approach animation (0 -> 1 over ~3.8s)
-  if (!state.marketApproach) state.marketApproach = { t: 0 };
+  // Advance approach animation (0 -> 1 over ~3.4s)
+  if (!state.marketApproach) state.marketApproach = { t: 0, welcomed: false, canShop: false };
   if (state.marketApproach.t < 1) {
-    state.marketApproach.t = Math.min(1, state.marketApproach.t + dt / 3.8);
+    state.marketApproach.t = Math.min(1, state.marketApproach.t + dt / 3.4);
   }
   const t = state.marketApproach.t;
   const s = t * t * (3 - 2 * t);
-  const hover = Math.sin((state.clock || 0) * 1.9) * 0.85;
+  const hover = Math.sin((state.clock || 0) * 1.9) * 0.45;
 
-  // Ship slowly glides toward the market
+  // Ship flies straight past the finish line and stops right in the middle of the market's L-shaped recess
   c.shipHolder.position.set(
-    -42 + (-24 - -42) * s,
-    -24 + (-25 - -24) * s + hover,
-    295 + (165 - 295) * s
+    0,
+    -6.0 + (-8.5 - -6.0) * s + hover,
+    315 + (82 - 315) * s
   );
-  c.shipHolder.rotation.z = (1 - s) * 0.12 + Math.sin((state.clock || 0) * 1.3) * 0.03;
-  c.shipHolder.rotation.x = -(1 - s) * 0.06;
+  c.shipHolder.rotation.z = Math.sin((state.clock || 0) * 1.2) * 0.025;
+  c.shipHolder.rotation.x = -(1 - s) * 0.04;
 
   // Subtle thruster pulse
   for (let i = 0; i < c.thrusters.length; i++) {
     c.thrusters[i].material.opacity = 0.72 + 0.18 * Math.sin((state.clock || 0) * 5 + i * 2.1);
   }
 
-  // Camera glides from behind ship to full market framing + gentle orbit offset
-  const baseCamDist = (w / h < 1.25 ? 560 : 485);
-  const camDist = 350 + (baseCamDist - 350) * s;
+  // Camera follows behind ship and settles at full market framing + gentle orbit offset
+  const baseCamDist = w / h < 1.25 ? 560 : 485;
+  const camDist = 375 + (baseCamDist - 375) * s;
   const yaw = c.yawOffset * s;
   const pitch = c.pitchOffset * s;
-  const camY = -8 + (8 - -8) * s + Math.sin(pitch) * camDist * 0.45;
-  const camX = -14 + 14 * s + Math.sin(yaw) * camDist;
+  const camY = 6 + (10 - 6) * s + Math.sin(pitch) * camDist * 0.45;
+  const camX = Math.sin(yaw) * camDist;
   const camZ = Math.cos(yaw) * camDist;
   c.camera.position.set(camX, camY, camZ);
   c.camera.lookAt(0, 2, 0);
 
   c.renderer.render(c.scene, c.camera);
+
+  if (t >= 1 && !state.marketApproach.welcomed) {
+    state.marketApproach.welcomed = true;
+    state.hooks.onMarketWelcome?.();
+  }
   return true;
 }
