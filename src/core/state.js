@@ -117,9 +117,11 @@ export const state = {
   osc: null,
   volume: null,
 
+  marketApproach: null,
   hooks: {
     onResult: null,
     onStartGame: null,
+    onMarketWelcome: null,
   },
 };
 

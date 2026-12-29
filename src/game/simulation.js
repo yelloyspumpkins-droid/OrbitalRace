@@ -378,6 +378,25 @@ export function loseRace() {
   playFinishSfx(false);
 }
 
+export function enterMarketWelcome() {
+  releaseGas();
+  resetSteer();
+  state.phase = 'market_welcome';
+  state.elapsed = 0;
+  save('checkpoint', null);
+  if (state.race && !state.race.damageApplied) {
+    state.race.damageApplied = true;
+    const d = (state.race.damageTaken ??= { hull: 0, wings: 0, engine: 0, stabilizers: 0 });
+    if (state.race.time > 3) {
+      d.engine += 1;
+      d.hull += 1;
+    }
+    applyShipRaceDamage(d, currentBaseBayId());
+  }
+  $('race').hidden = true;
+  state.hooks.onMarketWelcome?.();
+}
+
 export function spawnScatteredDebris(field, ox, oy) {
   if (!field) return;
   for (let i = 0; i < 8; i++) {
@@ -1128,7 +1147,8 @@ function stepScatteredDebris(dt, checkHit) {
   if (state.phase === 'race') recordTrails();
   if (state.phase === 'race' && player.z >= race.length) {
     player.z = race.length;
-    finish(false);
+    if (race.kind === 'fork' && race.branch === 'small') enterMarketWelcome();
+    else finish(false);
     return;
   }
   if (state.phase === 'race' && race.kind === 'orbit' && bots.length > 0 && player.z < race.length) {

@@ -2208,3 +2208,71 @@ export function showHallOfFame(lastDrop = null) {
     };
   }
 }
+
+export function showMarketWelcome() {
+  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal', 'hangarModal', 'damageModal');
+  $('panel').style.removeProperty('--finish-sky');
+  modal(
+    '<div style="text-align:center;padding:10px 6px">' +
+      '<h2 style="margin:0 0 10px">Звездный рынок</h2>' +
+      '<p style="margin:0 0 18px;font-size:15px">Добро пожаловать на Звездный рынок!</p>' +
+      '<button type="button" class="primary" id="marketWelcomeOk">Ок</button>' +
+      '</div>',
+    false
+  );
+  const okBtn = $('marketWelcomeOk');
+  if (okBtn) {
+    okBtn.onclick = () => {
+      playUiClickSfx();
+      hideDialog();
+      state.phase = 'market';
+      state.marketApproach = { t: 0 };
+      if ($('marketOverlay')) $('marketOverlay').hidden = false;
+    };
+  }
+}
+
+export function openMarketStall(shopId) {
+  if (shopId === 'repair') {
+    openDamageReport({
+      bayId: currentBaseBayId(),
+      fromRace: true,
+      onDone: () => {
+        $('panel').classList.remove('damageModal');
+        hideDialog();
+      },
+    });
+    return;
+  }
+  if (shopId === 'skins') {
+    showGuideShop('skins');
+    return;
+  }
+  if (shopId === 'guides') {
+    showGuideShop('pilot');
+    return;
+  }
+  if (shopId === 'upgrades') {
+    showGuideShop('ship');
+    return;
+  }
+  if (shopId === 'food' || shopId === 'pawn') {
+    const title = shopId === 'food' ? 'Продукты' : 'Рынок ростовщиков';
+    const text = shopId === 'food' ? 'Пока в этом разделе товаров нет.' : 'Тут пока пусто.';
+    modal(
+      '<div style="text-align:center;padding:10px 6px">' +
+        '<h2 style="margin:0 0 10px">' +
+        title +
+        '</h2>' +
+        '<p style="margin:0 0 18px;font-size:15px">' +
+        text +
+        '</p>' +
+        '<button type="button" class="primary" id="stallOkBtn">Ок</button>' +
+        '</div>',
+      true
+    );
+    const btn = $('stallOkBtn');
+    if (btn) btn.onclick = () => { playUiClickSfx(); hideDialog(); };
+  }
+}
+

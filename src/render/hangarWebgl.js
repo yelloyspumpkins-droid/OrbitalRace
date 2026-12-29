@@ -695,6 +695,66 @@ function buildCustomShipGeometry(cacheKey, meshData) {
   return geo;
 }
 
+export function createEquippedShipGroup(bayId = currentBaseBayId()) {
+  const grp = new THREE.Group();
+  const skin = equippedShipSkin();
+  const customSpec =
+    bayId === 'beta-1'
+      ? { mesh: getSportikMesh(), texIdx: skin.id === 'sportik_dark' ? 7 : 6, fallback: '#1c2b45' }
+      : bayId === 'alpha-2'
+        ? { mesh: getAlpha2Mesh(), texIdx: 8, fallback: '#7ec8f2' }
+        : bayId === 'alpha-3'
+          ? { mesh: getAlpha3Mesh(), texIdx: 9, fallback: '#1c1f26' }
+          : null;
+  const customImg = customSpec ? state.modelTexImages?.[customSpec.texIdx] : null;
+  const customReady = Boolean(customImg && customImg.complete && customImg.naturalWidth);
+  if (customSpec) {
+    const geo = buildCustomShipGeometry(bayId, customSpec.mesh);
+    let mat;
+    if (customReady) {
+      const tex = new THREE.Texture(customImg);
+      tex.flipY = false;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.24, roughness: 0.52, side: THREE.DoubleSide });
+    } else {
+      mat = new THREE.MeshStandardMaterial({ color: customSpec.fallback, metalness: 0.35, roughness: 0.45, side: THREE.DoubleSide });
+    }
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.userData.pickTab = 'ship';
+    grp.add(m);
+  } else if (bayId && bayId !== 'alpha-1') {
+    grp.add(buildPlaceholderShipGroup(bayId));
+  } else if (bayId === 'alpha-1') {
+    const geo = buildShipGeometry();
+    let mat;
+    if (state.atlasImage && !skin.hullTint) {
+      const tex = new THREE.Texture(state.atlasImage);
+      tex.flipY = false;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.22, roughness: 0.56, side: THREE.DoubleSide });
+    } else {
+      mat = new THREE.MeshStandardMaterial({ color: skin.hullTint || '#b91c3b', metalness: 0.28, roughness: 0.52, side: THREE.DoubleSide });
+    }
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.userData.pickTab = 'ship';
+    grp.add(m);
+
+    const nozMat = new THREE.MeshBasicMaterial({ color: skin.nozzle || '#67e8f9' });
+    for (const [ox, oy, oz] of hullOutlets) {
+      const noz = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.12), nozMat);
+      noz.position.set(ox, oy, oz - 0.05);
+      grp.add(noz);
+    }
+  }
+  return grp;
+}
+
 function syncShipAndPilot(bayId) {
   const skin = equippedShipSkin();
   const customSpec =
@@ -711,50 +771,13 @@ function syncShipAndPilot(bayId) {
   if (shipKey !== lastShipKey) {
     lastShipKey = shipKey;
     while (shipGroup.children.length) shipGroup.remove(shipGroup.children[0]);
-    if (customSpec) {
-      const geo = buildCustomShipGeometry(bayId, customSpec.mesh);
-      let mat;
-      if (customReady) {
-        const tex = new THREE.Texture(customImg);
-        tex.flipY = false;
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.needsUpdate = true;
-        mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.24, roughness: 0.52, side: THREE.DoubleSide });
-      } else {
-        mat = new THREE.MeshStandardMaterial({ color: customSpec.fallback, metalness: 0.35, roughness: 0.45, side: THREE.DoubleSide });
-      }
-      shipMesh = new THREE.Mesh(geo, mat);
-      shipMesh.castShadow = true;
-      shipMesh.receiveShadow = true;
-      shipMesh.userData.pickTab = 'ship';
-      shipGroup.add(shipMesh);
-    } else if (bayId && bayId !== 'alpha-1') {
-      shipGroup.add(buildPlaceholderShipGroup(bayId));
-    } else if (bayId === 'alpha-1') {
-      const geo = buildShipGeometry();
-      let mat;
-      if (state.atlasImage && !skin.hullTint) {
-        const tex = new THREE.Texture(state.atlasImage);
-        tex.flipY = false;
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.needsUpdate = true;
-        mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.22, roughness: 0.56, side: THREE.DoubleSide });
-      } else {
-        mat = new THREE.MeshStandardMaterial({ color: skin.hullTint || '#b91c3b', metalness: 0.28, roughness: 0.52, side: THREE.DoubleSide });
-      }
-      shipMesh = new THREE.Mesh(geo, mat);
-      shipMesh.castShadow = true;
-      shipMesh.receiveShadow = true;
-      shipMesh.userData.pickTab = 'ship';
-      shipGroup.add(shipMesh);
-
-      const nozMat = new THREE.MeshBasicMaterial({ color: skin.nozzle || '#67e8f9' });
-      for (const [ox, oy, oz] of hullOutlets) {
-        const noz = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.12), nozMat);
-        noz.position.set(ox, oy, oz - 0.05);
-        shipGroup.add(noz);
-      }
+    const built = createEquippedShipGroup(bayId);
+    while (built.children.length) {
+      const c = built.children[0];
+      built.remove(c);
+      shipGroup.add(c);
     }
+    shipMesh = shipGroup.children[0] || null;
   }
 
   const pSkin = equippedPilotSkin();
