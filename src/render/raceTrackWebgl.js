@@ -3,15 +3,14 @@ import { TAU, clamp, smooth } from '../core/math.js';
 import { state } from '../core/state.js';
 import { LANE, LEVEL, FORK_AT, GUARD_RADIUS, GUARD_AXIS_Y } from '../data/constants.js';
 import { forkOffset, duelOffset, starOffset } from '../game/physics.js';
-import { MARKET_MESH_DATA } from '../data/marketMesh.js';
+import { MARKET_PARTS_DATA } from '../data/marketMesh.js';
 
 const MARKET_SHOPS = [
-  { id: 'repair', label: 'Техцентр · Состояние и ремонт', center: [-71, -3, 24], size: [38, 34, 52] },
-  { id: 'skins', label: 'Бар стилей · Скины', center: [-35, 4, 4], size: [36, 34, 48] },
-  { id: 'food', label: 'Второй этаж · Продукты', center: [1, 24, -20], size: [42, 22, 48] },
-  { id: 'guides', label: 'Нижний зал · Руководства для пилотов', center: [1, 2, -14], size: [40, 22, 48] },
-  { id: 'upgrades', label: 'Киоск модулей · Детали для лайнлидов', center: [35, 3, 4], size: [34, 32, 48] },
-  { id: 'pawn', label: 'Лавка · Рынок ростовщиков', center: [69, -3, 24], size: [38, 32, 52] },
+  { id: 'skins', label: 'Бар стилей · Скины', center: [-44, 42, -12], size: [52, 46, 48] },
+  { id: 'food', label: 'Второй этаж · Продукты', center: [0, 68, -52], size: [60, 34, 56] },
+  { id: 'guides', label: 'Нижний зал · Руководства для пилотов', center: [0, 34, -52], size: [60, 32, 56] },
+  { id: 'upgrades', label: 'Киоск модулей · Детали для лайнлидов', center: [44, 43, -12], size: [50, 48, 48] },
+  { id: 'pawn', label: 'Лавка · Рынок ростовщиков', center: [82, 38, 24], size: [52, 42, 48] },
 ];
 
 function b64ToBuf(b64) {
@@ -802,9 +801,9 @@ export function createRaceTrackLayer() {
       const dzM = 10240 - player.z;
       const mp = forkPoint(0, 0, dzM, 'small');
       const mpAhead = forkPoint(0, 0, dzM + 12, 'small');
-      mg.position.set(mp[0], mp[1] + 5.5, -mp[2]);
+      mg.position.set(mp[0], mp[1] - 12.5, -mp[2]);
       mg.rotation.y = -Math.atan2(mpAhead[0] - mp[0], mpAhead[2] - mp[2]);
-      mg.scale.setScalar(0.84);
+      mg.scale.setScalar(0.68);
       mg.visible = true;
       for (let i = 0; i < marketThrusters.length; i++) {
         marketThrusters[i].material.opacity = 0.72 + 0.18 * Math.sin((state.clock || 0) * 5 + i * 2.1);
@@ -824,50 +823,48 @@ export function createRaceTrackLayer() {
     if (marketGroup) return marketGroup;
     marketGroup = new THREE.Group();
 
-    const pos = new Float32Array(b64ToBuf(MARKET_MESH_DATA.pos));
-    const norm = new Float32Array(b64ToBuf(MARKET_MESH_DATA.norm));
-    const uv = new Float32Array(b64ToBuf(MARKET_MESH_DATA.uv));
-    for (let i = 1; i < uv.length; i += 2) uv[i] = 1.0 - uv[i];
-    const fIdx = new Uint32Array(b64ToBuf(MARKET_MESH_DATA.frontIdx));
-    const bIdx = new Uint32Array(b64ToBuf(MARKET_MESH_DATA.backIdx));
-
-    const geoFront = new THREE.BufferGeometry();
-    geoFront.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geoFront.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
-    geoFront.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    geoFront.setIndex(new THREE.BufferAttribute(fIdx, 1));
-
-    const geoBack = new THREE.BufferGeometry();
-    geoBack.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geoBack.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
-    geoBack.setIndex(new THREE.BufferAttribute(bIdx, 1));
+    const PART_LAYOUT = {
+      platform: { pos: [0, 0, 0], rot: [0, 0.785398, 0], scale: 1.0 },
+      diner: { pos: [-44, 42.2, -12], rot: [0, 0.72, 0], scale: 0.31 },
+      noodle: { pos: [0, 51.5, -52], rot: [0, 0.0, 0], scale: 0.38 },
+      biotech: { pos: [44, 43.0, -12], rot: [0, -0.72, 0], scale: 0.29 },
+      shack: { pos: [82, 38.5, 24], rot: [0, -0.78, 0], scale: 0.44 },
+    };
 
     const loader = new THREE.TextureLoader();
-    const baseTex = loader.load(MARKET_MESH_DATA.baseTex);
-    baseTex.colorSpace = THREE.SRGBColorSpace;
-    baseTex.anisotropy = 4;
+    for (const [name, cfg] of Object.entries(PART_LAYOUT)) {
+      const d = MARKET_PARTS_DATA[name];
+      if (!d) continue;
+      const pos = new Float32Array(b64ToBuf(d.pos));
+      const norm = new Float32Array(b64ToBuf(d.norm));
+      const uv = new Float32Array(b64ToBuf(d.uv));
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 
-    const matFront = new THREE.MeshBasicMaterial({
-      map: baseTex,
-      side: THREE.DoubleSide,
-      fog: false,
-      toneMapped: false,
-    });
-    const matBack = new THREE.MeshBasicMaterial({
-      color: 0x202736,
-      side: THREE.DoubleSide,
-      fog: false,
-      toneMapped: false,
-    });
+      const tex = loader.load(d.tex);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
 
-    marketGroup.add(new THREE.Mesh(geoFront, matFront));
-    marketGroup.add(new THREE.Mesh(geoBack, matBack));
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        side: THREE.DoubleSide,
+        fog: false,
+        toneMapped: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(...cfg.pos);
+      mesh.rotation.set(...cfg.rot);
+      mesh.scale.setScalar(cfg.scale);
+      marketGroup.add(mesh);
+    }
 
     const thrustTex = makeGlowTex(40, 195, 255);
     for (const [tx, ty, tz, sc] of [
-      [-78, -28, 22, 24],
-      [-16, -24, 14, 22],
-      [66, -29, 24, 24],
+      [-92, -8, 34, 24],
+      [-26, -8, 6, 22],
+      [90, -8, 34, 24],
     ]) {
       const sp = new THREE.Sprite(
         new THREE.SpriteMaterial({
