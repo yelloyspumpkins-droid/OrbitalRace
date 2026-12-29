@@ -6,6 +6,7 @@ import { forkOffset, duelOffset, starOffset } from '../game/physics.js';
 import { MARKET_PARTS_DATA } from '../data/marketMesh.js';
 
 const MARKET_SHOPS = [
+  { id: 'repair', label: 'Ремонтный отсек · Состояние лайнлида', center: [-82, 42, 24], size: [52, 46, 48] },
   { id: 'skins', label: 'Бар стилей · Скины', center: [-44, 42, -12], size: [52, 46, 48] },
   { id: 'food', label: 'Второй этаж · Продукты', center: [0, 68, -52], size: [60, 34, 56] },
   { id: 'guides', label: 'Нижний зал · Руководства для пилотов', center: [0, 34, -52], size: [60, 32, 56] },
@@ -825,6 +826,7 @@ export function createRaceTrackLayer() {
 
     const PART_LAYOUT = {
       platform: { pos: [0, 0, 0], rot: [0, 0.785398, 0], scale: 1.0 },
+      repair: { pos: [-82, 42.0, 24], rot: [0, 0.78, 0], scale: 0.31 },
       diner: { pos: [-44, 42.2, -12], rot: [0, 0.72, 0], scale: 0.31 },
       noodle: { pos: [0, 51.5, -52], rot: [0, 0.0, 0], scale: 0.38 },
       biotech: { pos: [44, 43.0, -12], rot: [0, -0.72, 0], scale: 0.29 },
@@ -868,7 +870,10 @@ export function createRaceTrackLayer() {
 
       const tex = loader.load(d.tex);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
+      tex.anisotropy = 16;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
 
       const mat = new THREE.MeshBasicMaterial({
         map: tex,
