@@ -809,9 +809,33 @@ tr.dmgPart{display:table-row;padding:0;border-radius:0;border:none;background:tr
 #marketToBaseBtn:hover{background:rgba(14,42,74,.92);transform:translateY(-1px)}
 #marketShopTip{position:fixed;z-index:30;pointer-events:none;padding:6px 12px;border-radius:8px;border:1px solid rgba(56,189,248,.6);background:rgba(6,14,28,.86);color:#e0f2fe;font:600 12px/1.2 Arial,sans-serif;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.45)}
 
-
-
-
-
-
-
+#panel.marketShelfModal{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:10px 14px;border:0;border-radius:0;background:rgba(3,8,18,.78);backdrop-filter:blur(5px);overflow:hidden}
+#panel.marketShelfModal[open]{display:grid;place-items:center}
+#panel.marketShelfModal #content{width:min(1060px,96vw);max-height:94dvh;display:flex;flex-direction:column;gap:8px;padding:0;background:transparent;border:0;box-shadow:none;overflow:visible}
+#panel.marketShelfModal #close{display:none!important}
+.marketShelfTop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--shelf-accent,#38bdf8);background:rgba(7,14,26,.88);box-shadow:0 0 20px color-mix(in srgb,var(--shelf-accent,#38bdf8) 28%,transparent)}
+.marketShelfTop h2{margin:0;font:900 clamp(15px,2vw,22px)/1.1 Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#f8fafc;text-shadow:0 0 10px color-mix(in srgb,var(--shelf-accent,#38bdf8) 55%,transparent)}
+.marketShelfActions{display:flex;align-items:center;gap:10px}
+.marketShelfCloseBtn{padding:6px 12px;border-radius:8px;border:1.5px solid rgba(248,113,113,.65);background:rgba(45,12,18,.82);color:#fee2e2;font:800 14px/1 monospace;cursor:pointer}
+.marketShelfCloseBtn:hover{background:rgba(127,29,29,.9)}
+.marketShelfBoard{position:relative;width:100%;aspect-ratio:16/9;max-height:80dvh;margin:0 auto;user-select:none}
+.marketShelfBg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;filter:drop-shadow(0 14px 34px rgba(0,0,0,.85))}
+.marketShelfRows{position:absolute;left:6.2%;right:6.2%;top:11.5%;bottom:9.5%;display:grid;grid-template-rows:1fr 1fr 1.15fr;gap:3.2%}
+.marketShelfRow{display:grid;grid-template-columns:25.2fr 39.6fr 25.2fr;gap:5%;align-items:stretch;min-height:0}
+.marketShelfBay{display:flex;align-items:flex-end;justify-content:space-around;gap:6px;padding:0 4px 0.5%;min-width:0;min-height:0}
+.shelfItem{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:1 1 0;min-width:0;height:100%;padding-top:2%}
+.shelfItemArt{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:2px}
+.shelfItemArt.art-guide{background-image:url("../assets/images/shop-guide.png");background-size:contain;background-position:center;background-repeat:no-repeat;filter:drop-shadow(0 4px 10px rgba(0,0,0,.85))}
+.shelfItemImg{max-width:84%;max-height:100%;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.88))}
+.shelfItemSwatch{width:clamp(34px,4.4vw,60px);height:clamp(26px,3.2vw,44px);border-radius:7px;border:2px solid rgba(255,255,255,.55);box-shadow:0 4px 12px rgba(0,0,0,.8)}
+.shelfItemName{flex:none;font:700 clamp(8.5px,0.95vw,11.5px)/1.2 Arial,sans-serif;color:#f8fafc;background:rgba(5,10,20,.86);padding:2px 6px;border-radius:4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:98%;margin-top:2px}
+.shelfPriceTag{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:3px 8px;margin-top:2px;border-radius:5px;border:1.5px solid var(--shelf-accent,#38bdf8);background:rgba(8,14,26,.95);color:#fff;font:800 clamp(9px,1vw,12px)/1.1 monospace;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.85);white-space:nowrap;transition:transform .1s ease,background .15s ease}
+.shelfPriceTag:hover:not(:disabled){transform:translateY(-1px);background:color-mix(in srgb,var(--shelf-accent,#38bdf8) 26%,rgba(8,14,26,.96))}
+.shelfPriceTag:disabled{opacity:.55;cursor:not-allowed}
+.shelfPriceTag.isEquipped{border-color:#22c55e;background:rgba(12,56,34,.92);color:#dcfce7;opacity:1}
+.shelfPriceTag.isLocked{border-color:#f59e0b;color:#fde68a}
+.marketShelfEmpty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 28px;border-radius:12px;border:1.5px solid var(--shelf-accent,#94a3b8);background:rgba(7,12,22,.88);color:#e2e8f0;font:700 clamp(14px,1.7vw,20px)/1.25 Arial,sans-serif;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.75);pointer-events:none}
+@media(max-width:680px){
+  .shelfItemName{display:none}
+  .shelfPriceTag{padding:2px 5px;font-size:9px}
+}

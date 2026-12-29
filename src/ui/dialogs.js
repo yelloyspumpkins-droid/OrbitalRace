@@ -11,6 +11,7 @@ import {
   HANGAR_BAYS,
   getHangarBay,
 } from '../data/constants.js';
+import { MARKET_SHELVES } from '../data/marketShelves.js';
 import {
   laintWallet,
   xpForLevel,
@@ -2245,35 +2246,169 @@ export function openMarketStall(shopId) {
     });
     return;
   }
-  if (shopId === 'skins') {
-    showGuideShop('skins');
-    return;
-  }
-  if (shopId === 'guides') {
-    showGuideShop('pilot');
-    return;
-  }
+
+  const STALL_META = {
+    skins: { title: 'Бар стилей · Скины', accent: '#c084fc', bg: MARKET_SHELVES.skins },
+    food: { title: 'Второй этаж · Продукты питания', accent: '#f472b6', bg: MARKET_SHELVES.food, empty: 'Пока в этом разделе товаров нет.' },
+    guides: { title: 'Нижний зал · Скилы пилота', accent: '#fb923c', bg: MARKET_SHELVES.guides },
+    upgrades: { title: 'Киоск модулей · Запчасти лайнлида', accent: '#4ade80', bg: MARKET_SHELVES.upgrades },
+    pawn: { title: 'Лавка · Рынок ростовщиков', accent: '#94a3b8', bg: MARKET_SHELVES.pawn, empty: 'Тут пока пусто.' },
+  };
+  const meta = STALL_META[shopId];
+  if (!meta) return;
+
+  const items = [];
   if (shopId === 'upgrades') {
-    showGuideShop('ship');
-    return;
+    for (const spec of SHIP_UPGRADES) {
+      const lvl = laintWallet.upgrades[spec.key] ?? 0;
+      const maxed = lvl >= spec.prices.length;
+      const price = maxed ? 0 : spec.prices[lvl];
+      const minLvl = maxed ? 1 : (spec.minLevels?.[lvl] ?? 1);
+      const locked = !maxed && laintWallet.level < minLvl;
+      const tierImg = UPGRADE_IMAGES[spec.key]?.[Math.min(4, lvl)] || '';
+      const btnLabel = maxed
+        ? 'МАКС'
+        : locked
+          ? 'Ур. ' + minLvl
+          : '<span class="laint-chip" aria-hidden="true"></span>' + moneyText(price);
+      items.push(
+        '<div class="shelfItem">' +
+          '<div class="shelfItemArt"><img class="shelfItemImg" src="' + tierImg + '" alt="' + spec.title + '"></div>' +
+          '<div class="shelfItemName">' + spec.title + ' · ' + lvl + '/' + spec.prices.length + '</div>' +
+          '<button type="button" class="shelfPriceTag' + (locked ? ' isLocked' : '') + '" data-upgrade="' + spec.key + '"' +
+          (maxed || locked || laintWallet.balance < price ? ' disabled' : '') + '>' + btnLabel + '</button>' +
+        '</div>'
+      );
+    }
+  } else if (shopId === 'guides') {
+    REACTION_GUIDES.forEach((g, i) => {
+      const minLvl = g.minLevel ?? 1;
+      const locked = laintWallet.level < minLvl;
+      const btnLabel = locked
+        ? 'Ур. ' + minLvl
+        : '<span class="laint-chip" aria-hidden="true"></span>' + moneyText(g.price);
+      items.push(
+        '<div class="shelfItem">' +
+          '<div class="shelfItemArt art-guide" style="background-size:contain;background-position:center;background-repeat:no-repeat" role="img" aria-label="' + g.title + '"></div>' +
+          '<div class="shelfItemName">' + g.title + ' (×' + laintWallet.guides[i] + ')</div>' +
+          '<button type="button" class="shelfPriceTag' + (locked ? ' isLocked' : '') + '" data-buy="' + i + '"' +
+          (locked || laintWallet.balance < g.price ? ' disabled' : '') + '>' + btnLabel + '</button>' +
+        '</div>'
+      );
+    });
+  } else if (shopId === 'skins') {
+    const pushSkin = (kind, s) => {
+      const owned = laintWallet.skins[kind].includes(s.id);
+      const equipped = laintWallet.equipped[kind] === s.id;
+      const minLvl = s.minLevel ?? 1;
+      const locked = !owned && laintWallet.level < minLvl;
+      const cantAfford = !owned && laintWallet.balance < s.price;
+      const btnCls = equipped ? ' isEquipped' : locked ? ' isLocked' : '';
+      const btnLabel = equipped
+        ? 'НАДЕТО'
+        : owned
+          ? 'НАДЕТЬ'
+          : locked
+            ? 'Ур. ' + minLvl
+            : '<span class="laint-chip" aria-hidden="true"></span>' + moneyText(s.price);
+      const previewUrl = skinPreviewUrl(kind, s.id);
+      const artHtml = previewUrl
+        ? '<img class="shelfItemImg" src="' + previewUrl + '" alt="' + s.title + '">'
+        : '<div class="shelfItemSwatch" style="background:' + s.swatch + '"></div>';
+      items.push(
+        '<div class="shelfItem">' +
+          '<div class="shelfItemArt">' + artHtml + '</div>' +
+          '<div class="shelfItemName">' + s.title + '</div>' +
+          '<button type="button" class="shelfPriceTag' + btnCls + '" data-skin-kind="' + kind + '" data-skin-id="' + s.id + '"' +
+          (equipped || locked || cantAfford ? ' disabled' : '') + '>' + btnLabel + '</button>' +
+        '</div>'
+      );
+    };
+    SHIP_SKINS.forEach((s) => pushSkin('ship', s));
+    PILOT_SKINS.forEach((s) => pushSkin('pilot', s));
   }
-  if (shopId === 'food' || shopId === 'pawn') {
-    const title = shopId === 'food' ? 'Продукты' : 'Рынок ростовщиков';
-    const text = shopId === 'food' ? 'Пока в этом разделе товаров нет.' : 'Тут пока пусто.';
-    modal(
-      '<div style="text-align:center;padding:10px 6px">' +
-        '<h2 style="margin:0 0 10px">' +
-        title +
-        '</h2>' +
-        '<p style="margin:0 0 18px;font-size:15px">' +
-        text +
-        '</p>' +
-        '<button type="button" class="primary" id="stallOkBtn">Ок</button>' +
-        '</div>',
-      true
-    );
-    const btn = $('stallOkBtn');
-    if (btn) btn.onclick = () => { playUiClickSfx(); hideDialog(); };
+
+  // Distribute items cleanly across the 3-row x 3-bay physical showcase shelf
+  const rows = [
+    [[], [], []],
+    [[], [], []],
+    [[], [], []],
+  ];
+  if (items.length <= 3) {
+    // 3 items: place centered at eye-level (row 1: left, center, right)
+    items.forEach((it, idx) => rows[1][idx].push(it));
+  } else if (items.length <= 6) {
+    // 4-6 items: 3 on row 0, remaining on row 1
+    items.forEach((it, idx) => rows[Math.floor(idx / 3)][idx % 3].push(it));
+  } else {
+    // 7-12 items: pack 1 left, 2 center, 1 right per row across 3 rows
+    const bayOrder = [
+      [0, 0], [0, 1], [0, 2],
+      [1, 0], [1, 1], [1, 2],
+      [2, 0], [2, 1], [2, 2],
+      [0, 1], [1, 1], [2, 1],
+    ];
+    items.slice(0, 12).forEach((it, idx) => {
+      const [r, c] = bayOrder[idx];
+      rows[r][c].push(it);
+    });
+  }
+
+  const rowsHtml = meta.empty
+    ? '<div class="marketShelfEmpty">' + meta.empty + '</div>'
+    : '<div class="marketShelfRows">' +
+      rows
+        .map(
+          (row) =>
+            '<div class="marketShelfRow">' +
+            row.map((bay) => '<div class="marketShelfBay">' + bay.join('') + '</div>').join('') +
+            '</div>'
+        )
+        .join('') +
+      '</div>';
+
+  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal', 'hangarModal', 'damageModal');
+  $('panel').classList.add('marketShelfModal');
+  $('panel').style.setProperty('--shelf-accent', meta.accent);
+  modal(
+    '<div class="marketShelfTop">' +
+      '<h2>' + meta.title + '</h2>' +
+      '<div class="marketShelfActions">' +
+      '<div class="shopWallet"><span class="laint-chip" aria-hidden="true"></span><b>' + moneyText(laintWallet.balance) + '</b></div>' +
+      '<button type="button" class="marketShelfCloseBtn" id="marketShelfClose" aria-label="Закрыть витрину">✕</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="marketShelfBoard" id="marketShelfBoard">' +
+      '<img class="marketShelfBg" src="' + meta.bg + '" alt="">' +
+      rowsHtml +
+    '</div>',
+    true
+  );
+
+  const closeBtn = $('marketShelfClose');
+  if (closeBtn) closeBtn.onclick = () => { playUiClickSfx(); hideDialog(); };
+
+  const board = $('marketShelfBoard');
+  if (board) {
+    board.onclick = (e) => {
+      const upBtn = e.target.closest('[data-upgrade]');
+      if (upBtn && upgradeShip(upBtn.dataset.upgrade)) {
+        playPurchaseSfx();
+        openMarketStall('upgrades');
+        return;
+      }
+      const buyBtn = e.target.closest('[data-buy]');
+      if (buyBtn && purchaseGuide(Number(buyBtn.dataset.buy))) {
+        playPurchaseSfx();
+        openMarketStall('guides');
+        return;
+      }
+      const skinBtn = e.target.closest('[data-skin-id]');
+      if (skinBtn && buyOrEquipSkin(skinBtn.dataset.skinKind, skinBtn.dataset.skinId)) {
+        playPurchaseSfx();
+        openMarketStall('skins');
+      }
+    };
   }
 }
 

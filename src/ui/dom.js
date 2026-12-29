@@ -11,8 +11,9 @@ export function hideDialog() {
   state.shipView = null;
   state.pilotView = null;
   if ($('panel').open) $('panel').close();
-  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal', 'hangarModal');
+  $('panel').classList.remove('finish', 'spamFinish', 'arrivalFinish', 'shopModal', 'ascendModal', 'hangarModal', 'marketShelfModal');
   $('panel').style.removeProperty('--finish-sky');
+  $('panel').style.removeProperty('--shelf-accent');
 }
 
 export function modal(html, closeable = true, opts = {}) {
