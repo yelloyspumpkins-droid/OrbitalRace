@@ -656,7 +656,7 @@ function isOffStarTrack(v, race) {
 export function tick(dt) {
   if (state.phase === 'market') {
     const { player } = state;
-    const stopZ = 10125;
+    const stopZ = 10178;
     const rem = Math.max(0, stopZ - player.z);
     if (rem > 0.25) {
       const spd = clamp(rem * 1.35, 16, 115);

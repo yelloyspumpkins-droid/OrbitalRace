@@ -130,9 +130,14 @@ export function hud() {
   });
   $('speed').textContent = kmh;
   $('needle').setAttribute('transform', 'rotate(' + (150 + (240 * clamp(kmh, 0, speedMax)) / speedMax) + ' 80 78)');
-  const lapsTotal = race.kind === 'orbit' && race.length >= 60000 ? 4 : 1;
-  const curLap = lapsTotal > 1 ? Math.min(lapsTotal, Math.floor(m / 15000) + 1) : 1;
-  $('progress').textContent = 'Круг ' + curLap + '/' + lapsTotal + ' · ' + ((m / race.length) * 100).toFixed(1) + '%';
+  const pct = ((m / race.length) * 100).toFixed(1) + '%';
+  if (race.kind === 'orbit') {
+    const lapsTotal = race.length >= 60000 ? 4 : 1;
+    const curLap = lapsTotal > 1 ? Math.min(lapsTotal, Math.floor(m / 15000) + 1) : 1;
+    $('progress').textContent = 'Круг ' + curLap + '/' + lapsTotal + ' · ' + pct;
+  } else {
+    $('progress').textContent = pct;
+  }
 
   drawZoomedTrackMap($('trackmap'));
   const fullDlg = $('fullMapDialog');

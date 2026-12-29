@@ -6,12 +6,12 @@ import { forkOffset, duelOffset, starOffset } from '../game/physics.js';
 import { MARKET_PARTS_DATA } from '../data/marketMesh.js';
 
 const MARKET_SHOPS = [
-  { id: 'repair', label: 'Ремонтный отсек · Состояние лайнлида', center: [-82, 42, 24], size: [52, 46, 48] },
-  { id: 'skins', label: 'Бар стилей · Скины', center: [-44, 42, -12], size: [52, 46, 48] },
-  { id: 'food', label: 'Второй этаж · Продукты', center: [0, 68, -52], size: [60, 34, 56] },
-  { id: 'guides', label: 'Нижний зал · Руководства для пилотов', center: [0, 34, -52], size: [60, 32, 56] },
-  { id: 'upgrades', label: 'Киоск модулей · Детали для лайнлидов', center: [44, 43, -12], size: [50, 48, 48] },
-  { id: 'pawn', label: 'Лавка · Рынок ростовщиков', center: [82, 38, 24], size: [52, 42, 48] },
+  { id: 'repair', label: 'Ремонтный отсек · Состояние лайнлида', center: [-82, 42, 24], size: [60, 56, 56] },
+  { id: 'skins', label: 'Бар стилей · Скины', center: [-44, 42, -12], size: [60, 56, 56] },
+  { id: 'food', label: 'Второй этаж · Продукты', center: [0, 70, -52], size: [72, 38, 64] },
+  { id: 'guides', label: 'Нижний зал · Руководства для пилотов', center: [0, 33, -52], size: [72, 36, 64] },
+  { id: 'upgrades', label: 'Киоск модулей · Детали для лайнлидов', center: [44, 43, -12], size: [58, 56, 56] },
+  { id: 'pawn', label: 'Лавка · Рынок ростовщиков', center: [82, 38, 24], size: [58, 52, 56] },
 ];
 
 function b64ToBuf(b64) {

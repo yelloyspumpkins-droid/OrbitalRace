@@ -2210,8 +2210,8 @@ export function showHallOfFame(lastDrop = null) {
 }
 
 export function showMarketWelcome() {
-  $('panel').classList.remove('arrivalFinish', 'shopModal', 'ascendModal', 'hangarModal', 'damageModal');
-  $('panel').classList.add('finish', 'spamFinish');
+  $('panel').classList.remove('arrivalFinish', 'spamFinish', 'shopModal', 'ascendModal', 'hangarModal', 'damageModal');
+  $('panel').classList.add('finish');
   $('panel').style.setProperty('--finish-sky', '#071426');
   modal(
     '<small>ЗВЁЗДНАЯ ТРАССА · ПРИБЫТИЕ</small>' +
@@ -2224,7 +2224,7 @@ export function showMarketWelcome() {
   if (okBtn) {
     okBtn.onclick = () => {
       playUiClickSfx();
-      $('panel').classList.remove('finish', 'spamFinish');
+      $('panel').classList.remove('finish');
       $('panel').style.removeProperty('--finish-sky');
       hideDialog();
       if (state.marketApproach) state.marketApproach.canShop = true;

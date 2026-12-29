@@ -113,6 +113,7 @@ window.addEventListener('pointermove', (e) => {
 });
 window.addEventListener('click', (e) => {
   if (state.phase !== 'market' || !state.marketApproach?.canShop || $('panel').open) return;
+  if (performance.now() - (state.marketLastTapAt || 0) < 400) return;
   if (e.target.closest('#panel, #marketToBaseBtn')) return;
   const shop = pickRaceMarketShop(e.clientX, e.clientY);
   if (shop) openMarketStall(shop.id);

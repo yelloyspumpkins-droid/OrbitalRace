@@ -4,6 +4,7 @@ import { state } from '../core/state.js';
 import { snap, startGame } from '../game/simulation.js';
 import { pickCrew } from '../render/hangar.js';
 import { pickCrewWebgl } from '../render/hangarWebgl.js';
+import { pickRaceMarketShop } from '../render/raceWebgl.js';
 import {
   $,
   hideDialog,
@@ -22,7 +23,7 @@ import {
   focusBaseOnBay,
 } from './dom.js';
 import { laintWallet } from '../game/economy.js';
-import { tuning, pause, help, showGuideShop, showAscension, showMissions, showSaveTransfer, showHangarMap, showTrackRecords, showHallOfFame, openSettingsWindow, finishHudLayoutEditor } from './dialogs.js';
+import { tuning, pause, help, showGuideShop, showAscension, showMissions, showSaveTransfer, showHangarMap, showTrackRecords, showHallOfFame, openSettingsWindow, finishHudLayoutEditor, openMarketStall } from './dialogs.js';
 import { drawFullTrackMap } from './hud.js';
 
 const SENS_LEVELS = [
@@ -498,10 +499,17 @@ export function bindInputs() {
     if (state.phase === 'garage' && e.pointerType === 'mouse') {
       state.hoverPoint = { x: e.clientX, y: e.clientY };
     }
-    if (drag < 6) {
+    if (drag < (state.phase === 'market' ? 18 : 6)) {
       if (state.phase === 'garage') {
         const tab = pickCrewWebgl(e.clientX, e.clientY) ?? pickCrew(e.clientX, e.clientY);
         if (tab) tuning(tab);
+      } else if (state.phase === 'market' && state.marketApproach?.canShop && !$('panel').open) {
+        const shop = pickRaceMarketShop(e.clientX, e.clientY);
+        if (shop) {
+          state.marketLastTapAt = performance.now();
+          openMarketStall(shop.id);
+          return;
+        }
       } else if (performance.now() - hitTime < 350) {
         state.yaw = 0;
         state.pitch = 0.2;
