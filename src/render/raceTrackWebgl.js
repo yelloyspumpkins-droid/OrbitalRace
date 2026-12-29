@@ -3,6 +3,40 @@ import { TAU, clamp, smooth } from '../core/math.js';
 import { state } from '../core/state.js';
 import { LANE, LEVEL, FORK_AT, GUARD_RADIUS, GUARD_AXIS_Y } from '../data/constants.js';
 import { forkOffset, duelOffset, starOffset } from '../game/physics.js';
+import { MARKET_MESH_DATA } from '../data/marketMesh.js';
+
+const MARKET_SHOPS = [
+  { id: 'repair', label: 'Техцентр · Состояние и ремонт', center: [-71, -3, 24], size: [38, 34, 52] },
+  { id: 'skins', label: 'Бар стилей · Скины', center: [-35, 4, 4], size: [36, 34, 48] },
+  { id: 'food', label: 'Второй этаж · Продукты', center: [1, 24, -20], size: [42, 22, 48] },
+  { id: 'guides', label: 'Нижний зал · Руководства для пилотов', center: [1, 2, -14], size: [40, 22, 48] },
+  { id: 'upgrades', label: 'Киоск модулей · Детали для лайнлидов', center: [35, 3, 4], size: [34, 32, 48] },
+  { id: 'pawn', label: 'Лавка · Рынок ростовщиков', center: [69, -3, 24], size: [38, 32, 52] },
+];
+
+function b64ToBuf(b64) {
+  const s = atob(b64);
+  const u8 = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+  return u8.buffer;
+}
+
+function makeGlowTex(r, g, b) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const gr = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+  gr.addColorStop(0.28, `rgba(${r},${g},${b},0.82)`);
+  gr.addColorStop(0.65, `rgba(${r},${g},${b},0.22)`);
+  gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = gr;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 const GUARD_STEP = 5;
 const GUARD_RANGE = 185;
@@ -655,7 +689,7 @@ export function createRaceTrackLayer() {
 
     for (const branch of fork ? ['large', 'small'] : ['large']) {
       if (race.branch && branch !== race.branch && player.z >= FORK_AT + 1000) continue;
-      const end = fork ? (branch === 'small' ? 10000 : 20000) : race.length;
+      const end = fork ? (branch === 'small' ? 10160 : 20000) : race.length;
       for (let row = -1; row <= 1; row++) {
         if (branch === 'small' && row !== 0) continue;
         const tierIdx = row + 1;
@@ -756,7 +790,129 @@ export function createRaceTrackLayer() {
     streakOtherAttr.needsUpdate = true;
     streakColAttr.needsUpdate = true;
     streakWidthAttr.needsUpdate = true;
+
+    // --- C. 3D Neon Skyport Market at the end of Fork 32 small branch ---
+    const showMarket =
+      !isRear &&
+      race.kind === 'fork' &&
+      (race.branch === 'small' || !race.branch) &&
+      player.z >= 8800;
+    if (showMarket) {
+      const mg = ensureMarketGroup();
+      const dzM = 10240 - player.z;
+      const mp = forkPoint(0, 0, dzM, 'small');
+      const mpAhead = forkPoint(0, 0, dzM + 12, 'small');
+      mg.position.set(mp[0], mp[1] + 5.5, -mp[2]);
+      mg.rotation.y = -Math.atan2(mpAhead[0] - mp[0], mpAhead[2] - mp[2]);
+      mg.scale.setScalar(0.84);
+      mg.visible = true;
+      for (let i = 0; i < marketThrusters.length; i++) {
+        marketThrusters[i].material.opacity = 0.72 + 0.18 * Math.sin((state.clock || 0) * 5 + i * 2.1);
+      }
+    } else if (marketGroup) {
+      marketGroup.visible = false;
+    }
   }
 
-  return { root, update };
+  let marketGroup = null;
+  const marketHitMeshes = [];
+  const marketThrusters = [];
+  const marketRay = new THREE.Raycaster();
+  const marketNdc = new THREE.Vector2();
+
+  function ensureMarketGroup() {
+    if (marketGroup) return marketGroup;
+    marketGroup = new THREE.Group();
+
+    const pos = new Float32Array(b64ToBuf(MARKET_MESH_DATA.pos));
+    const norm = new Float32Array(b64ToBuf(MARKET_MESH_DATA.norm));
+    const uv = new Float32Array(b64ToBuf(MARKET_MESH_DATA.uv));
+    for (let i = 1; i < uv.length; i += 2) uv[i] = 1.0 - uv[i];
+    const fIdx = new Uint32Array(b64ToBuf(MARKET_MESH_DATA.frontIdx));
+    const bIdx = new Uint32Array(b64ToBuf(MARKET_MESH_DATA.backIdx));
+
+    const geoFront = new THREE.BufferGeometry();
+    geoFront.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geoFront.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    geoFront.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geoFront.setIndex(new THREE.BufferAttribute(fIdx, 1));
+
+    const geoBack = new THREE.BufferGeometry();
+    geoBack.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geoBack.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    geoBack.setIndex(new THREE.BufferAttribute(bIdx, 1));
+
+    const loader = new THREE.TextureLoader();
+    const baseTex = loader.load(MARKET_MESH_DATA.baseTex);
+    baseTex.colorSpace = THREE.SRGBColorSpace;
+    baseTex.anisotropy = 4;
+
+    const matFront = new THREE.MeshBasicMaterial({
+      map: baseTex,
+      side: THREE.DoubleSide,
+      fog: false,
+      toneMapped: false,
+    });
+    const matBack = new THREE.MeshBasicMaterial({
+      color: 0x202736,
+      side: THREE.DoubleSide,
+      fog: false,
+      toneMapped: false,
+    });
+
+    marketGroup.add(new THREE.Mesh(geoFront, matFront));
+    marketGroup.add(new THREE.Mesh(geoBack, matBack));
+
+    const thrustTex = makeGlowTex(40, 195, 255);
+    for (const [tx, ty, tz, sc] of [
+      [-78, -28, 22, 24],
+      [-16, -24, 14, 22],
+      [66, -29, 24, 24],
+    ]) {
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: thrustTex,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+          toneMapped: false,
+        })
+      );
+      sp.position.set(tx, ty, tz);
+      sp.scale.set(sc, sc, 1);
+      marketGroup.add(sp);
+      marketThrusters.push(sp);
+    }
+
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    for (const shop of MARKET_SHOPS) {
+      const hm = new THREE.Mesh(new THREE.BoxGeometry(shop.size[0], shop.size[1], shop.size[2]), hitMat);
+      hm.position.set(shop.center[0], shop.center[1], shop.center[2]);
+      hm.userData.shop = shop;
+      marketGroup.add(hm);
+      marketHitMeshes.push(hm);
+    }
+
+    marketGroup.visible = false;
+    root.add(marketGroup);
+    return marketGroup;
+  }
+
+  function pickMarketShop(clientX, clientY, camera, canvas) {
+    if (!marketGroup || !marketGroup.visible || !camera || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    marketNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    marketNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    camera.updateMatrixWorld();
+    marketGroup.updateMatrixWorld(true);
+    marketRay.setFromCamera(marketNdc, camera);
+    const hits = marketRay.intersectObjects(marketHitMeshes, false);
+    if (!hits.length) return null;
+    return hits[0].object.userData.shop || null;
+  }
+
+  return { root, update, pickMarketShop };
 }

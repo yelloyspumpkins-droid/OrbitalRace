@@ -654,6 +654,29 @@ function isOffStarTrack(v, race) {
 }
 
 export function tick(dt) {
+  if (state.phase === 'market') {
+    const { player } = state;
+    const stopZ = 10125;
+    const rem = Math.max(0, stopZ - player.z);
+    if (rem > 0.25) {
+      const spd = clamp(rem * 1.35, 16, 115);
+      player.z = Math.min(stopZ, player.z + spd * dt);
+      player.v = spd;
+    } else {
+      player.z = stopZ;
+      player.v = 0;
+    }
+    const k = 1 - Math.exp(-3.8 * dt);
+    player.x = mix(player.x, 0, k);
+    player.y = mix(player.y, 0, k);
+    state.shipRoll = mix(state.shipRoll, 0, k);
+    state.shipTilt = mix(state.shipTilt, 0, k);
+    if (player.z >= stopZ - 0.5 && state.marketApproach && !state.marketApproach.welcomed) {
+      state.marketApproach.welcomed = true;
+      state.hooks.onMarketWelcome?.();
+    }
+    return;
+  }
   if (state.phase === 'result') {
     advanceFinishFilm(dt);
     return;

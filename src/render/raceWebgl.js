@@ -1060,3 +1060,9 @@ export function captureRaceBackdrop(route = 'orbit', width = 1024, height = 512,
   }
   return snap;
 }
+
+export function pickRaceMarketShop(clientX, clientY) {
+  if (!trackLayer || !camera || !renderer) return null;
+  return trackLayer.pickMarketShop(clientX, clientY, camera, renderer.domElement);
+}
+
