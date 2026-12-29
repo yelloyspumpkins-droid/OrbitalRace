@@ -631,7 +631,7 @@ function updateBarrierProximity(v, race) {
   }
   const x = v.x * LANE;
   const y = v.y * LEVEL;
-  const warnZone = 3.2;
+  const warnZone = 5.0;
   const dy = y - GUARD_AXIS_Y;
   const dist = Math.hypot(x, dy);
   const limit = GUARD_RADIUS - BARRIER_MARGIN;

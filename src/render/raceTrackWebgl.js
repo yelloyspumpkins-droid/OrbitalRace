@@ -611,8 +611,9 @@ export function createRaceTrackLayer() {
         }
 
         const baseAlpha = clamp(fade * (1 - 0.25 * blend) * (isDuel ? 0.80 : 0.64), 0, 0.92);
-        const proxActive = phase === 'race' && (state.barrierProximity > 0.05 || hitBoost > 0.05) && Math.abs(d) < 46;
-        const proxFade = proxActive ? Math.max(state.barrierProximity * pulse, hitBoost * 1.15) * (1 - Math.abs(d) / 46) : 0;
+        const proxActive = phase === 'race' && (state.barrierProximity > 0.02 || hitBoost > 0.02) && Math.abs(d) < 65;
+        const proxFade = proxActive ? Math.max(state.barrierProximity * pulse, hitBoost * 1.2) * (1 - Math.abs(d) / 65) : 0;
+        const maxAng = hitBoost > 0.1 ? 1.15 : 0.95;
 
         for (let eIdx = 0; eIdx < guardEdges.length; eIdx++) {
           if (gSegs >= maxGuardSegs) break;
@@ -632,14 +633,17 @@ export function createRaceTrackLayer() {
           if (proxActive) {
             let dAng = guardNodes[a].angle - sourceAngle;
             dAng = (((dAng + Math.PI) % TAU) + TAU) % TAU - Math.PI;
-            if (Math.abs(dAng) <= (hitBoost > 0.1 ? 0.92 : 0.72)) {
-              const pa = clamp(proxFade * 0.95, 0, 0.98);
-              if (pa > al) {
-                r = 1.0;
-                g = hitBoost > 0.2 ? 152 / 255 : 84 / 255;
-                bl = hitBoost > 0.2 ? 72 / 255 : 42 / 255;
-                al = pa;
-              }
+            const adAng = Math.abs(dAng);
+            if (adAng <= maxAng) {
+              const angFalloff = 1 - (adAng / maxAng) * 0.45;
+              const w = clamp(proxFade * angFalloff * 1.25, 0, 1);
+              const wr = 1.0;
+              const wg = isDuel ? (hitBoost > 0.2 ? 0.95 : 0.82) : (hitBoost > 0.2 ? 0.88 : 0.65);
+              const wb = isDuel ? (hitBoost > 0.2 ? 0.62 : 0.22) : (hitBoost > 0.2 ? 0.42 : 0.14);
+              r = r + (wr - r) * w;
+              g = g + (wg - g) * w;
+              bl = bl + (wb - bl) * w;
+              al = clamp(Math.max(al, 0.45 + 0.54 * w), 0, 0.99);
             }
           }
 
