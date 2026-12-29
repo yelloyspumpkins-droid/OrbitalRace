@@ -688,7 +688,7 @@ export function createRaceTrackLayer() {
 
     for (const branch of fork ? ['large', 'small'] : ['large']) {
       if (race.branch && branch !== race.branch && player.z >= FORK_AT + 1000) continue;
-      const end = fork ? (branch === 'small' ? 10160 : 20000) : race.length;
+      const end = fork ? (branch === 'small' ? 10135 : 20000) : race.length;
       for (let row = -1; row <= 1; row++) {
         if (branch === 'small' && row !== 0) continue;
         const tierIdx = row + 1;
@@ -835,10 +835,33 @@ export function createRaceTrackLayer() {
     for (const [name, cfg] of Object.entries(PART_LAYOUT)) {
       const d = MARKET_PARTS_DATA[name];
       if (!d) continue;
-      const pos = new Float32Array(b64ToBuf(d.pos));
-      const norm = new Float32Array(b64ToBuf(d.norm));
-      const uv = new Float32Array(b64ToBuf(d.uv));
+      const posQ = new Int16Array(b64ToBuf(d.posQ));
+      const normQ = new Int8Array(b64ToBuf(d.normQ));
+      const uvQ = new Uint16Array(b64ToBuf(d.uvQ));
+      const idxArr = d.u32 ? new Uint32Array(b64ToBuf(d.idx)) : new Uint16Array(b64ToBuf(d.idx));
+
+      const pos = new Float32Array(posQ.length);
+      const sx = d.bmax[0] - d.bmin[0];
+      const sy = d.bmax[1] - d.bmin[1];
+      const sz = d.bmax[2] - d.bmin[2];
+      for (let i = 0; i < posQ.length; i += 3) {
+        pos[i] = ((posQ[i] + 32767) / 65534) * sx + d.bmin[0];
+        pos[i + 1] = ((posQ[i + 1] + 32767) / 65534) * sy + d.bmin[1];
+        pos[i + 2] = ((posQ[i + 2] + 32767) / 65534) * sz + d.bmin[2];
+      }
+
+      const norm = new Float32Array(normQ.length);
+      for (let i = 0; i < normQ.length; i++) {
+        norm[i] = normQ[i] / 127;
+      }
+
+      const uv = new Float32Array(uvQ.length);
+      for (let i = 0; i < uvQ.length; i++) {
+        uv[i] = uvQ[i] / 65535;
+      }
+
       const geo = new THREE.BufferGeometry();
+      geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
