@@ -79,7 +79,9 @@ const skinPreviewCache = new Map();
 
 function skinPreviewUrl(kind, skinId) {
   const bayId = currentBaseBayId();
-  const key = `${kind}:${skinId}:${bayId}`;
+  const skinSpec = kind === 'ship' ? SHIP_SKINS.find((s) => s.id === skinId) : null;
+  const previewBay = kind === 'ship' ? (skinSpec?.bayId || 'alpha-1') : bayId;
+  const key = `${kind}:${skinId}:${previewBay}`;
   if (skinPreviewCache.has(key)) return skinPreviewCache.get(key);
   const prevEquipped = laintWallet.equipped[kind];
   const saved = [
@@ -114,7 +116,6 @@ function skinPreviewUrl(kind, skinId) {
     state.displayOffset = [0, 0, 0];
     if (kind === 'ship') {
       const origin = [0, 0.35, 0];
-      const previewBay = SHIP_SKINS.find((s) => s.id === skinId)?.bayId || bayId;
       state.modelTransform = { origin, scale: 1.24 };
       cameraAt(origin, 6.4, -Math.PI + 0.45, 0.3, w * 0.5, h * 0.52, Math.min(h * 1.18, w * 1.18));
       ship(origin, 1, 0, 0, 0, previewBay);
@@ -2371,15 +2372,10 @@ export function openMarketStall(shopId) {
   $('panel').classList.add('marketShelfModal');
   $('panel').style.setProperty('--shelf-accent', meta.accent);
   modal(
-    '<div class="marketShelfTop">' +
-      '<h2>' + meta.title + '</h2>' +
-      '<div class="marketShelfActions">' +
-      '<div class="shopWallet"><span class="laint-chip" aria-hidden="true"></span><b>' + moneyText(laintWallet.balance) + '</b></div>' +
-      '<button type="button" class="marketShelfCloseBtn" id="marketShelfClose" aria-label="Закрыть витрину">✕</button>' +
-      '</div>' +
-    '</div>' +
+    '<button type="button" class="marketShelfCloseBtn" id="marketShelfClose" aria-label="Закрыть витрину">✕</button>' +
     '<div class="marketShelfBoard" id="marketShelfBoard">' +
       '<img class="marketShelfBg" src="' + meta.bg + '" alt="">' +
+      '<h2 class="marketShelfTitle">' + meta.title + '</h2>' +
       rowsHtml +
     '</div>',
     true
