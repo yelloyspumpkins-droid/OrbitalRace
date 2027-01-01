@@ -19,7 +19,7 @@ let skyDome = null;
 let orbitSkyBox = null;
 let heroGalaxyMesh = null;
 let starSecondaryGalaxyMesh = null;
-let starMoonMesh = null;
+let starThirdGalaxyMesh = null;
 let orbitNebulaGroup = null;
 let orbitStarfield = null;
 let planetBastionMesh = null;
@@ -592,7 +592,7 @@ function makeSpiralGalaxyTexture() {
   return tex;
 }
 
-// High-contrast sapphire/cyan spiral galaxy with warm-gold core & crisp star-cluster speckles for Star track
+// Ultra-detailed tilted spiral galaxy with resolved star-cluster arms, dark dust lanes, and bright golden core
 function makeStarSpiralGalaxyTexture() {
   const size = 1024;
   const N = 32;
@@ -635,36 +635,41 @@ function makeStarSpiralGalaxyTexture() {
   const img = g.createImageData(size, size);
   const d = img.data;
 
+  const cosT = 0.90;
+  const sinT = 0.435;
+  const tiltY = 2.12;
+
   for (let py = 0; py < size; py++) {
     const ny = (py / (size - 1)) * 2 - 1;
     for (let px = 0; px < size; px++) {
       const nx = (px / (size - 1)) * 2 - 1;
-      const rx = nx * 0.90 + ny * 0.36;
-      const ry = (ny * 0.90 - nx * 0.36) * 1.56;
+      const rx = nx * cosT + ny * sinT;
+      const ry = (ny * cosT - nx * sinT) * tiltY;
       const r = Math.hypot(rx, ry);
       if (r >= 1) continue;
 
       const ang = Math.atan2(ry, rx);
-      const env = Math.pow(clamp(1 - r, 0, 1), 1.48);
-      const turb = fbm2(rx * 1.6 + 0.3, ry * 1.6 + 0.8);
-      const fine = fbm2(rx * 4.6 + 0.1, ry * 4.6 + 0.6);
+      const env = Math.pow(clamp(1 - r, 0, 1), 1.65);
+      const turb = fbm2(rx * 1.8 + 0.3, ry * 1.8 + 0.8);
+      const fine = fbm2(rx * 5.8 + 0.1, ry * 5.8 + 0.6);
+      const micro = nD(rx * 11.4 + 0.4, ry * 11.4 + 0.2);
 
-      const logR = Math.log(r + 0.048);
-      const phase1 = 2 * ang - 6.0 * logR + (turb - 0.5) * 2.1;
-      const phase2 = 2 * ang - 6.0 * logR - 0.62 + (fine - 0.5) * 1.7;
-      const arm = Math.pow(0.5 + 0.5 * Math.cos(phase1), 2.3) * 0.82 + Math.pow(0.5 + 0.5 * Math.cos(phase2), 3.4) * 0.42;
+      const logR = Math.log(r + 0.042);
+      const phase1 = 2 * ang - 6.6 * logR + (turb - 0.5) * 2.1;
+      const phase2 = 2 * ang - 6.6 * logR - 0.65 + (fine - 0.5) * 1.7;
+      const arm = Math.pow(0.5 + 0.5 * Math.cos(phase1), 2.8) * 0.86 + Math.pow(0.5 + 0.5 * Math.cos(phase2), 3.8) * 0.46;
 
-      const dustPhase = 2 * ang - 6.0 * logR - 0.84 + (turb - 0.5) * 2.3;
-      const dustLane = Math.pow(0.5 + 0.5 * Math.cos(dustPhase), 5.2) * clamp((r - 0.05) * 4.2, 0, 1) * clamp((fine - 0.22) * 1.6, 0, 1);
+      const dustPhase = 2 * ang - 6.6 * logR - 0.92 + (turb - 0.5) * 2.4;
+      const dustLane = Math.pow(0.5 + 0.5 * Math.cos(dustPhase), 5.6) * clamp((r - 0.05) * 4.5, 0, 1) * clamp((fine - 0.18) * 1.7, 0, 1);
 
-      const core = Math.exp(-r * 7.2) * 1.42 + Math.exp(-r * 2.9) * 0.48;
-      const armDensity = arm * env * (0.42 + 0.64 * fine) * (1 - dustLane * 0.84);
-      const cluster = Math.pow(clamp((fine - 0.56) * 2.6, 0, 1), 2.1) * arm * env;
+      const core = Math.exp(-r * 8.4) * 1.55 + Math.exp(-r * 3.4) * 0.44;
+      const armDensity = arm * env * (0.36 + 0.68 * fine) * (0.65 + 0.55 * micro) * (1 - dustLane * 0.92);
+      const cluster = Math.pow(clamp((fine * 0.6 + micro * 0.4 - 0.52) * 2.8, 0, 1), 2.2) * arm * env;
 
-      const red = clamp(core * 255 + armDensity * 52 + cluster * 110, 0, 255);
-      const green = clamp(core * 232 + armDensity * 168 + cluster * 195, 0, 255);
-      const blue = clamp(core * 192 + armDensity * 245 + cluster * 240, 0, 255);
-      const alpha = clamp((core * 1.25 + armDensity * 1.05 + env * 0.14) * 255, 0, 255);
+      const red = clamp(core * 255 + armDensity * 36 + cluster * 135, 0, 255);
+      const green = clamp(core * 230 + armDensity * 142 + cluster * 205, 0, 255);
+      const blue = clamp(core * 182 + armDensity * 248 + cluster * 255, 0, 255);
+      const alpha = clamp((core * 1.25 + armDensity * 1.05 + env * 0.08) * 255, 0, 255);
 
       const idx = (py * size + px) * 4;
       d[idx] = red;
@@ -675,56 +680,53 @@ function makeStarSpiralGalaxyTexture() {
   }
   g.putImageData(img, 0, 0);
 
+  // Draw 3,600 crisp pinpoint stars & bright OB star-clusters along the spiral arms
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3600; i++) {
+    const u = rand();
+    const r = 0.05 + Math.pow(u, 0.72) * 0.88;
+    const armIdx = i % 2;
+    const logR = Math.log(r + 0.042);
+    const spread = (rand() - 0.5) * (0.28 + r * 0.45);
+    const ang = armIdx * Math.PI + 3.3 * logR + spread;
+    const rx = r * Math.cos(ang);
+    const ry = (r * Math.sin(ang)) / tiltY;
+    const nx = rx * cosT - ry * sinT;
+    const ny = rx * sinT + ry * cosT;
+    const px = (nx * 0.5 + 0.5) * size;
+    const py = (ny * 0.5 + 0.5) * size;
+    if (px < 2 || px >= size - 2 || py < 2 || py >= size - 2) continue;
+
+    const fade = clamp(1 - r, 0, 1);
+    const bright = (0.35 + 0.65 * rand()) * (0.3 + 0.7 * fade);
+    const isHero = rand() > 0.965;
+    if (isHero) {
+      const rad = 2.4 + rand() * 3.0;
+      const rg = g.createRadialGradient(px, py, 0, px, py, rad);
+      rg.addColorStop(0, `rgba(240, 250, 255, ${bright.toFixed(2)})`);
+      rg.addColorStop(0.35, `rgba(96, 205, 255, ${(bright * 0.65).toFixed(2)})`);
+      rg.addColorStop(1, 'rgba(30, 120, 255, 0)');
+      g.fillStyle = rg;
+      g.beginPath();
+      g.arc(px, py, rad, 0, Math.PI * 2);
+      g.fill();
+    } else {
+      const sz = rand() > 0.8 ? 1.6 : 1.05;
+      const tint = rand();
+      g.fillStyle = tint < 0.25
+        ? `rgba(255, 235, 195, ${bright.toFixed(2)})`
+        : tint < 0.7
+          ? `rgba(175, 232, 255, ${bright.toFixed(2)})`
+          : `rgba(245, 250, 255, ${bright.toFixed(2)})`;
+      g.fillRect(px, py, sz, sz);
+    }
+  }
+  g.globalCompositeOperation = 'source-over';
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
-}
-
-// Subtle dark moon with crisp cyan crescent rim for Star track
-function buildStarMoon() {
-  const geo = new THREE.SphereGeometry(1, 36, 24);
-  const mat = new THREE.ShaderMaterial({
-    vertexShader: `
-      varying vec3 vNormal;
-      varying vec3 vViewDir;
-      varying vec3 vLocalPos;
-      void main() {
-        vLocalPos = position;
-        vec4 worldPos = modelMatrix * vec4(position, 1.0);
-        vNormal = normalize(mat3(modelMatrix) * normal);
-        vViewDir = normalize(cameraPosition - worldPos.xyz);
-        gl_Position = projectionMatrix * viewMatrix * worldPos;
-      }
-    `,
-    fragmentShader: `
-      precision highp float;
-      varying vec3 vNormal;
-      varying vec3 vViewDir;
-      varying vec3 vLocalPos;
-      void main() {
-        vec3 N = normalize(vNormal);
-        vec3 V = normalize(vViewDir);
-        vec3 keyDir = normalize(vec3(-0.70, 0.56, 0.44));
-        float ndl = max(0.0, dot(N, keyDir));
-        float ndv = clamp(dot(N, V), 0.0, 1.0);
-        float fres = 1.0 - ndv;
-        float rim = fres * fres * fres * fres;
-        float surf = 0.5 + 0.5 * sin(vLocalPos.x * 11.0 + vLocalPos.y * 7.0) * cos(vLocalPos.z * 9.0);
-        vec3 col = vec3(0.015, 0.03, 0.065) * (0.7 + 0.3 * surf);
-        col += vec3(0.16, 0.52, 0.78) * ndl * 0.48;
-        col += vec3(0.45, 0.88, 1.0) * rim * (0.35 + 1.15 * ndl);
-        gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(2200, 2900, -15800);
-  mesh.scale.setScalar(560);
-  mesh.visible = false;
-  return mesh;
 }
 
 function initRaceWebglBg(canvas) {
@@ -853,14 +855,28 @@ function initRaceWebglBg(canvas) {
           col += uRimColor * rim * cloudMask * (0.28 + 0.24 * dustRift);
           col += uVoidTint * wisps * (1.0 - cloudMask) * 0.14;
           if (uStarMode > 0.5) {
-            float billow = smoothstep(0.36, 0.82, f);
-            float billowEdge = (f - 0.52) / 0.036;
+            float r4 = max(0.0, 1.0 - abs(noise3(dir * 136.0 + q * 3.8) * 2.0 - 1.0));
+            float sharpRidge = (r1 * r1) * 0.34 + (r2 * r2 * r2) * 0.30 + (r3 * r3 * r3) * 0.22 + (r4 * r4 * r4) * 0.14;
+            float billow = smoothstep(0.30, 0.80, f * 0.62 + sharpRidge * 0.45);
+            float billowEdge = (f * 0.66 + sharpRidge * 0.34 - 0.52) / 0.018;
             float billowRim = exp(-(billowEdge * billowEdge));
-            float tealWave = smoothstep(0.42, 0.74, noise3(dir * 5.2 + q * 1.4));
-            col *= (0.72 + 0.75 * billow);
-            col += vec3(0.06, 0.54, 0.58) * wisps * cloudMask * tealWave * 0.52;
-            col += vec3(0.38, 0.88, 1.0) * billowRim * cloudMask * (0.45 + 0.45 * dustRift);
-            col *= 0.92;
+
+            // Crisp dark dust silhouettes with glowing cyan rim lighting (1:1 billowing clouds)
+            float dustField = noise3(dir * 11.0 + q * 1.9) * 0.55 + noise3(dir * 27.0 + q * 2.7) * 0.30 + noise3(dir * 64.0 + q * 3.4) * 0.15;
+            float darkBillow = smoothstep(0.46, 0.66, dustField);
+            float darkRimEdge = (dustField - 0.48) / 0.022;
+            float darkRim = exp(-(darkRimEdge * darkRimEdge)) * cloudMask;
+
+            float tealWave = smoothstep(0.42, 0.74, noise3(dir * 5.6 + q * 1.5));
+            float deepVoid = smoothstep(0.04, 0.24, lum);
+
+            vec3 starNeb = vec3(0.015, 0.12, 0.38) * cloudMask + vec3(0.02, 0.36, 0.78) * billow * cloudMask;
+            starNeb += vec3(0.03, 0.54, 0.56) * sharpRidge * cloudMask * tealWave * 0.78;
+            starNeb += vec3(0.24, 0.78, 1.0) * billowRim * cloudMask * (0.42 + 0.55 * dustRift);
+            starNeb += vec3(0.55, 0.92, 1.0) * darkRim * 0.52;
+            starNeb *= (1.0 - darkBillow * 0.82) * (0.28 + 0.72 * deepVoid);
+            col = mix(col * 0.22, starNeb, 0.88);
+            col += vec3(0.01, 0.03, 0.09) * (1.0 - cloudMask) * sharpRidge * 0.35;
           } else {
             col *= 0.55;
           }
@@ -870,11 +886,12 @@ function initRaceWebglBg(canvas) {
           float s1 = starLayer(dir, 145.0, 0.91 - 0.12 * dustMask);
           float s2 = starLayer(dir + vec3(0.37, 0.71, 0.19), 290.0, 0.90 - 0.16 * dustMask);
           float s3 = starLayer(dir + vec3(0.61, 0.13, 0.83), 460.0, 0.93 - 0.16 * dustMask);
+          float s4 = starLayer(dir + vec3(0.19, 0.53, 0.41), 720.0, 0.94 - 0.14 * dustMask);
           vec3 starCol1 = mix(vec3(0.85, 0.92, 1.0), vec3(1.0, 0.88, 0.82), hash31(floor(dir * 145.0)));
           vec3 starCol2 = mix(uRimColor * 0.75 + vec3(0.35), vec3(1.0, 0.94, 0.90), dustMask);
-          float starBoost = uStarMode > 0.5 ? 1.28 : 1.0;
-          col += starCol1 * s1 * 0.84 * starBoost;
-          col += starCol2 * (s2 * 0.64 + s3 * 0.48) * (0.45 + 0.78 * dustMask) * starBoost;
+          float starBoost = uStarMode > 0.5 ? 1.45 : 1.0;
+          col += starCol1 * s1 * 0.88 * starBoost;
+          col += starCol2 * (s2 * 0.68 + s3 * 0.52 + s4 * 0.38 * uStarMode) * (0.45 + 0.78 * dustMask) * starBoost;
 
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
@@ -918,8 +935,19 @@ function initRaceWebglBg(canvas) {
     starSecondaryGalaxyMesh.visible = false;
     scene.add(starSecondaryGalaxyMesh);
 
-    starMoonMesh = buildStarMoon();
-    scene.add(starMoonMesh);
+    const thirdGalGeo = new THREE.PlaneGeometry(8400, 8400);
+    const thirdGalMat = new THREE.MeshBasicMaterial({
+      map: cachedStarGalaxyTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    starThirdGalaxyMesh = new THREE.Mesh(thirdGalGeo, thirdGalMat);
+    starThirdGalaxyMesh.position.set(-11800, -1200, -4800);
+    starThirdGalaxyMesh.lookAt(0, 0, -6000);
+    starThirdGalaxyMesh.visible = false;
+    scene.add(starThirdGalaxyMesh);
 
     orbitNebulaGroup = buildOrbitNebulaGroup();
     orbitNebulaGroup.visible = false;
@@ -992,29 +1020,32 @@ function syncSkyDome(routeOverride = null) {
   heroGalaxyMesh.material.color.set(theme.galaxyTint);
   heroGalaxyMesh.material.needsUpdate = true;
   if (isStar) {
-    heroGalaxyMesh.position.set(-5400, 120, -14800);
-    heroGalaxyMesh.scale.set(1.12, 1.12, 1);
+    heroGalaxyMesh.position.set(-5600, 180, -14600);
+    heroGalaxyMesh.scale.set(1.22, 1.22, 1);
     heroGalaxyMesh.lookAt(0, 0, -6000);
-    heroGalaxyMesh.rotateZ(-0.24);
+    heroGalaxyMesh.rotateZ(-0.22);
     starSecondaryGalaxyMesh.visible = true;
-    starSecondaryGalaxyMesh.position.set(3400, -850, -14800);
-    starSecondaryGalaxyMesh.scale.set(0.98, 0.98, 1);
+    starSecondaryGalaxyMesh.position.set(3600, -780, -14800);
+    starSecondaryGalaxyMesh.scale.set(0.95, 0.95, 1);
     starSecondaryGalaxyMesh.lookAt(0, 0, -6000);
     starSecondaryGalaxyMesh.rotateZ(0.42);
-    starMoonMesh.visible = true;
+    starThirdGalaxyMesh.visible = true;
+    starThirdGalaxyMesh.position.set(-11800, -1200, -4800);
+    starThirdGalaxyMesh.lookAt(0, 0, -6000);
+    starThirdGalaxyMesh.rotateZ(0.32);
   } else {
     heroGalaxyMesh.position.set(9200, 3800, -11200);
     heroGalaxyMesh.scale.set(1, 1, 1);
     heroGalaxyMesh.lookAt(0, 0, 0);
     starSecondaryGalaxyMesh.visible = false;
-    starMoonMesh.visible = false;
+    starThirdGalaxyMesh.visible = false;
   }
 
   orbitNebulaGroup.visible = true;
   for (const sprite of orbitNebulaGroup.children) {
     const idx = sprite.userData.colorIdx || 0;
     sprite.material.color.set(theme.nebula[idx % theme.nebula.length]);
-    sprite.material.opacity = isStar ? 0.095 : 0.06;
+    sprite.material.opacity = isStar ? 0.032 : 0.06;
     const p = isOrbit ? sprite.userData.orbitPos : sprite.userData.linearPos;
     if (p) sprite.position.set(p[0], p[1], p[2]);
   }
