@@ -5,6 +5,7 @@ import { LANE, LEVEL } from '../data/constants.js';
 import { getPlanetBastionMesh } from '../data/planetBastionMesh.js';
 import { $ } from '../ui/dom.js';
 import { createRaceTrackLayer } from './raceTrackWebgl.js';
+import { createRaceShipsLayer } from './raceShipsWebgl.js';
 
 let renderer = null;
 let scene = null;
@@ -21,6 +22,7 @@ let orbitNebulaGroup = null;
 let orbitStarfield = null;
 let planetBastionMesh = null;
 let trackLayer = null;
+let shipsLayer = null;
 let rearCamera = null;
 let lastRearCapture = -1;
 let lastDomeKey = '';
@@ -762,6 +764,10 @@ function initRaceWebglBg(canvas) {
     trackLayer.root.visible = false;
     scene.add(trackLayer.root);
 
+    shipsLayer = createRaceShipsLayer();
+    shipsLayer.root.visible = false;
+    scene.add(shipsLayer.root);
+
     initialized = true;
     return true;
   } catch (err) {
@@ -916,14 +922,20 @@ export function renderWebglRaceBg() {
   }
 
   const placeTrackRelativeTo = (camWorldX, camWorldY, camWorldZ, localCamX, localCamY, localCamZ) => {
-    if (!trackLayer) return;
     const cosT = Math.cos(trackYaw);
     const sinT = Math.sin(trackYaw);
     const rx = localCamX * cosT + localCamZ * sinT;
     const rz = -localCamX * sinT + localCamZ * cosT;
-    trackLayer.root.visible = true;
-    trackLayer.root.rotation.y = trackYaw;
-    trackLayer.root.position.set(camWorldX - rx, camWorldY - localCamY, camWorldZ - rz);
+    if (trackLayer) {
+      trackLayer.root.visible = true;
+      trackLayer.root.rotation.y = trackYaw;
+      trackLayer.root.position.set(camWorldX - rx, camWorldY - localCamY, camWorldZ - rz);
+    }
+    if (shipsLayer) {
+      shipsLayer.root.visible = true;
+      shipsLayer.root.rotation.y = trackYaw;
+      shipsLayer.root.position.set(camWorldX - rx, camWorldY - localCamY, camWorldZ - rz);
+    }
   };
 
   const pr = renderer.getPixelRatio() || 1;
@@ -948,10 +960,9 @@ export function renderWebglRaceBg() {
       py + 0.55 - Math.sin(rearPitch),
       camZ - Math.cos(rearYaw) * Math.cos(rearPitch)
     );
-    if (trackLayer) {
-      placeTrackRelativeTo(camX, py + 0.55, camZ, px, py + 0.55, 1.9);
-      trackLayer.update(rearFocal * pr, true);
-    }
+    placeTrackRelativeTo(camX, py + 0.55, camZ, px, py + 0.55, 1.9);
+    if (trackLayer) trackLayer.update(rearFocal * pr, true);
+    if (shipsLayer) shipsLayer.update(true);
 
     renderer.setViewport(0, 0, rW, rH);
     renderer.setScissor(0, 0, rW, rH);
@@ -982,10 +993,9 @@ export function renderWebglRaceBg() {
   const localCamX = targetX + cDist * cPitchCos * cYawSin;
   const localCamY = targetY + cDist * cPitchSin;
   const localCamZ = -(2 - cDist * cPitchCos * cYawCos);
-  if (trackLayer) {
-    placeTrackRelativeTo(camX, camY, camZ, localCamX, localCamY, localCamZ);
-    trackLayer.update(focal * pr, false);
-  }
+  placeTrackRelativeTo(camX, camY, camZ, localCamX, localCamY, localCamZ);
+  if (trackLayer) trackLayer.update(focal * pr, false);
+  if (shipsLayer) shipsLayer.update(false);
 
   camera.aspect = W / Math.max(1, H);
   camera.fov = (2 * Math.atan(H / (2 * focal)) * 180) / Math.PI;
@@ -1000,6 +1010,7 @@ export function renderWebglRaceBg() {
 
   renderer.render(scene, camera);
   state.webglTrackActive = true;
+  state.webglShipsActive = true;
   return true;
 }
 

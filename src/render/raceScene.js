@@ -1697,12 +1697,14 @@ function drawRearMirror() {
     drawScatteredDebris();
     drawMeteors();
     drawTrails();
-    for (let i = 0; i < bots.length; i++) {
-      const b = bots[i];
-      if (b.destroyedAt != null) continue;
-      const dz = b.z - player.z;
-      if (Math.abs(dz) < 600) {
-        rivalShip(ringPoint(b.x * LANE, b.y * LEVEL, dz), i % 3, b.roll ?? 0, b.tilt ?? 0);
+    if (!state.webglShipsActive) {
+      for (let i = 0; i < bots.length; i++) {
+        const b = bots[i];
+        if (b.destroyedAt != null) continue;
+        const dz = b.z - player.z;
+        if (Math.abs(dz) < 600) {
+          rivalShip(ringPoint(b.x * LANE, b.y * LEVEL, dz), i % 3, b.roll ?? 0, b.tilt ?? 0);
+        }
       }
     }
     paint();
@@ -1847,7 +1849,7 @@ export function raceScene() {
       }
       continue;
     }
-    if (Math.abs(z) < 800) rivalShip(track(b.x * LANE, b.y * LEVEL, z), b.profileIndex ?? (i % 3), b.roll ?? 0, b.tilt ?? 0);
+    if (!state.webglShipsActive && Math.abs(z) < 800) rivalShip(track(b.x * LANE, b.y * LEVEL, z), b.profileIndex ?? (i % 3), b.roll ?? 0, b.tilt ?? 0);
   }
   const finishAge = phase === 'result' && finishFilm ? finishFilm.age : null;
   const swayAmount = finishAge === null ? 1 : clamp(1 - finishAge / 10, 0, 1);
@@ -1855,7 +1857,7 @@ export function raceScene() {
   if (phase !== 'wreck') {
     const roll = phase === 'race' ? state.shipRoll : 0;
     const tilt = phase === 'race' ? state.shipTilt : 0;
-    ship([px, py, 0], swayAmount, underLight, roll, tilt);
+    if (!state.webglShipsActive) ship([px, py, 0], swayAmount, underLight, roll, tilt);
   } else {
     for (const q of particles) {
       const t = elapsed;
