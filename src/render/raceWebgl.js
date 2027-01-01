@@ -734,7 +734,7 @@ function makeStarSpiralGalaxyTexture() {
   return tex;
 }
 
-// Midground high-detail sculpted cosmic cliffs, backlit dust cores, open star clusters & blue/gold diffraction stars
+// Midground 3D volumetric bump-lit cosmic cliffs, backlit dust pillars, open star clusters & diffraction stars
 function buildStarDetailGroup() {
   const group = new THREE.Group();
   let seed = 0x91c3e7a5;
@@ -743,125 +743,161 @@ function buildStarDetailGroup() {
     return seed / 4294967296;
   };
 
-  const make2D = (gSize) => {
-    const g = new Float32Array(gSize * gSize);
-    for (let i = 0; i < g.length; i++) g[i] = rand();
-    return (u, v) => {
-      const fx = (((u % 1) + 1) % 1) * gSize;
-      const fy = (((v % 1) + 1) % 1) * gSize;
-      const x0 = Math.floor(fx);
-      const y0 = Math.floor(fy);
-      const x1 = (x0 + 1) % gSize;
-      const y1 = (y0 + 1) % gSize;
-      const tx = fx - x0;
-      const ty = fy - y0;
-      const sx = tx * tx * (3 - 2 * tx);
-      const sy = ty * ty * (3 - 2 * ty);
-      const n00 = g[y0 * gSize + x0];
-      const n10 = g[y0 * gSize + x1];
-      const n01 = g[y1 * gSize + x0];
-      const n11 = g[y1 * gSize + x1];
-      return (n00 + (n10 - n00) * sx) + ((n01 + (n11 - n01) * sx) - (n00 + (n10 - n00) * sx)) * sy;
-    };
-  };
+  // Native-resolution 3D volumetric FBM cloud shader with finite-difference relief shading (zero blur, zero isolines)
+  const makeVolumetricCloudMat = (seedVec, mode, opacity, lightDir) => new THREE.ShaderMaterial({
+    uniforms: {
+      uSeed: { value: new THREE.Vector3(...seedVec) },
+      uMode: { value: mode }, // 0 = sculpted cyan cliff (IMG_0687), 1 = backlit dust core (IMG_0686), 2 = teal/gold ember cloud
+      uOpacity: { value: opacity },
+      uLightDir: { value: new THREE.Vector2(...lightDir) },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform vec3 uSeed;
+      uniform float uMode;
+      uniform float uOpacity;
+      uniform vec2 uLightDir;
+      varying vec2 vUv;
 
-  const makeCloudTex = (mode) => {
-    const size = 512;
-    const N = 24;
-    const nA = make2D(N);
-    const nB = make2D(N * 2);
-    const nC = make2D(N * 4);
-    const nD = make2D(N * 8);
-    const fbm = (u, v) => nA(u, v) * 0.44 + nB(u, v) * 0.28 + nC(u, v) * 0.18 + nD(u, v) * 0.10;
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
 
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    const g = c.getContext('2d');
-    const img = g.createImageData(size, size);
-    const d = img.data;
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
 
-    for (let py = 0; py < size; py++) {
-      const ny = (py / (size - 1)) * 2 - 1;
-      for (let px = 0; px < size; px++) {
-        const nx = (px / (size - 1)) * 2 - 1;
-        const r = Math.hypot(nx, ny);
-        if (r >= 1) continue;
-
-        const wx = fbm(nx * 0.9 + 0.3, ny * 0.9 + 0.7) - 0.5;
-        const wy = fbm(nx * 0.9 + 0.9, ny * 0.9 + 0.2) - 0.5;
-        const u = nx * 1.15 + wx * 0.62;
-        const v = ny * 1.15 + wy * 0.62;
-        const f1 = fbm(u + 0.5, v + 0.5);
-        const f2 = fbm(u * 2.6 + 0.2, v * 2.6 + 0.8);
-        const micro = nD(u * 5.2 + 0.1, v * 5.2 + 0.4);
-        const radial = Math.pow(clamp(1 - r, 0, 1), 1.65);
-
-        const idx = (py * size + px) * 4;
-        if (mode === 'cliff') {
-          // IMG_0687 style: sculpted ionization cliff edge with deep sapphire gas & warm rose-gold ember pocket
-          const curve = nx * 0.85 - ny * 0.32 + (f1 - 0.5) * 0.92 + (f2 - 0.5) * 0.38 + (micro - 0.5) * 0.14;
-          const cliffBody = smooth((curve + 0.08) * 3.4) * radial;
-          const ionFront = Math.exp(-Math.pow((curve - 0.04) / 0.065, 2)) * radial * (0.55 + 0.55 * micro);
-          const emberMask = Math.exp(-Math.pow(Math.hypot(nx - 0.05, ny - 0.32) / 0.34, 2)) * cliffBody;
-          const alpha = clamp((cliffBody * 0.82 + ionFront * 0.95) * 230, 0, 255);
-          d[idx] = clamp(12 + cliffBody * 28 + ionFront * 175 + emberMask * 110, 0, 255);
-          d[idx + 1] = clamp(42 + cliffBody * 118 + ionFront * 230 + emberMask * 52, 0, 255);
-          d[idx + 2] = clamp(98 + cliffBody * 195 + ionFront * 255 + emberMask * 24, 0, 255);
-          d[idx + 3] = alpha;
-        } else if (mode === 'backlit') {
-          // IMG_0686 style: luminous ice-white/cyan core veiled by semi-translucent dark-sapphire dust tendrils
-          const coreGlow = Math.exp(-r * 2.8) * 1.15 + Math.exp(-r * 1.5) * 0.45;
-          const dustVeil = smooth((f1 * 0.62 + f2 * 0.38 - 0.42) * 3.2) * (0.55 + 0.45 * micro);
-          const litEdge = Math.exp(-Math.pow((f1 * 0.62 + f2 * 0.38 - 0.43) / 0.055, 2)) * radial;
-          const netGlow = coreGlow * (1 - dustVeil * 0.72) * radial;
-          d[idx] = clamp(netGlow * 175 + litEdge * 95 + dustVeil * 8, 0, 255);
-          d[idx + 1] = clamp(netGlow * 232 + litEdge * 185 + dustVeil * 26, 0, 255);
-          d[idx + 2] = clamp(netGlow * 255 + litEdge * 235 + dustVeil * 68, 0, 255);
-          d[idx + 3] = clamp((netGlow * 0.92 + dustVeil * radial * 0.72 + litEdge * 0.65) * 235, 0, 255);
-        } else {
-          // IMG_0684 style: soft sapphire starlight haze for dense open star cluster
-          const haze = clamp((f1 * 0.65 + f2 * 0.35 - 0.22) * 1.35, 0, 1) * Math.pow(clamp(1 - r, 0, 1), 1.9);
-          d[idx] = clamp(haze * 28, 0, 255);
-          d[idx + 1] = clamp(haze * 95, 0, 255);
-          d[idx + 2] = clamp(haze * 215, 0, 255);
-          d[idx + 3] = clamp(haze * 145, 0, 255);
+      float fbm5(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for (int i = 0; i < 5; i++) {
+          v += a * noise2(p);
+          p = rot * p * 2.04 + vec2(17.1, 31.7);
+          a *= 0.5;
         }
+        return v;
       }
-    }
-    g.putImageData(img, 0, 0);
 
-    // Embedded resolved pinpoint stars & warm-gold / ice-blue embers
-    g.globalCompositeOperation = 'lighter';
-    const starCount = mode === 'cluster' ? 680 : mode === 'cliff' ? 240 : 280;
-    for (let i = 0; i < starCount; i++) {
-      const a = rand() * TAU;
-      const rr = Math.pow(rand(), mode === 'cluster' ? 0.62 : 0.75) * 0.86;
-      const px = (0.5 + 0.5 * rr * Math.cos(a)) * size;
-      const py = (0.5 + 0.5 * rr * Math.sin(a)) * size;
-      const fade = clamp(1 - rr, 0, 1);
-      const b = (0.35 + 0.65 * rand()) * (0.28 + 0.72 * fade);
-      const tint = rand();
-      if (mode === 'cliff' && tint < 0.35 && py > size * 0.45) {
-        g.fillStyle = `rgba(255, 195, 155, ${b.toFixed(2)})`;
-      } else if (tint < 0.24) {
-        g.fillStyle = `rgba(255, 232, 185, ${b.toFixed(2)})`;
-      } else if (tint < 0.68) {
-        g.fillStyle = `rgba(165, 225, 255, ${b.toFixed(2)})`;
-      } else {
-        g.fillStyle = `rgba(248, 252, 255, ${b.toFixed(2)})`;
+      float cloudHeight(vec2 uv) {
+        vec2 p = (uv - 0.5) * 4.2 + uSeed.xy;
+        vec2 w = vec2(fbm5(p + vec2(1.7, 9.2)), fbm5(p + vec2(8.3, 2.8)));
+        float base = fbm5(p * 1.4 + w * 1.8);
+        float billow = fbm5(p * 3.8 + w * 2.6);
+        float fine = noise2(p * 16.0 + w * 5.0) * 0.6 + noise2(p * 34.0 + w * 8.0) * 0.4;
+        return base * 0.58 + billow * 0.28 + fine * 0.14;
       }
-      const sz = rand() > 0.86 ? 1.8 : 1.15;
-      g.fillRect(px, py, sz, sz);
-    }
-    g.globalCompositeOperation = 'source-over';
 
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    return tex;
-  };
+      void main() {
+        vec2 d = (vUv - 0.5) * 2.0;
+        float r = length(d);
+        if (r >= 1.0) discard;
 
+        float radial = smoothstep(1.0, 0.30, r);
+        radial = radial * (0.65 + 0.35 * radial);
+
+        float hC = cloudHeight(vUv);
+        float eps = 0.008;
+        float hX = cloudHeight(vUv + vec2(eps, 0.0));
+        float hY = cloudHeight(vUv + vec2(0.0, eps));
+        vec2 grad = vec2(hX - hC, hY - hC) / eps;
+
+        // Smooth 3D volumetric relief normal facing lightDir (never flat-clamped)
+        vec3 N = normalize(vec3(-grad.x * 2.2, -grad.y * 2.2, 1.0));
+        vec3 L = normalize(vec3(uLightDir.x, uLightDir.y, 0.42));
+        float ndl = max(0.0, dot(N, L));
+        float rim = pow(clamp(1.0 - max(0.0, N.z), 0.0, 1.0), 1.4) * (0.25 + 0.75 * ndl);
+
+        // Organic ruffled ionization front along the sculpted cloud cliff (IMG_0687 / IMG_0686)
+        float fineTurb = noise2(vUv * 38.0 + uSeed.xy) * 0.5 + noise2(vUv * 82.0 + uSeed.xy) * 0.5;
+        float ionFront = smoothstep(0.36, 0.48, hC) * (1.0 - smoothstep(0.50, 0.64, hC)) * (0.45 + 0.75 * fineTurb);
+        float density = smoothstep(0.34, 0.64, hC) * radial;
+        if (density < 0.01) discard;
+
+        vec3 col;
+        if (uMode < 0.5) {
+          // IMG_0687: Deep sapphire dust folds + luminous electric-cyan ionization cliff
+          vec3 shadowCol = vec3(0.005, 0.018, 0.062);
+          vec3 midCol = vec3(0.03, 0.30, 0.84);
+          vec3 litCol = vec3(0.42, 1.18, 1.92);
+          col = mix(shadowCol, midCol, smoothstep(0.18, 0.68, ndl));
+          col = mix(col, litCol, smoothstep(0.55, 0.94, ndl) * 0.72 + rim * 0.68);
+          col += vec3(0.32, 1.05, 1.65) * ionFront * 0.55;
+          float ember = exp(-dot(d - vec2(0.08, -0.22), d - vec2(0.08, -0.22)) * 7.0) * (1.0 - ndl * 0.4);
+          col += vec3(0.85, 0.42, 0.32) * ember * 0.22;
+        } else if (uMode < 1.5) {
+          // IMG_0686: Backlit luminous ice-cyan core behind sculpted dark sapphire dust
+          float core = exp(-r * 2.0) * 1.35;
+          vec3 dustShadow = vec3(0.004, 0.015, 0.055);
+          vec3 dustLit = vec3(0.35, 0.98, 1.65);
+          vec3 dustCol = mix(dustShadow, dustLit, smoothstep(0.25, 0.84, ndl) * 0.78 + rim * 0.72);
+          dustCol += vec3(0.28, 0.92, 1.55) * ionFront * 0.48;
+          col = mix(vec3(0.55, 1.25, 1.85) * core, dustCol, smoothstep(0.38, 0.64, hC));
+          col += vec3(0.48, 1.15, 1.75) * core * (1.0 - density) * 0.55;
+        } else {
+          // Teal/emerald cosmic gas ridge
+          vec3 shadowCol = vec3(0.004, 0.020, 0.058);
+          vec3 midCol = vec3(0.02, 0.42, 0.58);
+          vec3 litCol = vec3(0.32, 1.12, 1.35);
+          col = mix(shadowCol, midCol, smoothstep(0.18, 0.68, ndl));
+          col = mix(col, litCol, smoothstep(0.54, 0.92, ndl) * 0.72 + rim * 0.68);
+          col += vec3(0.22, 0.98, 1.20) * ionFront * 0.48;
+        }
+
+        float alpha = clamp(density * uOpacity, 0.0, 0.86);
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+
+  // Midground 3D volumetric cloud slabs framing the perimeter without obscuring galaxies or track center
+  const cloudPlacements = [
+    // Forward perimeter framing (z = -9600..-10400)
+    { pos: [2150, -960, -9600], size: [2500, 1950], rot: [0.10, -0.32, -0.22], seed: [1.2, 3.4, 0], mode: 0, op: 0.80, light: [-0.85, 0.75] },
+    { pos: [-2150, -940, -9800], size: [2500, 1900], rot: [0.08, 0.34, 0.20], seed: [5.7, 2.1, 0], mode: 2, op: 0.76, light: [0.85, 0.65] },
+    { pos: [340, 1180, -10400], size: [2700, 1850], rot: [0.18, -0.08, 0.12], seed: [8.4, 6.2, 0], mode: 1, op: 0.78, light: [0.2, -0.85] },
+    { pos: [-1950, 1080, -10000], size: [2300, 1800], rot: [0.15, 0.24, -0.16], seed: [3.1, 9.5, 0], mode: 0, op: 0.74, light: [0.75, -0.55] },
+    // Mid-track & side-banking landmarks (visible when turning/flying along corridor)
+    { pos: [-2700, 260, -5600], size: [2700, 2100], rot: [0.05, 1.15, 0.15], seed: [11.3, 4.7, 0], mode: 0, op: 0.80, light: [0.65, 0.75] },
+    { pos: [2800, -300, -5200], size: [2700, 2100], rot: [-0.08, -1.12, -0.18], seed: [14.8, 7.3, 0], mode: 1, op: 0.78, light: [-0.75, 0.65] },
+    { pos: [-2600, -520, -1400], size: [2600, 2000], rot: [0.10, 1.25, -0.12], seed: [19.2, 1.8, 0], mode: 2, op: 0.78, light: [0.85, 0.55] },
+    { pos: [2700, 480, 1600], size: [2700, 2050], rot: [-0.06, -1.20, 0.20], seed: [22.5, 5.4, 0], mode: 0, op: 0.78, light: [-0.65, 0.75] },
+    { pos: [-2300, 820, 3800], size: [2500, 1950], rot: [0.15, 0.85, 0.10], seed: [27.1, 8.9, 0], mode: 1, op: 0.76, light: [0.55, -0.65] },
+  ];
+
+  for (const c of cloudPlacements) {
+    const geo = new THREE.PlaneGeometry(c.size[0], c.size[1]);
+    const mat = makeVolumetricCloudMat(c.seed, c.mode, c.op, c.light);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...c.pos);
+    mesh.rotation.set(...c.rot);
+    mesh.renderOrder = 2;
+    group.add(mesh);
+  }
+
+  // Dense open star-cluster haze + crisp 4-point diffraction hero stars (IMG_0684)
   const makeDiffractionStarTex = () => {
     const s = 128;
     const c = document.createElement('canvas');
@@ -870,15 +906,15 @@ function buildStarDetailGroup() {
     const g = c.getContext('2d');
     const rg = g.createRadialGradient(64, 64, 0, 64, 64, 56);
     rg.addColorStop(0, 'rgba(255,255,255,1)');
-    rg.addColorStop(0.14, 'rgba(215,244,255,0.92)');
-    rg.addColorStop(0.36, 'rgba(96,195,255,0.34)');
+    rg.addColorStop(0.18, 'rgba(220,246,255,0.96)');
+    rg.addColorStop(0.42, 'rgba(96,195,255,0.42)');
     rg.addColorStop(1, 'rgba(14,165,233,0)');
     g.fillStyle = rg;
     g.fillRect(0, 0, s, s);
-    for (const [w, h] of [[118, 2.2], [2.2, 118]]) {
+    for (const [w, h] of [[124, 3.2], [3.2, 124]]) {
       const lg = g.createLinearGradient(64 - w / 2, 64 - h / 2, 64 + w / 2, 64 + h / 2);
       lg.addColorStop(0, 'rgba(255,255,255,0)');
-      lg.addColorStop(0.5, 'rgba(255,255,255,0.96)');
+      lg.addColorStop(0.5, 'rgba(255,255,255,1)');
       lg.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = lg;
       g.fillRect(64 - w / 2, 64 - h / 2, w, h);
@@ -888,95 +924,14 @@ function buildStarDetailGroup() {
     tex.needsUpdate = true;
     return tex;
   };
-
-  const cliffTexA = makeCloudTex('cliff');
-  const cliffTexB = makeCloudTex('cliff');
-  const backlitTexA = makeCloudTex('backlit');
-  const backlitTexB = makeCloudTex('backlit');
-  const clusterTexA = makeCloudTex('cluster');
-  const clusterTexB = makeCloudTex('cluster');
   const diffStarTex = makeDiffractionStarTex();
 
-  // 1. IMG_0687 style: Sculpted ionization shock-front cliffs around the track
-  const cliffSpecs = [
-    [3200, -1100, -10400, 4600, 0.78, -0.22],
-    [-4400, -1550, -10800, 4400, 0.72, 0.28],
-    [5600, 950, -7600, 4600, 0.70, 0.15],
-    [-5800, 850, -6800, 4600, 0.70, -0.18],
-    [4800, -1100, -1800, 4400, 0.72, -0.30],
-    [-5100, -1050, 1200, 4400, 0.70, 0.25],
-  ];
-  cliffSpecs.forEach(([x, y, z, scale, op, rot], idx) => {
-    const mat = new THREE.SpriteMaterial({
-      map: idx % 2 === 0 ? cliffTexA : cliffTexB,
-      transparent: true,
-      opacity: op,
-      depthWrite: false,
-      fog: false,
-      rotation: rot,
-    });
-    const sp = new THREE.Sprite(mat);
-    sp.position.set(x, y, z);
-    sp.scale.set(scale * 1.15, scale * 1.35, 1);
-    group.add(sp);
-  });
-
-  // 2. IMG_0686 style: Backlit luminous nebula cores veiled by dark dust tendrils
-  const backlitSpecs = [
-    [1100, 1850, -11600, 4800, 0.62],
-    [-2300, -1100, -9800, 4000, 0.48],
-    [-4600, 650, -4200, 4500, 0.56],
-    [4700, -350, 2600, 4400, 0.54],
-  ];
-  backlitSpecs.forEach(([x, y, z, scale, op], idx) => {
-    const mat = new THREE.SpriteMaterial({
-      map: idx % 2 === 0 ? backlitTexA : backlitTexB,
-      transparent: true,
-      opacity: op,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-      rotation: (rand() - 0.5) * 0.8,
-    });
-    const sp = new THREE.Sprite(mat);
-    sp.position.set(x, y, z);
-    sp.scale.set(scale * 1.2, scale, 1);
-    group.add(sp);
-  });
-
-  // 3. IMG_0684 style: Dense open star-cluster clouds with hundreds of resolved stars
-  const clusterSpecs = [
-    [-2400, 1450, -9600, 3800, 0.88],
-    [2500, 1100, -9800, 3600, 0.86],
-    [-1200, -1450, -9200, 3400, 0.80],
-    [4100, 1600, -5200, 3800, 0.84],
-    [-4200, -800, -2600, 3800, 0.84],
-    [2200, 1800, 2800, 3800, 0.82],
-  ];
-  clusterSpecs.forEach(([x, y, z, scale, op], idx) => {
-    const mat = new THREE.SpriteMaterial({
-      map: idx % 2 === 0 ? clusterTexA : clusterTexB,
-      transparent: true,
-      opacity: op,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-      rotation: rand() * TAU,
-    });
-    const sp = new THREE.Sprite(mat);
-    sp.position.set(x, y, z);
-    sp.scale.set(scale * 1.2, scale, 1);
-    group.add(sp);
-  });
-
-  // 4. Crisp 4-point diffraction hero stars (both icy-blue and warm-gold like IMG_0684)
   const heroStarCoords = [
-    [-3400, 1750, -9200, 440, '#cceeff'], [1650, 2150, -10400, 500, '#e0f4ff'],
-    [-1350, 1150, -8800, 360, '#ffe3a8'], [2950, 820, -9500, 400, '#cceeff'],
-    [-4700, -450, -8400, 420, '#ffe3a8'], [4900, 1450, -7800, 440, '#d8f3ff'],
-    [-5500, 1250, -4200, 480, '#cceeff'], [5300, -820, -3600, 430, '#ffe3a8'],
-    [-4100, -1100, 800, 390, '#d8f3ff'], [4500, 1300, 2200, 440, '#cceeff'],
-    [-2300, 1900, 3800, 410, '#ffe3a8'], [1850, -1400, 4400, 370, '#d8f3ff'],
+    [-1150, 720, -8400, 380, '#cceeff'], [950, 820, -8800, 420, '#e0f4ff'],
+    [-680, 460, -8100, 320, '#ffe3a8'], [1380, -480, -8500, 350, '#cceeff'],
+    [-1450, -520, -8200, 360, '#ffe3a8'], [1850, 650, -7800, 370, '#d8f3ff'],
+    [-2600, 650, -4600, 410, '#cceeff'], [2500, -420, -4200, 360, '#ffe3a8'],
+    [-2400, -650, 800, 350, '#d8f3ff'], [2500, 750, 2200, 380, '#cceeff'],
   ];
   for (const [x, y, z, sc, tint] of heroStarCoords) {
     const mat = new THREE.SpriteMaterial({
@@ -994,24 +949,39 @@ function buildStarDetailGroup() {
     group.add(sp);
   }
 
-  // 5. Midground 3D star-cluster points for parallax depth along the Star corridor
-  const pCount = 680;
+  // Tightly clustered 3D midground stars (960 crisp stars grouped into open clusters + corridor parallax)
+  const pCount = 960;
   const pPos = new Float32Array(pCount * 3);
   const pCol = new Float32Array(pCount * 3);
   const pSz = new Float32Array(pCount);
   const pPh = new Float32Array(pCount);
   const pSp = new Float32Array(pCount);
+  const clusterCenters = [
+    [-2100, 1100, -8800], [2100, 750, -8900], [-2800, -900, -8500],
+    [2500, -850, -8400], [-3200, 300, -5200], [3200, -300, -4800],
+  ];
   for (let i = 0; i < pCount; i++) {
-    const a = rand() * TAU;
-    const rad = 2800 + rand() * 6800;
-    pPos[i * 3] = rad * Math.cos(a);
-    pPos[i * 3 + 1] = rad * Math.sin(a) * 0.72;
-    pPos[i * 3 + 2] = -13000 + rand() * 19000;
-    pSz[i] = rand() > 0.9 ? 46 + rand() * 22 : 20 + rand() * 18;
+    if (i < 420) {
+      const c = clusterCenters[i % clusterCenters.length];
+      const u = rand() * TAU;
+      const v = Math.acos(2 * rand() - 1);
+      const rr = Math.pow(rand(), 0.7) * 950;
+      pPos[i * 3] = c[0] + rr * Math.sin(v) * Math.cos(u);
+      pPos[i * 3 + 1] = c[1] + rr * Math.sin(v) * Math.sin(u);
+      pPos[i * 3 + 2] = c[2] + rr * Math.cos(v);
+      pSz[i] = rand() > 0.88 ? 42 + rand() * 18 : 18 + rand() * 14;
+    } else {
+      const a = rand() * TAU;
+      const rad = 1800 + rand() * 5200;
+      pPos[i * 3] = rad * Math.cos(a);
+      pPos[i * 3 + 1] = rad * Math.sin(a) * 0.72;
+      pPos[i * 3 + 2] = -11500 + rand() * 17000;
+      pSz[i] = rand() > 0.9 ? 44 + rand() * 20 : 18 + rand() * 16;
+    }
     pPh[i] = rand() * TAU;
     pSp[i] = 1.4 + rand() * 2.2;
     const t = rand();
-    if (t < 0.24) {
+    if (t < 0.25) {
       pCol[i * 3] = 1.0; pCol[i * 3 + 1] = 0.88; pCol[i * 3 + 2] = 0.72;
     } else if (t < 0.68) {
       pCol[i * 3] = 0.68; pCol[i * 3 + 1] = 0.90; pCol[i * 3 + 2] = 1.0;
@@ -1390,6 +1360,7 @@ function syncSkyDome(routeOverride = null) {
   }
 
   orbitStarfield.visible = true;
+  if (starDetailGroup) starDetailGroup.visible = isStar;
   planetBastionMesh.visible = isOrbit;
 }
 
