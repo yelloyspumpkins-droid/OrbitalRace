@@ -148,7 +148,7 @@ function makeOrbitCubeTexture(route = 'orbit') {
         const ion = fbm3(dx * 1.15 + 3.6, dy * 1.15 + 9.2, dz * 1.15 + 4.4);
 
         const latBand = route === 'star'
-          ? 0.36 + 0.64 * Math.exp(-Math.pow((dy * 0.82 - dx * 0.57) / 0.64, 2))
+          ? 0.65 + 0.35 * Math.exp(-Math.pow((dy * 0.82 - dx * 0.57) / 0.88, 2))
           : 0.40 + 0.60 * Math.exp(-Math.pow(dy / 0.68, 2));
         const cloud = smooth((base - 0.28) * (route === 'star' ? 1.85 : 1.95)) * latBand;
         const filament = Math.pow(clamp(ridge, 0, 1), route === 'star' ? 2.2 : 3.4) * cloud;
@@ -648,13 +648,16 @@ function makeStarSpiralGalaxyTexture() {
     const ny = (py / (size - 1)) * 2 - 1;
     for (let px = 0; px < size; px++) {
       const nx = (px / (size - 1)) * 2 - 1;
+      const radialR = Math.hypot(nx, ny);
+      if (radialR >= 0.94) continue;
       const rx = nx * cosT + ny * sinT;
       const ry = (ny * cosT - nx * sinT) * tiltY;
       const r = Math.hypot(rx, ry);
-      if (r >= 1) continue;
+      if (r >= 0.92) continue;
 
       const ang = Math.atan2(ry, rx);
-      const env = Math.pow(clamp(1 - r, 0, 1), 1.65);
+      const edgeFade = smooth(clamp((0.92 - radialR) / 0.40, 0, 1));
+      const env = Math.pow(clamp(1 - r / 0.92, 0, 1), 2.35) * edgeFade;
       const turb = fbm2(rx * 1.8 + 0.3, ry * 1.8 + 0.8);
       const fine = fbm2(rx * 5.8 + 0.1, ry * 5.8 + 0.6);
       const micro = nD(rx * 11.4 + 0.4, ry * 11.4 + 0.2);
@@ -674,7 +677,7 @@ function makeStarSpiralGalaxyTexture() {
       const red = clamp(core * 255 + armDensity * 38 + cluster * 125, 0, 255);
       const green = clamp(core * 218 + armDensity * 145 + cluster * 200, 0, 255);
       const blue = clamp(core * 155 + armDensity * 248 + cluster * 255, 0, 255);
-      const alpha = clamp((core * 1.15 + armDensity * 1.05 + env * 0.06) * 255, 0, 255);
+      const alpha = clamp((core * 1.15 + armDensity * 1.05 + env * 0.04) * edgeFade * 255, 0, 255);
 
       const idx = (py * size + px) * 4;
       d[idx] = red;
@@ -685,25 +688,27 @@ function makeStarSpiralGalaxyTexture() {
   }
   g.putImageData(img, 0, 0);
 
-  // Draw 7,500 crisp pinpoint stars & bright OB star-clusters along the spiral arms
+  // Draw 9,500 crisp pinpoint stars that dissolve the outer spiral arms smoothly into deep space
   g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 7500; i++) {
+  for (let i = 0; i < 9500; i++) {
     const u = rand();
-    const r = 0.05 + Math.pow(u, 0.72) * 0.88;
+    const r = 0.04 + Math.pow(u, 0.76) * 1.04;
     const armIdx = i % 2;
     const logR = Math.log(r + 0.042);
-    const spread = (rand() - 0.5) * (0.28 + r * 0.45);
+    const spread = (rand() - 0.5) * (0.24 + Math.pow(r, 1.75) * 1.95);
     const ang = armIdx * Math.PI + 3.3 * logR + spread;
-    const rx = r * Math.cos(ang);
-    const ry = (r * Math.sin(ang)) / tiltY;
+    const rx = r * Math.cos(ang) + (r > 0.55 ? (rand() - 0.5) * (r - 0.55) * 0.45 : 0);
+    const ry = (r * Math.sin(ang)) / tiltY + (r > 0.55 ? (rand() - 0.5) * (r - 0.55) * 0.35 : 0);
     const nx = rx * cosT - ry * sinT;
     const ny = rx * sinT + ry * cosT;
+    const radialN = Math.hypot(nx, ny);
+    if (radialN >= 0.96) continue;
     const px = (nx * 0.5 + 0.5) * size;
     const py = (ny * 0.5 + 0.5) * size;
     if (px < 2 || px >= size - 2 || py < 2 || py >= size - 2) continue;
 
-    const fade = clamp(1 - r, 0, 1);
-    const bright = (0.35 + 0.65 * rand()) * (0.3 + 0.7 * fade);
+    const fade = Math.pow(clamp(1 - r / 1.12, 0, 1), 1.3) * smooth(clamp((0.96 - radialN) / 0.25, 0, 1));
+    const bright = (0.30 + 0.70 * rand()) * (0.18 + 0.82 * fade);
     const isHero = rand() > 0.965;
     if (isHero) {
       const rad = 2.4 + rand() * 3.0;
@@ -884,7 +889,8 @@ function buildStarDetailGroup() {
     const mat = makeVolumetricCloudMat(c.seed, c.mode, c.op, c.light);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(...c.pos);
-    mesh.rotation.set(...c.rot);
+    mesh.lookAt(0, 0, 0);
+    mesh.rotateZ(c.rot[2] || 0);
     mesh.renderOrder = 2;
     group.add(mesh);
   }
@@ -1324,17 +1330,21 @@ function syncSkyDome(routeOverride = null) {
   heroGalaxyMesh.material.color.set(theme.galaxyTint);
   heroGalaxyMesh.material.needsUpdate = true;
   if (isStar) {
-    heroGalaxyMesh.position.set(-5600, 180, -14600);
-    heroGalaxyMesh.scale.set(1.22, 1.22, 1);
+    heroGalaxyMesh.position.set(-4200, 680, -16200);
+    heroGalaxyMesh.scale.set(1.06, 1.06, 1);
+    heroGalaxyMesh.material.opacity = 0.94;
     heroGalaxyMesh.lookAt(0, 0, -6000);
     heroGalaxyMesh.rotateZ(-0.22);
     starSecondaryGalaxyMesh.visible = true;
-    starSecondaryGalaxyMesh.position.set(4200, -450, -14800);
-    starSecondaryGalaxyMesh.scale.set(0.88, 0.88, 1);
+    starSecondaryGalaxyMesh.position.set(5200, -1350, -19200);
+    starSecondaryGalaxyMesh.scale.set(0.76, 0.76, 1);
+    starSecondaryGalaxyMesh.material.opacity = 0.68;
     starSecondaryGalaxyMesh.lookAt(0, 0, -6000);
     starSecondaryGalaxyMesh.rotateZ(0.42);
     starThirdGalaxyMesh.visible = true;
-    starThirdGalaxyMesh.position.set(-11800, -1200, -4800);
+    starThirdGalaxyMesh.position.set(-10800, 1400, -12500);
+    starThirdGalaxyMesh.scale.set(0.80, 0.80, 1);
+    starThirdGalaxyMesh.material.opacity = 0.62;
     starThirdGalaxyMesh.lookAt(0, 0, -6000);
     starThirdGalaxyMesh.rotateZ(0.32);
   } else {
