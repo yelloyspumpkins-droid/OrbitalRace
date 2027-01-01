@@ -539,9 +539,27 @@ const RIVAL_TRAIL_COLORS = [
   { glow: '44,220,142', core: '165,255,214' },
 ];
 
+function getShipOutlets(bayId) {
+  if (bayId === 'beta-1') return [[-0.72, 0.22, -2.55], [0.72, 0.22, -2.55]];
+  if (bayId === 'alpha-2') return [[-0.52, 0.24, -2.55], [0.52, 0.24, -2.55]];
+  if (bayId === 'alpha-3') return [[-0.72, 0.16, -2.55], [0.72, 0.16, -2.55]];
+  return hullOutlets;
+}
+
+function rotateOutlet(out, roll, tilt) {
+  if (!roll && !tilt) return out;
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  const ct = Math.cos(tilt), st = Math.sin(tilt);
+  const x1 = out[0] * cr - out[1] * sr;
+  const y1 = out[0] * sr + out[1] * cr;
+  const z1 = out[2];
+  return [x1, y1 * ct - z1 * st, y1 * st + z1 * ct];
+}
+
 export function drawTrails() {
-  const { ctx, player, bots, race, trails, focal } = state;
+  const { ctx, player, bots, race, trails, focal, phase } = state;
   const skin = equippedShipSkin();
+  const playerOutlets = getShipOutlets(laintWallet.activeBay || 'alpha-1');
   ctx.save();
   ctx.lineCap = 'round';
   ctx.globalCompositeOperation = 'lighter';
@@ -552,10 +570,13 @@ export function drawTrails() {
     const rivalTrail = i === 0 ? null : RIVAL_TRAIL_COLORS[((v.profileIndex ?? (i - 1)) % 3 + 3) % 3];
     const glowCol = i === 0 ? skin.trailGlow || '34,235,213' : rivalTrail.glow;
     const coreCol = i === 0 ? skin.trailCore || '134,255,240' : rivalTrail.core;
+    const roll = i === 0 ? (phase === 'race' ? state.shipRoll || 0 : 0) : (v.roll || 0);
+    const tilt = i === 0 ? (phase === 'race' ? state.shipTilt || 0 : 0) : (v.tilt || 0);
     for (const side of [-1, 1]) {
       let prev;
+      const baseNozzle = i ? [side * 1.31, 0.1, -2.51] : playerOutlets[side < 0 ? 0 : 1];
+      const nozzle = rotateOutlet(baseNozzle, roll, tilt);
       for (const [x, y, z, time] of samples) {
-        const nozzle = i ? [side * 1.31, 0.1, -2.51] : hullOutlets[side < 0 ? 0 : 1];
         const p = project(ringPoint(x + nozzle[0], y + nozzle[1], z - player.z + nozzle[2]));
         if (p && prev) {
           const opacity = clamp(1 - (race.time - time) / 0.53, 0, 1);
@@ -1197,8 +1218,11 @@ function drawEngineBloom(px, py) {
   const pulse = (state.overheated ? 0.75 + 0.25 * Math.sin(clock * 64) : 0.9 + 0.1 * Math.sin(clock * 38));
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  for (const out of hullOutlets) {
-    const p = project([px + out[0], py + out[1], out[2] - 0.18]);
+  const roll = state.phase === 'race' ? state.shipRoll || 0 : 0;
+  const tilt = state.phase === 'race' ? state.shipTilt || 0 : 0;
+  for (const baseOut of getShipOutlets(laintWallet.activeBay || 'alpha-1')) {
+    const out = rotateOutlet(baseOut, roll, tilt);
+    const p = project([px + out[0], py + out[1], out[2] - 0.14]);
     if (!p || isOccluded(p[0], p[1], p[2], 0.18)) continue;
     const rad = clamp((focal * 0.72 * speedFrac * boost * pulse) / Math.max(p[2], 1.5), 10, 96);
     const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], rad);
@@ -1789,7 +1813,7 @@ export function raceScene() {
     drawLaneLamps();
   }
   if (race.kind === 'fork') drawForkSigns();
-  if (race.kind === 'highway' || race.kind === 'fork') {
+  if (!state.webglTrackActive && (race.kind === 'highway' || race.kind === 'fork')) {
     const RING_STEP = 450;
     const firstRing = Math.max(1, Math.ceil((player.z - 60) / RING_STEP));
     const lastRing = Math.floor((player.z + 800) / RING_STEP);

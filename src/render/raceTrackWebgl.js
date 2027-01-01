@@ -4,6 +4,7 @@ import { state } from '../core/state.js';
 import { LANE, LEVEL, FORK_AT, GUARD_RADIUS, GUARD_AXIS_Y } from '../data/constants.js';
 import { forkOffset, duelOffset, starOffset } from '../game/physics.js';
 import { MARKET_PARTS_DATA } from '../data/marketMesh.js';
+import { getRingMesh } from '../data/ringMesh.js';
 
 const MARKET_SHOPS = [
   { id: 'repair', label: 'Ремонтный отсек · Состояние лайнлида', center: [-82, 42, 24], size: [60, 56, 56] },
@@ -816,6 +817,196 @@ export function createRaceTrackLayer() {
     } else if (marketGroup) {
       marketGroup.visible = false;
     }
+
+    // --- D. 3D Start/Finish Gate & Star Checkpoint Arches (depth-tested) ---
+    const dzGate = (player.z < race.length / 2 ? 0 : race.length) - player.z;
+    if (Math.abs(dzGate) <= 800) {
+      const gg = ensureGateGroup();
+      const gp = trackPoint(0, 0, dzGate);
+      const gpAhead = trackPoint(0, 0, dzGate + 6);
+      gg.position.set(gp[0], gp[1], -gp[2]);
+      gg.rotation.y = -Math.atan2(gpAhead[0] - gp[0], gpAhead[2] - gp[2]);
+      gg.visible = true;
+    } else if (gateGroup) {
+      gateGroup.visible = false;
+    }
+
+    let usedRings = 0;
+    if (race.kind === 'highway' || race.kind === 'fork') {
+      const RING_STEP = 450;
+      const firstRing = Math.max(1, Math.ceil((player.z - 60) / RING_STEP));
+      const lastRing = Math.floor((player.z + 800) / RING_STEP);
+      const isFork = race.kind === 'fork';
+      for (const branch of isFork ? ['large', 'small'] : ['large']) {
+        if (isFork && race.branch && branch !== race.branch && player.z >= FORK_AT + 1000) continue;
+        const end = isFork ? (branch === 'small' ? 10000 : 20000) : race.length;
+        for (let idx = firstRing; idx <= lastRing; idx++) {
+          const station = idx * RING_STEP;
+          if (station > end - 500) continue;
+          if (isFork && branch === 'small' && station < FORK_AT) continue;
+          const dz = station - player.z;
+          const atZ = (x, y, d) => (isFork ? forkPoint(x, y, d, branch) : trackPoint(x, y, d));
+          const center = atZ(0, -1.5, dz);
+          const ahead = atZ(0, -1.5, dz + 6);
+          const rightPt = atZ(1, -1.5, dz);
+          const tx = ahead[0] - center[0];
+          const ty = ahead[1] - center[1];
+          const tz = ahead[2] - center[2];
+          const tLen = Math.hypot(tx, ty, tz) || 1;
+          const T = [tx / tLen, ty / tLen, tz / tLen];
+          let rx = T[2];
+          let rz = -T[0];
+          const rLen = Math.hypot(rx, rz) || 1;
+          rx /= rLen;
+          rz /= rLen;
+          if (rx * (rightPt[0] - center[0]) + rz * (rightPt[2] - center[2]) < 0) {
+            rx = -rx;
+            rz = -rz;
+          }
+          const R = [rx, 0, rz];
+          const U = [T[1] * R[2] - T[2] * R[1], T[2] * R[0] - T[0] * R[2], T[0] * R[1] - T[1] * R[0]];
+          const rad = 19.5;
+          const tRaw = clamp((Math.abs(dz) - 90) / 620, 0, 1);
+          const farT = tRaw * tRaw * (3 - 2 * tRaw);
+          const alpha = clamp(1 - 0.88 * farT, 0.08, 1);
+
+          ringBasisMat4.makeBasis(
+            ringBasisV0.set(R[0], R[1], -R[2]),
+            ringBasisV1.set(U[0], U[1], -U[2]),
+            ringBasisV2.set(T[0], T[1], -T[2])
+          );
+          ringBasisQuat.setFromRotationMatrix(ringBasisMat4);
+
+          for (const rightSide of [false, true]) {
+            const sign = rightSide ? 1 : -1;
+            const rm = ensureRingHalf(usedRings++);
+            rm.position.set(
+              center[0] + sign * rad * R[0],
+              center[1] + sign * rad * R[1],
+              -(center[2] + sign * rad * R[2])
+            );
+            rm.quaternion.copy(ringBasisQuat);
+            rm.scale.set(rightSide ? -1 : 1, 1, rightSide ? -1 : 1);
+            rm.material.opacity = alpha;
+            rm.material.color.setRGB(
+              0.24 + (0.14 - 0.24) * farT,
+              0.72 + (0.48 - 0.72) * farT,
+              1.0
+            );
+            rm.visible = true;
+          }
+        }
+      }
+    }
+    for (let i = usedRings; i < ringHalfPool.length; i++) {
+      ringHalfPool[i].visible = false;
+    }
+  }
+
+  let gateGroup = null;
+  function ensureGateGroup() {
+    if (gateGroup) return gateGroup;
+    gateGroup = new THREE.Group();
+    const cyanMat = new THREE.MeshBasicMaterial({ color: 0x54e8ff, fog: false, toneMapped: false });
+    const rungMat = new THREE.MeshBasicMaterial({ color: 0xd8fbff, fog: false, toneMapped: false });
+    const darkMat = new THREE.MeshBasicMaterial({ color: 0x384853, fog: false, toneMapped: false });
+    const barCyanMat = new THREE.MeshBasicMaterial({ color: 0x72f2ff, fog: false, toneMapped: false });
+
+    const postGeo = new THREE.BoxGeometry(0.28, 18, 0.28);
+    const rungGeo = new THREE.BoxGeometry(0.45, 0.14, 0.2);
+    for (const x of [-13.2, 13.2]) {
+      const post = new THREE.Mesh(postGeo, cyanMat);
+      post.position.set(x, 0, 0);
+      gateGroup.add(post);
+      const dir = -Math.sign(x);
+      for (let y = -9; y < 9; y += 1.5) {
+        const rung = new THREE.Mesh(rungGeo, rungMat);
+        rung.position.set(x + dir * 0.225, y, 0);
+        gateGroup.add(rung);
+      }
+    }
+    const segGeo = new THREE.BoxGeometry(1.0, 0.34, 0.3);
+    for (let k = -13; k < 13; k++) {
+      const seg = new THREE.Mesh(segGeo, k % 2 ? barCyanMat : darkMat);
+      seg.position.set(k + 0.5, 9, 0);
+      gateGroup.add(seg);
+    }
+    gateGroup.visible = false;
+    root.add(gateGroup);
+    return gateGroup;
+  }
+
+  let ringGeoCached = null;
+  let ringTexKey = '';
+  let ringTexCached = null;
+  const ringHalfPool = [];
+  const ringBasisMat4 = new THREE.Matrix4();
+  const ringBasisQuat = new THREE.Quaternion();
+  const ringBasisV0 = new THREE.Vector3();
+  const ringBasisV1 = new THREE.Vector3();
+  const ringBasisV2 = new THREE.Vector3();
+
+  function getRingGeo() {
+    if (ringGeoCached) return ringGeoCached;
+    const meshData = getRingMesh();
+    const { coords, norms, uvs, faces } = meshData;
+    const nVerts = coords.length / 3;
+    const sc = 1.18 / 1000;
+    const pos = new Float32Array(nVerts * 3);
+    const nrm = new Float32Array(nVerts * 3);
+    const uvArr = new Float32Array(nVerts * 2);
+    for (let i = 0; i < nVerts; i++) {
+      pos[i * 3] = coords[i * 3] * sc;
+      pos[i * 3 + 1] = coords[i * 3 + 1] * sc;
+      pos[i * 3 + 2] = coords[i * 3 + 2] * sc;
+      nrm[i * 3] = norms[i * 3] / 127;
+      nrm[i * 3 + 1] = norms[i * 3 + 1] / 127;
+      nrm[i * 3 + 2] = norms[i * 3 + 2] / 127;
+      uvArr[i * 2] = uvs[i * 2] / 65535;
+      uvArr[i * 2 + 1] = uvs[i * 2 + 1] / 65535;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+    geo.setIndex(new THREE.BufferAttribute(new Uint16Array(faces), 1));
+    ringGeoCached = geo;
+    return geo;
+  }
+
+  function ensureRingHalf(idx) {
+    const img = state.modelTexImages?.[5];
+    const ready = Boolean(img && img.complete && img.naturalWidth);
+    const key = String(ready);
+    if (ready && ringTexKey !== key) {
+      ringTexKey = key;
+      ringTexCached = new THREE.Texture(img);
+      ringTexCached.flipY = false;
+      ringTexCached.colorSpace = THREE.SRGBColorSpace;
+      ringTexCached.needsUpdate = true;
+    }
+    let mesh = ringHalfPool[idx];
+    if (!mesh) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: ringTexCached || null,
+        color: 0x4cc9ff,
+        transparent: true,
+        opacity: 1,
+        side: THREE.DoubleSide,
+        depthTest: true,
+        depthWrite: true,
+        fog: false,
+        toneMapped: false,
+      });
+      mesh = new THREE.Mesh(getRingGeo(), mat);
+      mesh.frustumCulled = false;
+      root.add(mesh);
+      ringHalfPool[idx] = mesh;
+    } else if (ringTexCached && mesh.material.map !== ringTexCached) {
+      mesh.material.map = ringTexCached;
+      mesh.material.needsUpdate = true;
+    }
+    return mesh;
   }
 
   let marketGroup = null;
