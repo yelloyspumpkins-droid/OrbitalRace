@@ -175,30 +175,23 @@ export function createRaceShipsLayer() {
   }
 
   function syncLighting(kind) {
+    // Bright neutral base so ships never look darkened under ACESFilmic (0.62)
+    hemi.color.setHex(0xffffff);
+    hemi.groundColor.setHex(0xcbd5e1);
+    hemi.intensity = 3.1;
+    keyLight.color.setHex(0xffffff);
+    keyLight.intensity = 2.95;
+
+    // Contrasting track-tinted rim light
     if (kind === 'duel') {
-      hemi.color.setHex(0xffe2b0);
-      hemi.groundColor.setHex(0x3b1e08);
-      hemi.intensity = 2.4;
-      keyLight.color.setHex(0xffb347);
-      keyLight.intensity = 2.85;
-      rimLight.color.setHex(0xff7a2f);
-      rimLight.intensity = 1.35;
+      rimLight.color.setHex(0xff9d2e);
+      rimLight.intensity = 2.9;
     } else if (kind === 'highway' || kind === 'fork') {
-      hemi.color.setHex(0xd6ecff);
-      hemi.groundColor.setHex(0x0c1e3a);
-      hemi.intensity = 2.4;
-      keyLight.color.setHex(0x8fd3ff);
-      keyLight.intensity = 2.85;
       rimLight.color.setHex(0x38bdf8);
-      rimLight.intensity = 1.35;
+      rimLight.intensity = 2.9;
     } else {
-      hemi.color.setHex(0xffc6c6);
-      hemi.groundColor.setHex(0x2d0f1a);
-      hemi.intensity = 2.4;
-      keyLight.color.setHex(0xff968d);
-      keyLight.intensity = 2.8;
-      rimLight.color.setHex(0x7dd3fc);
-      rimLight.intensity = 1.15;
+      rimLight.color.setHex(0xff5247);
+      rimLight.intensity = 2.8;
     }
   }
 
