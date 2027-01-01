@@ -861,41 +861,44 @@ function buildStarDetailGroup() {
     fog: false,
   });
 
-  // Midground 3D volumetric nebula slabs covering upper, lower, and side regions
-  const cloudPlacements = [
-    // Forward perimeter + upper & lower bands (z = -9000..-10400)
-    { pos: [2150, -960, -9600], size: [2600, 2000], rot: [0.10, -0.32, -0.22], seed: [1.2, 3.4, 0], mode: 0, op: 0.85, light: [-0.85, 0.75] },
-    { pos: [-2150, -940, -9800], size: [2600, 1950], rot: [0.08, 0.34, 0.20], seed: [5.7, 2.1, 0], mode: 2, op: 0.82, light: [0.85, 0.65] },
-    { pos: [340, 1180, -10400], size: [2800, 1900], rot: [0.18, -0.08, 0.12], seed: [8.4, 6.2, 0], mode: 1, op: 0.84, light: [0.2, -0.85] },
-    { pos: [-1950, 1080, -10000], size: [2400, 1850], rot: [0.15, 0.24, -0.16], seed: [3.1, 9.5, 0], mode: 0, op: 0.80, light: [0.75, -0.55] },
-    // Dedicated upper & lower sky detail (visible at top & bottom of screen and when pitching up/down)
-    { pos: [-450, 1520, -9600], size: [3400, 1750], rot: [0.28, 0.06, -0.08], seed: [31.4, 2.7, 0], mode: 0, op: 0.88, light: [0.1, -0.9] },
-    { pos: [1450, 1480, -9800], size: [2900, 1700], rot: [0.26, -0.18, 0.15], seed: [35.8, 7.1, 0], mode: 2, op: 0.84, light: [-0.4, -0.8] },
-    { pos: [-350, -1320, -9200], size: [3600, 1700], rot: [-0.24, 0.05, 0.06], seed: [41.2, 5.9, 0], mode: 1, op: 0.88, light: [0.1, 0.9] },
-    { pos: [1150, -1280, -9400], size: [3000, 1650], rot: [-0.22, -0.16, -0.14], seed: [46.7, 3.3, 0], mode: 0, op: 0.84, light: [-0.3, 0.85] },
-    { pos: [-1100, -1260, -9400], size: [2900, 1650], rot: [-0.22, 0.18, 0.12], seed: [52.1, 8.4, 0], mode: 2, op: 0.82, light: [0.3, 0.85] },
-    // Mid-track & side-banking + upper/lower corridor landmarks
-    { pos: [-2700, 260, -5600], size: [2700, 2100], rot: [0.05, 1.15, 0.15], seed: [11.3, 4.7, 0], mode: 0, op: 0.84, light: [0.65, 0.75] },
-    { pos: [2800, -300, -5200], size: [2700, 2100], rot: [-0.08, -1.12, -0.18], seed: [14.8, 7.3, 0], mode: 1, op: 0.82, light: [-0.75, 0.65] },
-    { pos: [0, 1650, -5000], size: [3800, 2100], rot: [0.55, 0.0, 0.10], seed: [58.3, 1.9, 0], mode: 0, op: 0.82, light: [0.0, -0.9] },
-    { pos: [0, -1550, -4800], size: [3800, 2100], rot: [-0.55, 0.0, -0.10], seed: [63.7, 6.2, 0], mode: 2, op: 0.82, light: [0.0, 0.9] },
-    { pos: [-2600, -520, -1400], size: [2600, 2000], rot: [0.10, 1.25, -0.12], seed: [19.2, 1.8, 0], mode: 2, op: 0.82, light: [0.85, 0.55] },
-    { pos: [2700, 480, 1600], size: [2700, 2050], rot: [-0.06, -1.20, 0.20], seed: [22.5, 5.4, 0], mode: 0, op: 0.82, light: [-0.65, 0.75] },
-    { pos: [-2300, 820, 3800], size: [2500, 1950], rot: [0.15, 0.85, 0.10], seed: [27.1, 8.9, 0], mode: 1, op: 0.80, light: [0.55, -0.65] },
+  // Uniformly distribute 3D volumetric nebulae (IMG_0695 style) across the entire sky sphere, excluding galaxy regions
+  const galaxyZones = [
+    { dir: new THREE.Vector3(-4200, 680, -16200).normalize(), minDot: Math.cos(0.40) },
+    { dir: new THREE.Vector3(5200, -1350, -19200).normalize(), minDot: Math.cos(0.30) },
+    { dir: new THREE.Vector3(-10800, 1400, -12500).normalize(), minDot: Math.cos(0.32) },
   ];
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const N_NEBULA = 46;
+  const dirVec = new THREE.Vector3();
+  for (let i = 0; i < N_NEBULA; i++) {
+    const ny = 1 - (i / (N_NEBULA - 1)) * 2;
+    const rY = Math.sqrt(Math.max(0, 1 - ny * ny));
+    const theta = goldenAngle * i + 0.37;
+    const nx = Math.cos(theta) * rY;
+    const nz = Math.sin(theta) * rY;
+    dirVec.set(nx, ny, nz);
 
-  for (const c of cloudPlacements) {
-    const geo = new THREE.PlaneGeometry(c.size[0], c.size[1]);
-    const mat = makeVolumetricCloudMat(c.seed, c.mode, c.op, c.light);
+    if (galaxyZones.some((gz) => dirVec.dot(gz.dir) > gz.minDot)) continue;
+
+    const rad = 8800 + rand() * 2400;
+    const w = 3600 + rand() * 1400;
+    const h = 2500 + rand() * 1100;
+    const seedPair = [1.5 + i * 3.7, 2.3 + (i % 9) * 2.9, 0];
+    const mode = i % 3;
+    const op = 0.78 + rand() * 0.14;
+    const light = [(rand() - 0.5) * 1.6, (rand() - 0.5) * 1.6];
+
+    const geo = new THREE.PlaneGeometry(w, h);
+    const mat = makeVolumetricCloudMat(seedPair, mode, op, light);
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(...c.pos);
+    mesh.position.set(nx * rad, ny * rad, nz * rad);
     mesh.lookAt(0, 0, 0);
-    mesh.rotateZ(c.rot[2] || 0);
+    mesh.rotateZ(rand() * TAU);
     mesh.renderOrder = 2;
     group.add(mesh);
   }
 
-  // Dense open star-cluster haze + crisp 4-point diffraction hero stars (IMG_0684)
+  // Dense open star-cluster haze + crisp 4-point diffraction hero stars (IMG_0695)
   const makeDiffractionStarTex = () => {
     const s = 128;
     const c = document.createElement('canvas');
@@ -924,16 +927,20 @@ function buildStarDetailGroup() {
   };
   const diffStarTex = makeDiffractionStarTex();
 
-  const heroStarCoords = [
-    [-1150, 720, -8400, 220, '#cceeff'], [950, 820, -8800, 250, '#e0f4ff'],
-    [-680, 460, -8100, 190, '#ffe3a8'], [1380, -480, -8500, 210, '#cceeff'],
-    [-1450, -520, -8200, 210, '#ffe3a8'], [1850, 650, -7800, 220, '#d8f3ff'],
-    [-220, 1180, -8600, 220, '#d8f3ff'], [880, 1240, -8800, 200, '#ffe3a8'],
-    [-620, -980, -8400, 210, '#cceeff'], [780, -1040, -8500, 220, '#ffe3a8'],
-    [-2600, 650, -4600, 240, '#cceeff'], [2500, -420, -4200, 210, '#ffe3a8'],
-    [-2400, -650, 800, 210, '#d8f3ff'], [2500, 750, 2200, 220, '#cceeff'],
-  ];
-  for (const [x, y, z, sc, tint] of heroStarCoords) {
+  const heroTints = ['#cceeff', '#e0f4ff', '#ffe3a8', '#d8f3ff'];
+  const N_HERO = 26;
+  for (let i = 0; i < N_HERO; i++) {
+    const ny = 1 - ((i + 0.5) / N_HERO) * 2;
+    const rY = Math.sqrt(Math.max(0, 1 - ny * ny));
+    const theta = goldenAngle * i + 1.92;
+    const nx = Math.cos(theta) * rY;
+    const nz = Math.sin(theta) * rY;
+    dirVec.set(nx, ny, nz);
+    if (galaxyZones.some((gz) => dirVec.dot(gz.dir) > gz.minDot)) continue;
+
+    const rad = 7600 + rand() * 1600;
+    const sc = 195 + rand() * 65;
+    const tint = heroTints[i % heroTints.length];
     const mat = new THREE.SpriteMaterial({
       map: diffStarTex,
       color: tint,
@@ -944,7 +951,7 @@ function buildStarDetailGroup() {
       fog: false,
     });
     const sp = new THREE.Sprite(mat);
-    sp.position.set(x, y, z);
+    sp.position.set(nx * rad, ny * rad, nz * rad);
     sp.scale.set(sc, sc, 1);
     group.add(sp);
   }
