@@ -809,64 +809,48 @@ function buildStarDetailGroup() {
         float r = length(d);
         if (r >= 1.0) discard;
 
-        float radial = smoothstep(1.0, 0.30, r);
-        radial = radial * (0.65 + 0.35 * radial);
+        float radial = smoothstep(1.0, 0.22, r);
+        radial = radial * radial;
 
-        float hC = cloudHeight(vUv);
-        float eps = 0.008;
-        float hX = cloudHeight(vUv + vec2(eps, 0.0));
-        float hY = cloudHeight(vUv + vec2(0.0, eps));
-        vec2 grad = vec2(hX - hC, hY - hC) / eps;
+        vec2 p = (vUv - 0.5) * 3.8 + uSeed.xy;
+        vec2 w = vec2(fbm5(p + vec2(1.7, 9.2)), fbm5(p + vec2(8.3, 2.8)));
+        float f1 = fbm5(p * 1.2 + w * 1.9);
+        float f2 = fbm5(p * 2.9 + w * 2.6);
+        float fine = noise2(p * 18.0 + w * 5.0) * 0.6 + noise2(p * 38.0 + w * 8.0) * 0.4;
 
-        // Smooth 3D volumetric relief normal facing lightDir (never flat-clamped)
-        vec3 N = normalize(vec3(-grad.x * 2.2, -grad.y * 2.2, 1.0));
-        vec3 L = normalize(vec3(uLightDir.x, uLightDir.y, 0.42));
-        float ndl = max(0.0, dot(N, L));
-        float rim = pow(clamp(1.0 - max(0.0, N.z), 0.0, 1.0), 1.4) * (0.25 + 0.75 * ndl);
-
-        // Organic ruffled ionization front along the sculpted cloud cliff (IMG_0687 / IMG_0686)
-        float fineTurb = noise2(vUv * 38.0 + uSeed.xy) * 0.5 + noise2(vUv * 82.0 + uSeed.xy) * 0.5;
-        float ionFront = smoothstep(0.36, 0.48, hC) * (1.0 - smoothstep(0.50, 0.64, hC)) * (0.45 + 0.75 * fineTurb);
-        float density = smoothstep(0.34, 0.64, hC) * radial;
-        if (density < 0.01) discard;
+        // Translucent cosmic nebula gas & wispy ionized filaments (zero opaque clouds)
+        float gas = smoothstep(0.28, 0.74, f1 * 0.65 + f2 * 0.35) * radial;
+        float filament = smoothstep(0.36, 0.62, f2) * (0.45 + 0.55 * fine) * radial;
+        float dustVeil = smoothstep(0.42, 0.76, fbm5(p * 1.8 - w * 1.4));
+        float netGas = gas * (1.0 - dustVeil * 0.58);
+        if (netGas + filament < 0.01) discard;
 
         vec3 col;
         if (uMode < 0.5) {
-          // IMG_0687: Deep sapphire dust folds + luminous electric-cyan ionization cliff
-          vec3 shadowCol = vec3(0.005, 0.018, 0.062);
-          vec3 midCol = vec3(0.03, 0.30, 0.84);
-          vec3 litCol = vec3(0.42, 1.18, 1.92);
-          col = mix(shadowCol, midCol, smoothstep(0.18, 0.68, ndl));
-          col = mix(col, litCol, smoothstep(0.55, 0.94, ndl) * 0.72 + rim * 0.68);
-          col += vec3(0.32, 1.05, 1.65) * ionFront * 0.55;
-          float ember = exp(-dot(d - vec2(0.08, -0.22), d - vec2(0.08, -0.22)) * 7.0) * (1.0 - ndl * 0.4);
-          col += vec3(0.85, 0.42, 0.32) * ember * 0.22;
+          // IMG_0687: Luminous electric-blue/cyan ionized nebula wisps with warm rose-gold star embers
+          col = vec3(0.03, 0.26, 0.86) * netGas * 0.85;
+          col += vec3(0.20, 0.78, 1.0) * filament * (0.45 + 0.55 * netGas);
+          float ember = exp(-dot(d - vec2(0.08, -0.22), d - vec2(0.08, -0.22)) * 6.0) * netGas;
+          col += vec3(0.85, 0.42, 0.32) * ember * 0.45;
         } else if (uMode < 1.5) {
-          // IMG_0686: Backlit luminous ice-cyan core behind sculpted dark sapphire dust
-          float core = exp(-r * 2.0) * 1.35;
-          vec3 dustShadow = vec3(0.004, 0.015, 0.055);
-          vec3 dustLit = vec3(0.35, 0.98, 1.65);
-          vec3 dustCol = mix(dustShadow, dustLit, smoothstep(0.25, 0.84, ndl) * 0.78 + rim * 0.72);
-          dustCol += vec3(0.28, 0.92, 1.55) * ionFront * 0.48;
-          col = mix(vec3(0.55, 1.25, 1.85) * core, dustCol, smoothstep(0.38, 0.64, hC));
-          col += vec3(0.48, 1.15, 1.75) * core * (1.0 - density) * 0.55;
+          // IMG_0686: Glowing ice-cyan nebula core veiled by translucent dark dust lanes
+          float core = exp(-r * 2.2) * (1.0 - dustVeil * 0.65);
+          col = vec3(0.18, 0.68, 1.0) * core * 0.85 + vec3(0.04, 0.34, 0.88) * netGas * 0.75;
+          col += vec3(0.42, 0.88, 1.0) * filament * core * 0.65;
         } else {
-          // Teal/emerald cosmic gas ridge
-          vec3 shadowCol = vec3(0.004, 0.020, 0.058);
-          vec3 midCol = vec3(0.02, 0.42, 0.58);
-          vec3 litCol = vec3(0.32, 1.12, 1.35);
-          col = mix(shadowCol, midCol, smoothstep(0.18, 0.68, ndl));
-          col = mix(col, litCol, smoothstep(0.54, 0.92, ndl) * 0.72 + rim * 0.68);
-          col += vec3(0.22, 0.98, 1.20) * ionFront * 0.48;
+          // Emerald-teal & sapphire cosmic nebula wisps
+          col = vec3(0.02, 0.46, 0.58) * netGas * 0.80;
+          col += vec3(0.16, 0.82, 0.88) * filament * 0.75;
         }
 
-        float alpha = clamp(density * uOpacity, 0.0, 0.86);
-        gl_FragColor = vec4(col, alpha);
+        float alpha = clamp((netGas * 0.75 + filament * 0.55) * uOpacity, 0.0, 0.78);
+        gl_FragColor = vec4(col * alpha, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
     transparent: true,
+    blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
     fog: false,
