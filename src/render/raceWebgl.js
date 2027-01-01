@@ -734,7 +734,7 @@ function makeStarSpiralGalaxyTexture() {
   return tex;
 }
 
-// Midground high-detail volumetric cumulus clouds, cyan/teal gas filaments, diffraction hero stars & 3D star clusters
+// Midground high-detail sculpted cosmic cliffs, backlit dust cores, open star clusters & blue/gold diffraction stars
 function buildStarDetailGroup() {
   const group = new THREE.Group();
   let seed = 0x91c3e7a5;
@@ -743,35 +743,36 @@ function buildStarDetailGroup() {
     return seed / 4294967296;
   };
 
+  const make2D = (gSize) => {
+    const g = new Float32Array(gSize * gSize);
+    for (let i = 0; i < g.length; i++) g[i] = rand();
+    return (u, v) => {
+      const fx = (((u % 1) + 1) % 1) * gSize;
+      const fy = (((v % 1) + 1) % 1) * gSize;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const x1 = (x0 + 1) % gSize;
+      const y1 = (y0 + 1) % gSize;
+      const tx = fx - x0;
+      const ty = fy - y0;
+      const sx = tx * tx * (3 - 2 * tx);
+      const sy = ty * ty * (3 - 2 * ty);
+      const n00 = g[y0 * gSize + x0];
+      const n10 = g[y0 * gSize + x1];
+      const n01 = g[y1 * gSize + x0];
+      const n11 = g[y1 * gSize + x1];
+      return (n00 + (n10 - n00) * sx) + ((n01 + (n11 - n01) * sx) - (n00 + (n10 - n00) * sx)) * sy;
+    };
+  };
+
   const makeCloudTex = (mode) => {
     const size = 512;
     const N = 24;
-    const make2D = (gSize) => {
-      const g = new Float32Array(gSize * gSize);
-      for (let i = 0; i < g.length; i++) g[i] = rand();
-      return (u, v) => {
-        const fx = (((u % 1) + 1) % 1) * gSize;
-        const fy = (((v % 1) + 1) % 1) * gSize;
-        const x0 = Math.floor(fx);
-        const y0 = Math.floor(fy);
-        const x1 = (x0 + 1) % gSize;
-        const y1 = (y0 + 1) % gSize;
-        const tx = fx - x0;
-        const ty = fy - y0;
-        const sx = tx * tx * (3 - 2 * tx);
-        const sy = ty * ty * (3 - 2 * ty);
-        const n00 = g[y0 * gSize + x0];
-        const n10 = g[y0 * gSize + x1];
-        const n01 = g[y1 * gSize + x0];
-        const n11 = g[y1 * gSize + x1];
-        return (n00 + (n10 - n00) * sx) + ((n01 + (n11 - n01) * sx) - (n00 + (n10 - n00) * sx)) * sy;
-      };
-    };
     const nA = make2D(N);
     const nB = make2D(N * 2);
     const nC = make2D(N * 4);
     const nD = make2D(N * 8);
-    const fbm = (u, v) => nA(u, v) * 0.45 + nB(u, v) * 0.28 + nC(u, v) * 0.17 + nD(u, v) * 0.10;
+    const fbm = (u, v) => nA(u, v) * 0.44 + nB(u, v) * 0.28 + nC(u, v) * 0.18 + nD(u, v) * 0.10;
 
     const c = document.createElement('canvas');
     c.width = size;
@@ -784,54 +785,76 @@ function buildStarDetailGroup() {
       const ny = (py / (size - 1)) * 2 - 1;
       for (let px = 0; px < size; px++) {
         const nx = (px / (size - 1)) * 2 - 1;
-        const r = Math.hypot(nx, ny * (mode === 'filament' ? 1.25 : 1.0));
+        const r = Math.hypot(nx, ny);
         if (r >= 1) continue;
 
-        const wx = fbm(nx * 0.8 + 0.3, ny * 0.8 + 0.7) - 0.5;
-        const wy = fbm(nx * 0.8 + 0.9, ny * 0.8 + 0.2) - 0.5;
-        const u = nx * 1.15 + wx * 0.65;
-        const v = ny * 1.15 + wy * 0.65;
+        const wx = fbm(nx * 0.9 + 0.3, ny * 0.9 + 0.7) - 0.5;
+        const wy = fbm(nx * 0.9 + 0.9, ny * 0.9 + 0.2) - 0.5;
+        const u = nx * 1.15 + wx * 0.62;
+        const v = ny * 1.15 + wy * 0.62;
         const f1 = fbm(u + 0.5, v + 0.5);
-        const f2 = fbm(u * 2.4 + 0.2, v * 2.4 + 0.8);
-        const micro = nD(u * 4.5 + 0.1, v * 4.5 + 0.4);
-        const radial = Math.pow(clamp(1 - r, 0, 1), mode === 'cumulus' ? 1.55 : 1.85);
-        const density = clamp((f1 * 0.58 + f2 * 0.28 + micro * 0.14 - 0.18) * 1.55, 0, 1) * radial;
+        const f2 = fbm(u * 2.6 + 0.2, v * 2.6 + 0.8);
+        const micro = nD(u * 5.2 + 0.1, v * 5.2 + 0.4);
+        const radial = Math.pow(clamp(1 - r, 0, 1), 1.65);
 
         const idx = (py * size + px) * 4;
-        if (mode === 'cumulus') {
-          // Billowing shadowed dust cloud with softly lit cyan-silver top crest
-          const topLight = clamp(0.55 - ny * 0.55 + (f2 - 0.45) * 0.75, 0, 1);
-          const crest = Math.pow(topLight, 2.2) * (0.45 + 0.55 * micro);
-          d[idx] = clamp(8 + crest * 115, 0, 255);
-          d[idx + 1] = clamp(24 + f1 * 48 + crest * 185, 0, 255);
-          d[idx + 2] = clamp(56 + f1 * 88 + crest * 225, 0, 255);
-          d[idx + 3] = clamp(density * 235, 0, 255);
+        if (mode === 'cliff') {
+          // IMG_0687 style: sculpted ionization cliff edge with deep sapphire gas & warm rose-gold ember pocket
+          const curve = nx * 0.85 - ny * 0.32 + (f1 - 0.5) * 0.92 + (f2 - 0.5) * 0.38 + (micro - 0.5) * 0.14;
+          const cliffBody = smooth((curve + 0.08) * 3.4) * radial;
+          const ionFront = Math.exp(-Math.pow((curve - 0.04) / 0.065, 2)) * radial * (0.55 + 0.55 * micro);
+          const emberMask = Math.exp(-Math.pow(Math.hypot(nx - 0.05, ny - 0.32) / 0.34, 2)) * cliffBody;
+          const alpha = clamp((cliffBody * 0.82 + ionFront * 0.95) * 230, 0, 255);
+          d[idx] = clamp(12 + cliffBody * 28 + ionFront * 175 + emberMask * 110, 0, 255);
+          d[idx + 1] = clamp(42 + cliffBody * 118 + ionFront * 230 + emberMask * 52, 0, 255);
+          d[idx + 2] = clamp(98 + cliffBody * 195 + ionFront * 255 + emberMask * 24, 0, 255);
+          d[idx + 3] = alpha;
+        } else if (mode === 'backlit') {
+          // IMG_0686 style: luminous ice-white/cyan core veiled by semi-translucent dark-sapphire dust tendrils
+          const coreGlow = Math.exp(-r * 2.8) * 1.15 + Math.exp(-r * 1.5) * 0.45;
+          const dustVeil = smooth((f1 * 0.62 + f2 * 0.38 - 0.42) * 3.2) * (0.55 + 0.45 * micro);
+          const litEdge = Math.exp(-Math.pow((f1 * 0.62 + f2 * 0.38 - 0.43) / 0.055, 2)) * radial;
+          const netGlow = coreGlow * (1 - dustVeil * 0.72) * radial;
+          d[idx] = clamp(netGlow * 175 + litEdge * 95 + dustVeil * 8, 0, 255);
+          d[idx + 1] = clamp(netGlow * 232 + litEdge * 185 + dustVeil * 26, 0, 255);
+          d[idx + 2] = clamp(netGlow * 255 + litEdge * 235 + dustVeil * 68, 0, 255);
+          d[idx + 3] = clamp((netGlow * 0.92 + dustVeil * radial * 0.72 + litEdge * 0.65) * 235, 0, 255);
         } else {
-          // Luminous cyan/emerald-teal gas filament with fine stardust knots
-          const teal = clamp((fbm(u * 1.2 + 0.4, v * 1.2 + 0.9) - 0.35) * 2.2, 0, 1);
-          const knot = Math.pow(clamp((f2 * 0.6 + micro * 0.4 - 0.56) * 2.8, 0, 1), 2.0);
-          d[idx] = clamp(density * (36 - teal * 16) + knot * 130, 0, 255);
-          d[idx + 1] = clamp(density * (168 + teal * 52) + knot * 215, 0, 255);
-          d[idx + 2] = clamp(density * (248 - teal * 35) + knot * 255, 0, 255);
-          d[idx + 3] = clamp(density * 210, 0, 255);
+          // IMG_0684 style: soft sapphire starlight haze for dense open star cluster
+          const haze = clamp((f1 * 0.65 + f2 * 0.35 - 0.22) * 1.35, 0, 1) * Math.pow(clamp(1 - r, 0, 1), 1.9);
+          d[idx] = clamp(haze * 28, 0, 255);
+          d[idx + 1] = clamp(haze * 95, 0, 255);
+          d[idx + 2] = clamp(haze * 215, 0, 255);
+          d[idx + 3] = clamp(haze * 145, 0, 255);
         }
       }
     }
     g.putImageData(img, 0, 0);
 
-    if (mode === 'filament') {
-      g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 160; i++) {
-        const a = rand() * TAU;
-        const rr = Math.pow(rand(), 0.7) * 0.78;
-        const px = (0.5 + 0.5 * rr * Math.cos(a)) * size;
-        const py = (0.5 + 0.5 * rr * Math.sin(a)) * size;
-        const b = (0.35 + 0.65 * rand()) * (1 - rr);
-        g.fillStyle = rand() < 0.3 ? `rgba(255,240,210,${b.toFixed(2)})` : `rgba(180,238,255,${b.toFixed(2)})`;
-        g.fillRect(px, py, 1.4, 1.4);
+    // Embedded resolved pinpoint stars & warm-gold / ice-blue embers
+    g.globalCompositeOperation = 'lighter';
+    const starCount = mode === 'cluster' ? 680 : mode === 'cliff' ? 240 : 280;
+    for (let i = 0; i < starCount; i++) {
+      const a = rand() * TAU;
+      const rr = Math.pow(rand(), mode === 'cluster' ? 0.62 : 0.75) * 0.86;
+      const px = (0.5 + 0.5 * rr * Math.cos(a)) * size;
+      const py = (0.5 + 0.5 * rr * Math.sin(a)) * size;
+      const fade = clamp(1 - rr, 0, 1);
+      const b = (0.35 + 0.65 * rand()) * (0.28 + 0.72 * fade);
+      const tint = rand();
+      if (mode === 'cliff' && tint < 0.35 && py > size * 0.45) {
+        g.fillStyle = `rgba(255, 195, 155, ${b.toFixed(2)})`;
+      } else if (tint < 0.24) {
+        g.fillStyle = `rgba(255, 232, 185, ${b.toFixed(2)})`;
+      } else if (tint < 0.68) {
+        g.fillStyle = `rgba(165, 225, 255, ${b.toFixed(2)})`;
+      } else {
+        g.fillStyle = `rgba(248, 252, 255, ${b.toFixed(2)})`;
       }
-      g.globalCompositeOperation = 'source-over';
+      const sz = rand() > 0.86 ? 1.8 : 1.15;
+      g.fillRect(px, py, sz, sz);
     }
+    g.globalCompositeOperation = 'source-over';
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -847,17 +870,16 @@ function buildStarDetailGroup() {
     const g = c.getContext('2d');
     const rg = g.createRadialGradient(64, 64, 0, 64, 64, 56);
     rg.addColorStop(0, 'rgba(255,255,255,1)');
-    rg.addColorStop(0.14, 'rgba(195,240,255,0.92)');
-    rg.addColorStop(0.36, 'rgba(56,189,248,0.34)');
+    rg.addColorStop(0.14, 'rgba(215,244,255,0.92)');
+    rg.addColorStop(0.36, 'rgba(96,195,255,0.34)');
     rg.addColorStop(1, 'rgba(14,165,233,0)');
     g.fillStyle = rg;
     g.fillRect(0, 0, s, s);
-    // Crisp 4-point optical spikes
-    for (const [w, h] of [[116, 2.2], [2.2, 116]]) {
+    for (const [w, h] of [[118, 2.2], [2.2, 118]]) {
       const lg = g.createLinearGradient(64 - w / 2, 64 - h / 2, 64 + w / 2, 64 + h / 2);
-      lg.addColorStop(0, 'rgba(125,211,252,0)');
-      lg.addColorStop(0.5, 'rgba(255,255,255,0.95)');
-      lg.addColorStop(1, 'rgba(125,211,252,0)');
+      lg.addColorStop(0, 'rgba(255,255,255,0)');
+      lg.addColorStop(0.5, 'rgba(255,255,255,0.96)');
+      lg.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = lg;
       g.fillRect(64 - w / 2, 64 - h / 2, w, h);
     }
@@ -867,52 +889,73 @@ function buildStarDetailGroup() {
     return tex;
   };
 
-  const cumulusTexA = makeCloudTex('cumulus');
-  const cumulusTexB = makeCloudTex('cumulus');
-  const filamentTexA = makeCloudTex('filament');
-  const filamentTexB = makeCloudTex('filament');
+  const cliffTexA = makeCloudTex('cliff');
+  const cliffTexB = makeCloudTex('cliff');
+  const backlitTexA = makeCloudTex('backlit');
+  const backlitTexB = makeCloudTex('backlit');
+  const clusterTexA = makeCloudTex('cluster');
+  const clusterTexB = makeCloudTex('cluster');
   const diffStarTex = makeDiffractionStarTex();
 
-  // 1. Midground billowing cumulus dust clouds (lower-right & perimeter framing, closer than skybox)
-  const cumulusSpecs = [
-    [2900, -1450, -9600, 3900, 0.86],
-    [4300, -1750, -11200, 4400, 0.82],
-    [-4600, -1800, -10800, 3600, 0.72],
-    [6200, 650, -8200, 3800, 0.68],
-    [-6400, 950, -7600, 3600, 0.68],
-    [4800, -1200, -2400, 3800, 0.74],
-    [-5100, -1350, -1200, 3800, 0.72],
-    [5400, 800, 3200, 4000, 0.66],
+  // 1. IMG_0687 style: Sculpted ionization shock-front cliffs around the track
+  const cliffSpecs = [
+    [3200, -1100, -10400, 4600, 0.78, -0.22],
+    [-4400, -1550, -10800, 4400, 0.72, 0.28],
+    [5600, 950, -7600, 4600, 0.70, 0.15],
+    [-5800, 850, -6800, 4600, 0.70, -0.18],
+    [4800, -1100, -1800, 4400, 0.72, -0.30],
+    [-5100, -1050, 1200, 4400, 0.70, 0.25],
   ];
-  cumulusSpecs.forEach(([x, y, z, scale, op], idx) => {
+  cliffSpecs.forEach(([x, y, z, scale, op, rot], idx) => {
     const mat = new THREE.SpriteMaterial({
-      map: idx % 2 === 0 ? cumulusTexA : cumulusTexB,
+      map: idx % 2 === 0 ? cliffTexA : cliffTexB,
       transparent: true,
       opacity: op,
       depthWrite: false,
       fog: false,
-      rotation: (rand() - 0.5) * 0.6,
+      rotation: rot,
     });
     const sp = new THREE.Sprite(mat);
     sp.position.set(x, y, z);
-    sp.scale.set(scale * 1.28, scale * 0.92, 1);
+    sp.scale.set(scale * 1.15, scale * 1.35, 1);
     group.add(sp);
   });
 
-  // 2. Luminous cyan & emerald-teal filament plumes at medium distance
-  const filamentSpecs = [
-    [650, 1950, -11400, 4600, 0.52],
-    [2200, 1300, -10200, 3800, 0.44],
-    [-2100, -1200, -9800, 3600, 0.38],
-    [-4800, 400, -6200, 4200, 0.48],
-    [4900, 300, -5600, 4200, 0.46],
-    [-4200, 900, -1800, 4400, 0.46],
-    [4500, -500, 1800, 4200, 0.44],
-    [-1600, 1700, 2600, 4000, 0.42],
+  // 2. IMG_0686 style: Backlit luminous nebula cores veiled by dark dust tendrils
+  const backlitSpecs = [
+    [1100, 1850, -11600, 4800, 0.62],
+    [-2300, -1100, -9800, 4000, 0.48],
+    [-4600, 650, -4200, 4500, 0.56],
+    [4700, -350, 2600, 4400, 0.54],
   ];
-  filamentSpecs.forEach(([x, y, z, scale, op], idx) => {
+  backlitSpecs.forEach(([x, y, z, scale, op], idx) => {
     const mat = new THREE.SpriteMaterial({
-      map: idx % 2 === 0 ? filamentTexA : filamentTexB,
+      map: idx % 2 === 0 ? backlitTexA : backlitTexB,
+      transparent: true,
+      opacity: op,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      rotation: (rand() - 0.5) * 0.8,
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.position.set(x, y, z);
+    sp.scale.set(scale * 1.2, scale, 1);
+    group.add(sp);
+  });
+
+  // 3. IMG_0684 style: Dense open star-cluster clouds with hundreds of resolved stars
+  const clusterSpecs = [
+    [-2400, 1450, -9600, 3800, 0.88],
+    [2500, 1100, -9800, 3600, 0.86],
+    [-1200, -1450, -9200, 3400, 0.80],
+    [4100, 1600, -5200, 3800, 0.84],
+    [-4200, -800, -2600, 3800, 0.84],
+    [2200, 1800, 2800, 3800, 0.82],
+  ];
+  clusterSpecs.forEach(([x, y, z, scale, op], idx) => {
+    const mat = new THREE.SpriteMaterial({
+      map: idx % 2 === 0 ? clusterTexA : clusterTexB,
       transparent: true,
       opacity: op,
       blending: THREE.AdditiveBlending,
@@ -922,23 +965,25 @@ function buildStarDetailGroup() {
     });
     const sp = new THREE.Sprite(mat);
     sp.position.set(x, y, z);
-    sp.scale.set(scale * 1.35, scale * 0.9, 1);
+    sp.scale.set(scale * 1.2, scale, 1);
     group.add(sp);
   });
 
-  // 3. Crisp 4-point diffraction hero stars in 3D midground
+  // 4. Crisp 4-point diffraction hero stars (both icy-blue and warm-gold like IMG_0684)
   const heroStarCoords = [
-    [-3800, 1650, -9200, 420], [1850, 2100, -10400, 480], [-1450, 1100, -8800, 340],
-    [3200, 750, -9500, 380], [-4900, -450, -8400, 400], [5200, 1450, -7800, 420],
-    [-5800, 1200, -4200, 460], [5600, -800, -3600, 420], [-4200, -1100, 800, 380],
-    [4600, 1300, 2200, 420], [-2400, 1900, 3800, 400], [1900, -1400, 4400, 360],
+    [-3400, 1750, -9200, 440, '#cceeff'], [1650, 2150, -10400, 500, '#e0f4ff'],
+    [-1350, 1150, -8800, 360, '#ffe3a8'], [2950, 820, -9500, 400, '#cceeff'],
+    [-4700, -450, -8400, 420, '#ffe3a8'], [4900, 1450, -7800, 440, '#d8f3ff'],
+    [-5500, 1250, -4200, 480, '#cceeff'], [5300, -820, -3600, 430, '#ffe3a8'],
+    [-4100, -1100, 800, 390, '#d8f3ff'], [4500, 1300, 2200, 440, '#cceeff'],
+    [-2300, 1900, 3800, 410, '#ffe3a8'], [1850, -1400, 4400, 370, '#d8f3ff'],
   ];
-  for (const [x, y, z, sc] of heroStarCoords) {
+  for (const [x, y, z, sc, tint] of heroStarCoords) {
     const mat = new THREE.SpriteMaterial({
       map: diffStarTex,
-      color: rand() < 0.25 ? '#ffe7c2' : '#d8f3ff',
+      color: tint,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.94,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
@@ -949,8 +994,8 @@ function buildStarDetailGroup() {
     group.add(sp);
   }
 
-  // 4. Midground 3D star-cluster points for parallax depth along the Star corridor
-  const pCount = 520;
+  // 5. Midground 3D star-cluster points for parallax depth along the Star corridor
+  const pCount = 680;
   const pPos = new Float32Array(pCount * 3);
   const pCol = new Float32Array(pCount * 3);
   const pSz = new Float32Array(pCount);
@@ -962,13 +1007,13 @@ function buildStarDetailGroup() {
     pPos[i * 3] = rad * Math.cos(a);
     pPos[i * 3 + 1] = rad * Math.sin(a) * 0.72;
     pPos[i * 3 + 2] = -13000 + rand() * 19000;
-    pSz[i] = rand() > 0.9 ? 46 + rand() * 22 : 22 + rand() * 18;
+    pSz[i] = rand() > 0.9 ? 46 + rand() * 22 : 20 + rand() * 18;
     pPh[i] = rand() * TAU;
     pSp[i] = 1.4 + rand() * 2.2;
     const t = rand();
-    if (t < 0.22) {
+    if (t < 0.24) {
       pCol[i * 3] = 1.0; pCol[i * 3 + 1] = 0.88; pCol[i * 3 + 2] = 0.72;
-    } else if (t < 0.65) {
+    } else if (t < 0.68) {
       pCol[i * 3] = 0.68; pCol[i * 3 + 1] = 0.90; pCol[i * 3 + 2] = 1.0;
     } else {
       pCol[i * 3] = 0.95; pCol[i * 3 + 1] = 0.98; pCol[i * 3 + 2] = 1.0;
