@@ -91,7 +91,66 @@ export function createRaceShipsLayer() {
   const playerModelWrap = new THREE.Group();
   playerModelWrap.rotation.y = Math.PI; // Hangar models face +Z; race forward is -Z
   playerHolder.add(playerModelWrap);
+
+  const machGeo = new THREE.ConeGeometry(1.0, 1.0, 48, 1, true);
+  machGeo.rotateX(-Math.PI / 2); // Tip points toward -Z (forward)
+  const machMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uIntensity: { value: 0 },
+      uTime: { value: 0 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormalV = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform float uIntensity;
+      uniform float uTime;
+      varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        float rim = 1.0 - abs(dot(normalize(vNormalV), normalize(vViewDir)));
+        float edgeGlow = pow(clamp(rim, 0.0, 1.0), 2.1);
+        float axial = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+        float tip = pow(clamp(vUv.y, 0.0, 1.0), 2.8);
+        float flicker = 0.88 + 0.12 * sin(uTime * 38.0);
+        float alpha = (edgeGlow * 0.78 * axial + tip * 0.55) * uIntensity * flicker;
+        if (alpha < 0.01) discard;
+        vec3 col = mix(vec3(0.32, 0.84, 1.0), vec3(0.92, 0.99, 1.0), clamp(tip + edgeGlow * 0.4, 0.0, 1.0));
+        gl_FragColor = vec4(col * alpha, alpha);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthTest: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    fog: false,
+    toneMapped: false,
+  });
+  const machMesh = new THREE.Mesh(machGeo, machMat);
+  machMesh.visible = false;
+  machMesh.renderOrder = 2;
+  playerHolder.add(machMesh);
+
   root.add(playerHolder);
+
+  const MACH_SPECS = {
+    'beta-1': { rx: 1.56, ry: 1.08, len: 4.55, y: 0.22, z: -0.95 },
+    'alpha-2': { rx: 1.90, ry: 0.90, len: 4.75, y: 0.16, z: -0.95 },
+    'alpha-3': { rx: 1.80, ry: 0.98, len: 4.65, y: 0.18, z: -0.95 },
+    'alpha-1': { rx: 2.02, ry: 0.92, len: 4.80, y: 0.18, z: -0.95 },
+  };
 
   let lastPlayerKey = '';
   function syncPlayerShip() {
@@ -105,6 +164,10 @@ export function createRaceShipsLayer() {
     const key = `${bayId}:${skin.id}:${texReady}:${customReady}`;
     if (key === lastPlayerKey) return;
     lastPlayerKey = key;
+
+    const ms = MACH_SPECS[bayId] || MACH_SPECS['alpha-1'];
+    machMesh.scale.set(ms.rx, ms.ry, ms.len);
+    machMesh.position.set(0, ms.y, ms.z);
 
     while (playerModelWrap.children.length) playerModelWrap.remove(playerModelWrap.children[0]);
     const built = createEquippedShipGroup(bayId);
@@ -218,6 +281,14 @@ export function createRaceShipsLayer() {
       const roll = phase === 'race' ? (state.shipRoll || 0) : 0;
       const tilt = phase === 'race' ? (state.shipTilt || 0) : 0;
       playerHolder.rotation.set(tilt, 0, roll);
+      const kmh = (player.v || 0) * 3.6;
+      if (phase === 'race' && kmh >= 900) {
+        machMesh.visible = true;
+        machMat.uniforms.uIntensity.value = Math.min(1, Math.max(0.25, (kmh - 900) / 140));
+        machMat.uniforms.uTime.value = clock || 0;
+      } else {
+        machMesh.visible = false;
+      }
     }
 
     let used = 0;

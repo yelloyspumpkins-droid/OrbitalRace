@@ -540,9 +540,9 @@ const RIVAL_TRAIL_COLORS = [
 ];
 
 function getShipOutlets(bayId) {
-  if (bayId === 'beta-1') return [[-0.72, 0.22, -2.55], [0.72, 0.22, -2.55]];
+  if (bayId === 'beta-1') return [[-0.72, 0.22, -2.55], [0, 0.14, -2.58], [0.72, 0.22, -2.55]];
   if (bayId === 'alpha-2') return [[-0.52, 0.24, -2.55], [0.52, 0.24, -2.55]];
-  if (bayId === 'alpha-3') return [[-0.72, 0.16, -2.55], [0.72, 0.16, -2.55]];
+  if (bayId === 'alpha-3') return [[-0.86, 0.14, -2.55], [-0.30, 0.14, -2.58], [0.30, 0.14, -2.58], [0.86, 0.14, -2.55]];
   return hullOutlets;
 }
 
@@ -572,9 +572,9 @@ export function drawTrails() {
     const coreCol = i === 0 ? skin.trailCore || '134,255,240' : rivalTrail.core;
     const roll = i === 0 ? (phase === 'race' ? state.shipRoll || 0 : 0) : (v.roll || 0);
     const tilt = i === 0 ? (phase === 'race' ? state.shipTilt || 0 : 0) : (v.tilt || 0);
-    for (const side of [-1, 1]) {
+    const outlets = i ? [[-1.31, 0.1, -2.51], [1.31, 0.1, -2.51]] : playerOutlets;
+    for (const baseNozzle of outlets) {
       let prev;
-      const baseNozzle = i ? [side * 1.31, 0.1, -2.51] : playerOutlets[side < 0 ? 0 : 1];
       const nozzle = rotateOutlet(baseNozzle, roll, tilt);
       for (const [x, y, z, time] of samples) {
         const p = project(ringPoint(x + nozzle[0], y + nozzle[1], z - player.z + nozzle[2]));
@@ -1905,7 +1905,7 @@ export function raceScene() {
     drawBarrierSparks();
     drawStarDust();
     drawIonWind();
-    drawMachCone(px, py);
+    if (!state.webglShipsActive) drawMachCone(px, py);
     drawRivalMarkers();
     drawSlipstream();
     drawRingShockwaves(px, py);
