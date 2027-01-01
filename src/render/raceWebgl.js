@@ -758,8 +758,10 @@ function buildStarDetailGroup() {
     },
     vertexShader: `
       varying vec2 vUv;
+      varying vec3 vWorldPos;
       void main() {
         vUv = uv;
+        vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -770,43 +772,36 @@ function buildStarDetailGroup() {
       uniform float uOpacity;
       uniform vec2 uLightDir;
       varying vec2 vUv;
+      varying vec3 vWorldPos;
 
-      float hash21(vec2 p) {
-        p = fract(p * vec2(123.34, 456.21));
-        p += dot(p, p + 45.32);
-        return fract(p.x * p.y);
+      float hash31(vec3 p) {
+        p = fract(p * 0.1031);
+        p += dot(p, p.yzx + 33.33);
+        return fract((p.x + p.y) * p.z);
       }
 
-      float noise2(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
+      float noise3(vec3 x) {
+        vec3 i = floor(x);
+        vec3 f = fract(x);
         f = f * f * (3.0 - 2.0 * f);
-        float a = hash21(i);
-        float b = hash21(i + vec2(1.0, 0.0));
-        float c = hash21(i + vec2(0.0, 1.0));
-        float d = hash21(i + vec2(1.0, 1.0));
-        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        return mix(
+          mix(mix(hash31(i + vec3(0, 0, 0)), hash31(i + vec3(1, 0, 0)), f.x),
+              mix(hash31(i + vec3(0, 1, 0)), hash31(i + vec3(1, 1, 0)), f.x), f.y),
+          mix(mix(hash31(i + vec3(0, 0, 1)), hash31(i + vec3(1, 0, 1)), f.x),
+              mix(hash31(i + vec3(0, 1, 1)), hash31(i + vec3(1, 1, 1)), f.x), f.y),
+          f.z
+        );
       }
 
-      float fbm5(vec2 p) {
+      float fbm3(vec3 p) {
         float v = 0.0;
         float a = 0.5;
-        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-        for (int i = 0; i < 5; i++) {
-          v += a * noise2(p);
-          p = rot * p * 2.04 + vec2(17.1, 31.7);
+        for (int i = 0; i < 3; i++) {
+          v += a * noise3(p);
+          p = p * 2.07 + vec3(13.1, 29.7, 7.3);
           a *= 0.5;
         }
         return v;
-      }
-
-      float cloudHeight(vec2 uv) {
-        vec2 p = (uv - 0.5) * 4.2 + uSeed.xy;
-        vec2 w = vec2(fbm5(p + vec2(1.7, 9.2)), fbm5(p + vec2(8.3, 2.8)));
-        float base = fbm5(p * 1.4 + w * 1.8);
-        float billow = fbm5(p * 3.8 + w * 2.6);
-        float fine = noise2(p * 16.0 + w * 5.0) * 0.6 + noise2(p * 34.0 + w * 8.0) * 0.4;
-        return base * 0.58 + billow * 0.28 + fine * 0.14;
       }
 
       void main() {
@@ -814,41 +809,41 @@ function buildStarDetailGroup() {
         float r = length(d);
         if (r >= 1.0) discard;
 
-        float radial = smoothstep(1.0, 0.22, r);
-        radial = radial * radial;
+        float radial = smoothstep(1.0, 0.06, r);
 
-        vec2 p = (vUv - 0.5) * 3.8 + uSeed.xy;
-        vec2 w = vec2(fbm5(p + vec2(1.7, 9.2)), fbm5(p + vec2(8.3, 2.8)));
-        float f1 = fbm5(p * 1.2 + w * 1.9);
-        float f2 = fbm5(p * 2.9 + w * 2.6);
-        float fine = noise2(p * 18.0 + w * 5.0) * 0.6 + noise2(p * 38.0 + w * 8.0) * 0.4;
+        // Sample continuous 3D world-space direction so overlapping slabs fuse into one giant nebula tapestry
+        vec3 dir = normalize(vWorldPos);
+        vec3 p = dir * 4.2;
+        vec3 w = vec3(
+          fbm3(p + vec3(1.7, 9.2, 3.1)),
+          fbm3(p + vec3(8.3, 2.8, 5.4)),
+          fbm3(p + vec3(4.1, 6.5, 1.9))
+        );
+        float f1 = fbm3(p * 1.15 + w * 1.85);
+        float f2 = fbm3(p * 2.85 + w * 2.45);
+        float fine = noise3(p * 16.0 + w * 4.5);
 
         // Translucent cosmic nebula gas & crisp wispy ionized filaments
-        float gas = smoothstep(0.32, 0.78, f1 * 0.62 + f2 * 0.38) * radial;
-        float filament = pow(clamp(smoothstep(0.34, 0.66, f2) * (0.40 + 0.60 * fine), 0.0, 1.0), 1.45) * radial;
-        float dustVeil = smoothstep(0.40, 0.74, fbm5(p * 1.9 - w * 1.5));
-        float netGas = gas * (1.0 - dustVeil * 0.65);
-        if (netGas + filament < 0.01) discard;
+        float gas = smoothstep(0.26, 0.74, f1 * 0.62 + f2 * 0.38) * radial;
+        float filament = pow(clamp(smoothstep(0.30, 0.66, f2) * (0.45 + 0.55 * fine), 0.0, 1.0), 1.35) * radial;
+        float dustVeil = smoothstep(0.38, 0.74, fbm3(p * 1.85 - w * 1.45));
+        float netGas = gas * (1.0 - dustVeil * 0.54);
+        if (netGas + filament < 0.008) discard;
 
         vec3 col;
         if (uMode < 0.5) {
-          // IMG_0687: Luminous electric-blue/cyan ionized nebula wisps with warm rose-gold star embers
-          col = vec3(0.03, 0.28, 0.92) * netGas * 0.90;
+          col = vec3(0.03, 0.30, 0.94) * netGas * 0.92;
           col += vec3(0.24, 0.82, 1.0) * filament * (0.55 + 0.65 * netGas);
-          float ember = exp(-dot(d - vec2(0.08, -0.22), d - vec2(0.08, -0.22)) * 6.0) * netGas;
-          col += vec3(0.95, 0.45, 0.35) * ember * 0.55;
         } else if (uMode < 1.5) {
-          // IMG_0686: Glowing ice-cyan nebula core veiled by translucent dark dust lanes
-          float core = exp(-r * 2.2) * (1.0 - dustVeil * 0.68);
-          col = vec3(0.20, 0.72, 1.0) * core * 0.90 + vec3(0.04, 0.34, 0.88) * netGas * 0.75;
-          col += vec3(0.48, 0.92, 1.0) * filament * core * 0.75;
+          float core = (0.35 + 0.65 * smoothstep(0.25, 0.80, f1)) * (1.0 - dustVeil * 0.52) * radial;
+          col = vec3(0.18, 0.70, 1.0) * core * 0.75 + vec3(0.04, 0.34, 0.88) * netGas * 0.78;
+          col += vec3(0.48, 0.92, 1.0) * filament * (0.55 + 0.55 * core);
         } else {
-          // Emerald-teal & sapphire cosmic nebula wisps
-          col = vec3(0.02, 0.48, 0.60) * netGas * 0.85;
-          col += vec3(0.18, 0.86, 0.92) * filament * 0.85;
+          col = vec3(0.02, 0.48, 0.64) * netGas * 0.85;
+          col += vec3(0.18, 0.86, 0.94) * filament * 0.85;
         }
 
-        float alpha = clamp((netGas * 0.78 + filament * 0.65) * uOpacity, 0.0, 0.82);
+        float alpha = clamp((netGas * 0.72 + filament * 0.60) * uOpacity, 0.0, 0.72);
         gl_FragColor = vec4(col * alpha, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -861,14 +856,14 @@ function buildStarDetailGroup() {
     fog: false,
   });
 
-  // Uniformly distribute 3D volumetric nebulae (IMG_0695 style) across the entire sky sphere, excluding galaxy regions
+  // Large overlapping 3D world-space nebula slabs that merge into one continuous cosmic tapestry (excluding galaxy regions)
   const galaxyZones = [
     { dir: new THREE.Vector3(-4200, 680, -16200).normalize(), minDot: Math.cos(0.40) },
     { dir: new THREE.Vector3(5200, -1350, -19200).normalize(), minDot: Math.cos(0.30) },
     { dir: new THREE.Vector3(-10800, 1400, -12500).normalize(), minDot: Math.cos(0.32) },
   ];
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-  const N_NEBULA = 46;
+  const N_NEBULA = 28;
   const dirVec = new THREE.Vector3();
   for (let i = 0; i < N_NEBULA; i++) {
     const ny = 1 - (i / (N_NEBULA - 1)) * 2;
@@ -880,12 +875,12 @@ function buildStarDetailGroup() {
 
     if (galaxyZones.some((gz) => dirVec.dot(gz.dir) > gz.minDot)) continue;
 
-    const rad = 8800 + rand() * 2400;
-    const w = 3600 + rand() * 1400;
-    const h = 2500 + rand() * 1100;
+    const rad = 9000 + rand() * 1400;
+    const w = 6200 + rand() * 1400;
+    const h = 5000 + rand() * 1200;
     const seedPair = [1.5 + i * 3.7, 2.3 + (i % 9) * 2.9, 0];
     const mode = i % 3;
-    const op = 0.78 + rand() * 0.14;
+    const op = 0.50 + rand() * 0.12;
     const light = [(rand() - 0.5) * 1.6, (rand() - 0.5) * 1.6];
 
     const geo = new THREE.PlaneGeometry(w, h);
