@@ -147,23 +147,27 @@ function makeOrbitCubeTexture(route = 'orbit') {
         const ion = fbm3(dx * 1.15 + 3.6, dy * 1.15 + 9.2, dz * 1.15 + 4.4);
 
         const latBand = route === 'star'
-          ? 0.34 + 0.66 * Math.exp(-Math.pow((dy * 0.82 - dx * 0.57) / 0.58, 2))
+          ? 0.36 + 0.64 * Math.exp(-Math.pow((dy * 0.82 - dx * 0.57) / 0.64, 2))
           : 0.40 + 0.60 * Math.exp(-Math.pow(dy / 0.68, 2));
-        const cloud = smooth((base - 0.30) * (route === 'star' ? 2.15 : 1.95)) * latBand;
-        const filament = Math.pow(clamp(ridge, 0, 1), route === 'star' ? 2.9 : 3.4) * cloud;
-        const dustMask = smooth((dust - 0.44) * (route === 'star' ? 5.8 : 5.2)) * 0.92;
-        const rim = Math.exp(-Math.pow((dust - 0.45) / 0.032, 2)) * cloud;
+        const cloud = smooth((base - 0.28) * (route === 'star' ? 1.85 : 1.95)) * latBand;
+        const filament = Math.pow(clamp(ridge, 0, 1), route === 'star' ? 2.2 : 3.4) * cloud;
+        const dustMask = route === 'star'
+          ? smooth((dust - 0.38) * 2.1) * 0.62
+          : smooth((dust - 0.44) * 5.2) * 0.92;
+        const rim = route === 'star'
+          ? Math.exp(-Math.pow((dust - 0.44) / 0.085, 2)) * cloud * 0.45
+          : Math.exp(-Math.pow((dust - 0.45) / 0.032, 2)) * cloud;
         const net = cloud * (1 - dustMask);
         const ionPocket = Math.pow(clamp((ion - 0.52) * 2.8, 0, 1), 1.8) * net;
         const voidNoise = fbm3(dx * 0.9 + 6.1, dy * 0.9 + 1.9, dz * 0.9 + 8.4);
-        const voidTint = smooth((voidNoise - 0.43) * 3.2) * (0.45 + 0.55 * ion) * (1 - clamp(net * 2.2, 0, 1));
+        const voidTint = smooth((voidNoise - 0.40) * 2.6) * (0.45 + 0.55 * ion) * (1 - clamp(net * 1.8, 0, 1));
 
         const idx = (py * size + px) * 4;
         if (route === 'star') {
-          const tealPocket = Math.pow(clamp((0.46 - ion) * 2.9, 0, 1), 1.7) * net;
-          d[idx] = clamp(2 + net * 14 + filament * 64 + rim * 78 + ionPocket * 62 + tealPocket * 14 + voidTint * 12, 0, 255);
-          d[idx + 1] = clamp(4 + net * 108 + filament * 168 + rim * 165 + ionPocket * 58 + tealPocket * 135 + voidTint * 28, 0, 255);
-          d[idx + 2] = clamp(8 + net * 195 + filament * 190 + rim * 180 + ionPocket * 140 + tealPocket * 95 + voidTint * 74, 0, 255);
+          const tealPocket = Math.pow(clamp((0.48 - ion) * 2.6, 0, 1), 1.6) * net;
+          d[idx] = clamp(3 + net * 18 + filament * 36 + rim * 42 + ionPocket * 58 + tealPocket * 16 + voidTint * 16, 0, 255);
+          d[idx + 1] = clamp(6 + net * 102 + filament * 115 + rim * 120 + ionPocket * 68 + tealPocket * 135 + voidTint * 34, 0, 255);
+          d[idx + 2] = clamp(14 + net * 192 + filament * 145 + rim * 150 + ionPocket * 145 + tealPocket * 105 + voidTint * 82, 0, 255);
         } else if (route === 'duel') {
           d[idx] = clamp(4 + net * 170 + filament * 150 + rim * 135 - ionPocket * 20 + voidTint * 14, 0, 255);
           d[idx + 1] = clamp(2 + net * 98 + filament * 112 + rim * 88 - ionPocket * 10 + voidTint * 20, 0, 255);
@@ -855,28 +859,24 @@ function initRaceWebglBg(canvas) {
           col += uRimColor * rim * cloudMask * (0.28 + 0.24 * dustRift);
           col += uVoidTint * wisps * (1.0 - cloudMask) * 0.14;
           if (uStarMode > 0.5) {
-            float r4 = max(0.0, 1.0 - abs(noise3(dir * 136.0 + q * 3.8) * 2.0 - 1.0));
-            float sharpRidge = (r1 * r1) * 0.34 + (r2 * r2 * r2) * 0.30 + (r3 * r3 * r3) * 0.22 + (r4 * r4 * r4) * 0.14;
-            float billow = smoothstep(0.30, 0.80, f * 0.62 + sharpRidge * 0.45);
-            float billowEdge = (f * 0.66 + sharpRidge * 0.34 - 0.52) / 0.018;
-            float billowRim = exp(-(billowEdge * billowEdge));
+            float flow1 = fbm3(dir * 3.6 + q * 2.2);
+            float flow2 = fbm3(dir * 8.4 + q * 2.8 + vec3(flow1 * 1.4, -flow1 * 1.1, flow1 * 0.8));
+            float microGas = fbm3(dir * 22.0 + vec3(flow2 * 1.8, flow1 * 1.5, -flow2 * 1.3));
+            float gas = smoothstep(0.22, 0.82, flow1 * 0.45 + flow2 * 0.35 + microGas * 0.20);
 
-            // Crisp dark dust silhouettes with glowing cyan rim lighting (1:1 billowing clouds)
-            float dustField = noise3(dir * 11.0 + q * 1.9) * 0.55 + noise3(dir * 27.0 + q * 2.7) * 0.30 + noise3(dir * 64.0 + q * 3.4) * 0.15;
-            float darkBillow = smoothstep(0.46, 0.66, dustField);
-            float darkRimEdge = (dustField - 0.48) / 0.022;
-            float darkRim = exp(-(darkRimEdge * darkRimEdge)) * cloudMask;
+            float dustField = fbm3(dir * 5.2 + q * 1.6);
+            float softDust = smoothstep(0.32, 0.88, dustField);
+            float tealWave = smoothstep(0.32, 0.78, fbm3(dir * 4.2 + q * 1.5));
 
-            float tealWave = smoothstep(0.42, 0.74, noise3(dir * 5.6 + q * 1.5));
-            float deepVoid = smoothstep(0.04, 0.24, lum);
+            vec3 deepSpace = vec3(0.010, 0.028, 0.082);
+            vec3 sapphNeb = base.rgb * (0.55 + 0.75 * flow1) + vec3(0.02, 0.18, 0.48) * gas * (0.45 + 0.55 * cloudMask);
+            vec3 cyanGas = vec3(0.16, 0.64, 0.98) * (gas * gas) * (0.35 + 0.65 * cloudMask) * 0.72;
+            vec3 tealGas = vec3(0.04, 0.50, 0.54) * gas * tealWave * (0.30 + 0.70 * cloudMask) * 0.62;
 
-            vec3 starNeb = vec3(0.015, 0.12, 0.38) * cloudMask + vec3(0.02, 0.36, 0.78) * billow * cloudMask;
-            starNeb += vec3(0.03, 0.54, 0.56) * sharpRidge * cloudMask * tealWave * 0.78;
-            starNeb += vec3(0.24, 0.78, 1.0) * billowRim * cloudMask * (0.42 + 0.55 * dustRift);
-            starNeb += vec3(0.55, 0.92, 1.0) * darkRim * 0.52;
-            starNeb *= (1.0 - darkBillow * 0.82) * (0.28 + 0.72 * deepVoid);
-            col = mix(col * 0.22, starNeb, 0.88);
-            col += vec3(0.01, 0.03, 0.09) * (1.0 - cloudMask) * sharpRidge * 0.35;
+            vec3 starNeb = sapphNeb + cyanGas + tealGas;
+            starNeb = mix(starNeb, deepSpace + starNeb * 0.32, softDust * 0.64);
+            col = starNeb + deepSpace * (1.0 - cloudMask) * 0.45;
+            col *= 0.90;
           } else {
             col *= 0.55;
           }
@@ -1025,8 +1025,8 @@ function syncSkyDome(routeOverride = null) {
     heroGalaxyMesh.lookAt(0, 0, -6000);
     heroGalaxyMesh.rotateZ(-0.22);
     starSecondaryGalaxyMesh.visible = true;
-    starSecondaryGalaxyMesh.position.set(3600, -780, -14800);
-    starSecondaryGalaxyMesh.scale.set(0.95, 0.95, 1);
+    starSecondaryGalaxyMesh.position.set(4200, -450, -14800);
+    starSecondaryGalaxyMesh.scale.set(0.88, 0.88, 1);
     starSecondaryGalaxyMesh.lookAt(0, 0, -6000);
     starSecondaryGalaxyMesh.rotateZ(0.42);
     starThirdGalaxyMesh.visible = true;
@@ -1045,7 +1045,7 @@ function syncSkyDome(routeOverride = null) {
   for (const sprite of orbitNebulaGroup.children) {
     const idx = sprite.userData.colorIdx || 0;
     sprite.material.color.set(theme.nebula[idx % theme.nebula.length]);
-    sprite.material.opacity = isStar ? 0.032 : 0.06;
+    sprite.material.opacity = isStar ? 0.065 : 0.06;
     const p = isOrbit ? sprite.userData.orbitPos : sprite.userData.linearPos;
     if (p) sprite.position.set(p[0], p[1], p[2]);
   }
