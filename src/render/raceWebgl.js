@@ -856,16 +856,24 @@ function buildStarDetailGroup() {
     fog: false,
   });
 
-  // Midground 3D volumetric nebula slabs framing the perimeter
+  // Midground 3D volumetric nebula slabs covering upper, lower, and side regions
   const cloudPlacements = [
-    // Forward perimeter framing (z = -9600..-10400)
+    // Forward perimeter + upper & lower bands (z = -9000..-10400)
     { pos: [2150, -960, -9600], size: [2600, 2000], rot: [0.10, -0.32, -0.22], seed: [1.2, 3.4, 0], mode: 0, op: 0.85, light: [-0.85, 0.75] },
     { pos: [-2150, -940, -9800], size: [2600, 1950], rot: [0.08, 0.34, 0.20], seed: [5.7, 2.1, 0], mode: 2, op: 0.82, light: [0.85, 0.65] },
     { pos: [340, 1180, -10400], size: [2800, 1900], rot: [0.18, -0.08, 0.12], seed: [8.4, 6.2, 0], mode: 1, op: 0.84, light: [0.2, -0.85] },
     { pos: [-1950, 1080, -10000], size: [2400, 1850], rot: [0.15, 0.24, -0.16], seed: [3.1, 9.5, 0], mode: 0, op: 0.80, light: [0.75, -0.55] },
-    // Mid-track & side-banking landmarks (visible when turning/flying along corridor)
+    // Dedicated upper & lower sky detail (visible at top & bottom of screen and when pitching up/down)
+    { pos: [-450, 1520, -9600], size: [3400, 1750], rot: [0.28, 0.06, -0.08], seed: [31.4, 2.7, 0], mode: 0, op: 0.88, light: [0.1, -0.9] },
+    { pos: [1450, 1480, -9800], size: [2900, 1700], rot: [0.26, -0.18, 0.15], seed: [35.8, 7.1, 0], mode: 2, op: 0.84, light: [-0.4, -0.8] },
+    { pos: [-350, -1320, -9200], size: [3600, 1700], rot: [-0.24, 0.05, 0.06], seed: [41.2, 5.9, 0], mode: 1, op: 0.88, light: [0.1, 0.9] },
+    { pos: [1150, -1280, -9400], size: [3000, 1650], rot: [-0.22, -0.16, -0.14], seed: [46.7, 3.3, 0], mode: 0, op: 0.84, light: [-0.3, 0.85] },
+    { pos: [-1100, -1260, -9400], size: [2900, 1650], rot: [-0.22, 0.18, 0.12], seed: [52.1, 8.4, 0], mode: 2, op: 0.82, light: [0.3, 0.85] },
+    // Mid-track & side-banking + upper/lower corridor landmarks
     { pos: [-2700, 260, -5600], size: [2700, 2100], rot: [0.05, 1.15, 0.15], seed: [11.3, 4.7, 0], mode: 0, op: 0.84, light: [0.65, 0.75] },
     { pos: [2800, -300, -5200], size: [2700, 2100], rot: [-0.08, -1.12, -0.18], seed: [14.8, 7.3, 0], mode: 1, op: 0.82, light: [-0.75, 0.65] },
+    { pos: [0, 1650, -5000], size: [3800, 2100], rot: [0.55, 0.0, 0.10], seed: [58.3, 1.9, 0], mode: 0, op: 0.82, light: [0.0, -0.9] },
+    { pos: [0, -1550, -4800], size: [3800, 2100], rot: [-0.55, 0.0, -0.10], seed: [63.7, 6.2, 0], mode: 2, op: 0.82, light: [0.0, 0.9] },
     { pos: [-2600, -520, -1400], size: [2600, 2000], rot: [0.10, 1.25, -0.12], seed: [19.2, 1.8, 0], mode: 2, op: 0.82, light: [0.85, 0.55] },
     { pos: [2700, 480, 1600], size: [2700, 2050], rot: [-0.06, -1.20, 0.20], seed: [22.5, 5.4, 0], mode: 0, op: 0.82, light: [-0.65, 0.75] },
     { pos: [-2300, 820, 3800], size: [2500, 1950], rot: [0.15, 0.85, 0.10], seed: [27.1, 8.9, 0], mode: 1, op: 0.80, light: [0.55, -0.65] },
@@ -914,6 +922,8 @@ function buildStarDetailGroup() {
     [-1150, 720, -8400, 220, '#cceeff'], [950, 820, -8800, 250, '#e0f4ff'],
     [-680, 460, -8100, 190, '#ffe3a8'], [1380, -480, -8500, 210, '#cceeff'],
     [-1450, -520, -8200, 210, '#ffe3a8'], [1850, 650, -7800, 220, '#d8f3ff'],
+    [-220, 1180, -8600, 220, '#d8f3ff'], [880, 1240, -8800, 200, '#ffe3a8'],
+    [-620, -980, -8400, 210, '#cceeff'], [780, -1040, -8500, 220, '#ffe3a8'],
     [-2600, 650, -4600, 240, '#cceeff'], [2500, -420, -4200, 210, '#ffe3a8'],
     [-2400, -650, 800, 210, '#d8f3ff'], [2500, 750, 2200, 220, '#cceeff'],
   ];
@@ -933,8 +943,8 @@ function buildStarDetailGroup() {
     group.add(sp);
   }
 
-  // Tightly clustered 3D midground stars (960 crisp stars grouped into open clusters + corridor parallax)
-  const pCount = 960;
+  // Tightly clustered 3D midground stars (1200 crisp stars grouped into upper, lower & side open clusters)
+  const pCount = 1200;
   const pPos = new Float32Array(pCount * 3);
   const pCol = new Float32Array(pCount * 3);
   const pSz = new Float32Array(pCount);
@@ -942,14 +952,15 @@ function buildStarDetailGroup() {
   const pSp = new Float32Array(pCount);
   const clusterCenters = [
     [-2100, 1100, -8800], [2100, 750, -8900], [-2800, -900, -8500],
-    [2500, -850, -8400], [-3200, 300, -5200], [3200, -300, -4800],
+    [2500, -850, -8400], [0, 1380, -9000], [820, 1320, -9100],
+    [-850, -1080, -8700], [950, -1120, -8700], [-3200, 300, -5200], [3200, -300, -4800],
   ];
   for (let i = 0; i < pCount; i++) {
-    if (i < 420) {
+    if (i < 580) {
       const c = clusterCenters[i % clusterCenters.length];
       const u = rand() * TAU;
       const v = Math.acos(2 * rand() - 1);
-      const rr = Math.pow(rand(), 0.7) * 950;
+      const rr = Math.pow(rand(), 0.7) * 980;
       pPos[i * 3] = c[0] + rr * Math.sin(v) * Math.cos(u);
       pPos[i * 3 + 1] = c[1] + rr * Math.sin(v) * Math.sin(u);
       pPos[i * 3 + 2] = c[2] + rr * Math.cos(v);
@@ -958,7 +969,7 @@ function buildStarDetailGroup() {
       const a = rand() * TAU;
       const rad = 1800 + rand() * 5200;
       pPos[i * 3] = rad * Math.cos(a);
-      pPos[i * 3 + 1] = rad * Math.sin(a) * 0.72;
+      pPos[i * 3 + 1] = rad * Math.sin(a) * 0.95;
       pPos[i * 3 + 2] = -11500 + rand() * 17000;
       pSz[i] = rand() > 0.9 ? 44 + rand() * 20 : 18 + rand() * 16;
     }
