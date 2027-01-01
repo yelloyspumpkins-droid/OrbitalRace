@@ -20,6 +20,7 @@ let orbitSkyBox = null;
 let heroGalaxyMesh = null;
 let starSecondaryGalaxyMesh = null;
 let starThirdGalaxyMesh = null;
+let starDetailGroup = null;
 let orbitNebulaGroup = null;
 let orbitStarfield = null;
 let planetBastionMesh = null;
@@ -733,6 +734,295 @@ function makeStarSpiralGalaxyTexture() {
   return tex;
 }
 
+// Midground high-detail volumetric cumulus clouds, cyan/teal gas filaments, diffraction hero stars & 3D star clusters
+function buildStarDetailGroup() {
+  const group = new THREE.Group();
+  let seed = 0x91c3e7a5;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  const makeCloudTex = (mode) => {
+    const size = 512;
+    const N = 24;
+    const make2D = (gSize) => {
+      const g = new Float32Array(gSize * gSize);
+      for (let i = 0; i < g.length; i++) g[i] = rand();
+      return (u, v) => {
+        const fx = (((u % 1) + 1) % 1) * gSize;
+        const fy = (((v % 1) + 1) % 1) * gSize;
+        const x0 = Math.floor(fx);
+        const y0 = Math.floor(fy);
+        const x1 = (x0 + 1) % gSize;
+        const y1 = (y0 + 1) % gSize;
+        const tx = fx - x0;
+        const ty = fy - y0;
+        const sx = tx * tx * (3 - 2 * tx);
+        const sy = ty * ty * (3 - 2 * ty);
+        const n00 = g[y0 * gSize + x0];
+        const n10 = g[y0 * gSize + x1];
+        const n01 = g[y1 * gSize + x0];
+        const n11 = g[y1 * gSize + x1];
+        return (n00 + (n10 - n00) * sx) + ((n01 + (n11 - n01) * sx) - (n00 + (n10 - n00) * sx)) * sy;
+      };
+    };
+    const nA = make2D(N);
+    const nB = make2D(N * 2);
+    const nC = make2D(N * 4);
+    const nD = make2D(N * 8);
+    const fbm = (u, v) => nA(u, v) * 0.45 + nB(u, v) * 0.28 + nC(u, v) * 0.17 + nD(u, v) * 0.10;
+
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const img = g.createImageData(size, size);
+    const d = img.data;
+
+    for (let py = 0; py < size; py++) {
+      const ny = (py / (size - 1)) * 2 - 1;
+      for (let px = 0; px < size; px++) {
+        const nx = (px / (size - 1)) * 2 - 1;
+        const r = Math.hypot(nx, ny * (mode === 'filament' ? 1.25 : 1.0));
+        if (r >= 1) continue;
+
+        const wx = fbm(nx * 0.8 + 0.3, ny * 0.8 + 0.7) - 0.5;
+        const wy = fbm(nx * 0.8 + 0.9, ny * 0.8 + 0.2) - 0.5;
+        const u = nx * 1.15 + wx * 0.65;
+        const v = ny * 1.15 + wy * 0.65;
+        const f1 = fbm(u + 0.5, v + 0.5);
+        const f2 = fbm(u * 2.4 + 0.2, v * 2.4 + 0.8);
+        const micro = nD(u * 4.5 + 0.1, v * 4.5 + 0.4);
+        const radial = Math.pow(clamp(1 - r, 0, 1), mode === 'cumulus' ? 1.55 : 1.85);
+        const density = clamp((f1 * 0.58 + f2 * 0.28 + micro * 0.14 - 0.18) * 1.55, 0, 1) * radial;
+
+        const idx = (py * size + px) * 4;
+        if (mode === 'cumulus') {
+          // Billowing shadowed dust cloud with softly lit cyan-silver top crest
+          const topLight = clamp(0.55 - ny * 0.55 + (f2 - 0.45) * 0.75, 0, 1);
+          const crest = Math.pow(topLight, 2.2) * (0.45 + 0.55 * micro);
+          d[idx] = clamp(8 + crest * 115, 0, 255);
+          d[idx + 1] = clamp(24 + f1 * 48 + crest * 185, 0, 255);
+          d[idx + 2] = clamp(56 + f1 * 88 + crest * 225, 0, 255);
+          d[idx + 3] = clamp(density * 235, 0, 255);
+        } else {
+          // Luminous cyan/emerald-teal gas filament with fine stardust knots
+          const teal = clamp((fbm(u * 1.2 + 0.4, v * 1.2 + 0.9) - 0.35) * 2.2, 0, 1);
+          const knot = Math.pow(clamp((f2 * 0.6 + micro * 0.4 - 0.56) * 2.8, 0, 1), 2.0);
+          d[idx] = clamp(density * (36 - teal * 16) + knot * 130, 0, 255);
+          d[idx + 1] = clamp(density * (168 + teal * 52) + knot * 215, 0, 255);
+          d[idx + 2] = clamp(density * (248 - teal * 35) + knot * 255, 0, 255);
+          d[idx + 3] = clamp(density * 210, 0, 255);
+        }
+      }
+    }
+    g.putImageData(img, 0, 0);
+
+    if (mode === 'filament') {
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 160; i++) {
+        const a = rand() * TAU;
+        const rr = Math.pow(rand(), 0.7) * 0.78;
+        const px = (0.5 + 0.5 * rr * Math.cos(a)) * size;
+        const py = (0.5 + 0.5 * rr * Math.sin(a)) * size;
+        const b = (0.35 + 0.65 * rand()) * (1 - rr);
+        g.fillStyle = rand() < 0.3 ? `rgba(255,240,210,${b.toFixed(2)})` : `rgba(180,238,255,${b.toFixed(2)})`;
+        g.fillRect(px, py, 1.4, 1.4);
+      }
+      g.globalCompositeOperation = 'source-over';
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  const makeDiffractionStarTex = () => {
+    const s = 128;
+    const c = document.createElement('canvas');
+    c.width = s;
+    c.height = s;
+    const g = c.getContext('2d');
+    const rg = g.createRadialGradient(64, 64, 0, 64, 64, 56);
+    rg.addColorStop(0, 'rgba(255,255,255,1)');
+    rg.addColorStop(0.14, 'rgba(195,240,255,0.92)');
+    rg.addColorStop(0.36, 'rgba(56,189,248,0.34)');
+    rg.addColorStop(1, 'rgba(14,165,233,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, s, s);
+    // Crisp 4-point optical spikes
+    for (const [w, h] of [[116, 2.2], [2.2, 116]]) {
+      const lg = g.createLinearGradient(64 - w / 2, 64 - h / 2, 64 + w / 2, 64 + h / 2);
+      lg.addColorStop(0, 'rgba(125,211,252,0)');
+      lg.addColorStop(0.5, 'rgba(255,255,255,0.95)');
+      lg.addColorStop(1, 'rgba(125,211,252,0)');
+      g.fillStyle = lg;
+      g.fillRect(64 - w / 2, 64 - h / 2, w, h);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  const cumulusTexA = makeCloudTex('cumulus');
+  const cumulusTexB = makeCloudTex('cumulus');
+  const filamentTexA = makeCloudTex('filament');
+  const filamentTexB = makeCloudTex('filament');
+  const diffStarTex = makeDiffractionStarTex();
+
+  // 1. Midground billowing cumulus dust clouds (lower-right & perimeter framing, closer than skybox)
+  const cumulusSpecs = [
+    [2900, -1450, -9600, 3900, 0.86],
+    [4300, -1750, -11200, 4400, 0.82],
+    [-4600, -1800, -10800, 3600, 0.72],
+    [6200, 650, -8200, 3800, 0.68],
+    [-6400, 950, -7600, 3600, 0.68],
+    [4800, -1200, -2400, 3800, 0.74],
+    [-5100, -1350, -1200, 3800, 0.72],
+    [5400, 800, 3200, 4000, 0.66],
+  ];
+  cumulusSpecs.forEach(([x, y, z, scale, op], idx) => {
+    const mat = new THREE.SpriteMaterial({
+      map: idx % 2 === 0 ? cumulusTexA : cumulusTexB,
+      transparent: true,
+      opacity: op,
+      depthWrite: false,
+      fog: false,
+      rotation: (rand() - 0.5) * 0.6,
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.position.set(x, y, z);
+    sp.scale.set(scale * 1.28, scale * 0.92, 1);
+    group.add(sp);
+  });
+
+  // 2. Luminous cyan & emerald-teal filament plumes at medium distance
+  const filamentSpecs = [
+    [650, 1950, -11400, 4600, 0.52],
+    [2200, 1300, -10200, 3800, 0.44],
+    [-2100, -1200, -9800, 3600, 0.38],
+    [-4800, 400, -6200, 4200, 0.48],
+    [4900, 300, -5600, 4200, 0.46],
+    [-4200, 900, -1800, 4400, 0.46],
+    [4500, -500, 1800, 4200, 0.44],
+    [-1600, 1700, 2600, 4000, 0.42],
+  ];
+  filamentSpecs.forEach(([x, y, z, scale, op], idx) => {
+    const mat = new THREE.SpriteMaterial({
+      map: idx % 2 === 0 ? filamentTexA : filamentTexB,
+      transparent: true,
+      opacity: op,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      rotation: rand() * TAU,
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.position.set(x, y, z);
+    sp.scale.set(scale * 1.35, scale * 0.9, 1);
+    group.add(sp);
+  });
+
+  // 3. Crisp 4-point diffraction hero stars in 3D midground
+  const heroStarCoords = [
+    [-3800, 1650, -9200, 420], [1850, 2100, -10400, 480], [-1450, 1100, -8800, 340],
+    [3200, 750, -9500, 380], [-4900, -450, -8400, 400], [5200, 1450, -7800, 420],
+    [-5800, 1200, -4200, 460], [5600, -800, -3600, 420], [-4200, -1100, 800, 380],
+    [4600, 1300, 2200, 420], [-2400, 1900, 3800, 400], [1900, -1400, 4400, 360],
+  ];
+  for (const [x, y, z, sc] of heroStarCoords) {
+    const mat = new THREE.SpriteMaterial({
+      map: diffStarTex,
+      color: rand() < 0.25 ? '#ffe7c2' : '#d8f3ff',
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.position.set(x, y, z);
+    sp.scale.set(sc, sc, 1);
+    group.add(sp);
+  }
+
+  // 4. Midground 3D star-cluster points for parallax depth along the Star corridor
+  const pCount = 520;
+  const pPos = new Float32Array(pCount * 3);
+  const pCol = new Float32Array(pCount * 3);
+  const pSz = new Float32Array(pCount);
+  const pPh = new Float32Array(pCount);
+  const pSp = new Float32Array(pCount);
+  for (let i = 0; i < pCount; i++) {
+    const a = rand() * TAU;
+    const rad = 2800 + rand() * 6800;
+    pPos[i * 3] = rad * Math.cos(a);
+    pPos[i * 3 + 1] = rad * Math.sin(a) * 0.72;
+    pPos[i * 3 + 2] = -13000 + rand() * 19000;
+    pSz[i] = rand() > 0.9 ? 46 + rand() * 22 : 22 + rand() * 18;
+    pPh[i] = rand() * TAU;
+    pSp[i] = 1.4 + rand() * 2.2;
+    const t = rand();
+    if (t < 0.22) {
+      pCol[i * 3] = 1.0; pCol[i * 3 + 1] = 0.88; pCol[i * 3 + 2] = 0.72;
+    } else if (t < 0.65) {
+      pCol[i * 3] = 0.68; pCol[i * 3 + 1] = 0.90; pCol[i * 3 + 2] = 1.0;
+    } else {
+      pCol[i * 3] = 0.95; pCol[i * 3 + 1] = 0.98; pCol[i * 3 + 2] = 1.0;
+    }
+  }
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  pGeo.setAttribute('aColor', new THREE.BufferAttribute(pCol, 3));
+  pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSz, 1));
+  pGeo.setAttribute('aPhase', new THREE.BufferAttribute(pPh, 1));
+  pGeo.setAttribute('aSpeed', new THREE.BufferAttribute(pSp, 1));
+  const pMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uHeight: { value: 720 } },
+    vertexShader: `
+      uniform float uTime;
+      uniform float uHeight;
+      attribute vec3 aColor;
+      attribute float aSize;
+      attribute float aPhase;
+      attribute float aSpeed;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main() {
+        vColor = aColor;
+        vTwinkle = 0.35 + 0.65 * smoothstep(-0.4, 0.85, sin(uTime * aSpeed + aPhase));
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = clamp(aSize * uHeight / max(1.0, -mvPosition.z), 1.4, 7.5);
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main() {
+        vec2 d = gl_PointCoord - 0.5;
+        float r = length(d) * 2.0;
+        if (r > 1.0) discard;
+        float glow = exp(-r * r * 7.5);
+        gl_FragColor = vec4(vColor * glow * vTwinkle, glow * vTwinkle);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const pts = new THREE.Points(pGeo, pMat);
+  group.userData.points = pts;
+  group.add(pts);
+
+  return group;
+}
+
 function initRaceWebglBg(canvas) {
   if (initialized) return true;
   if (webglFailed) return false;
@@ -949,6 +1239,10 @@ function initRaceWebglBg(canvas) {
     starThirdGalaxyMesh.visible = false;
     scene.add(starThirdGalaxyMesh);
 
+    starDetailGroup = buildStarDetailGroup();
+    starDetailGroup.visible = false;
+    scene.add(starDetailGroup);
+
     orbitNebulaGroup = buildOrbitNebulaGroup();
     orbitNebulaGroup.visible = false;
     scene.add(orbitNebulaGroup);
@@ -1144,8 +1438,14 @@ export function renderWebglRaceBg() {
   }
 
   if (orbitStarfield && orbitStarfield.visible) {
-    orbitStarfield.material.uniforms.uTime.value = reducedMotionQuery?.matches ? 0 : performance.now() * 0.001;
-    orbitStarfield.material.uniforms.uHeight.value = H * (renderer.getPixelRatio() || 1);
+    const tNow = reducedMotionQuery?.matches ? 0 : performance.now() * 0.001;
+    const hPx = H * (renderer.getPixelRatio() || 1);
+    orbitStarfield.material.uniforms.uTime.value = tNow;
+    orbitStarfield.material.uniforms.uHeight.value = hPx;
+    if (starDetailGroup && starDetailGroup.visible && starDetailGroup.userData.points) {
+      starDetailGroup.userData.points.material.uniforms.uTime.value = tNow;
+      starDetailGroup.userData.points.material.uniforms.uHeight.value = hPx;
+    }
   }
 
   const placeTrackRelativeTo = (camWorldX, camWorldY, camWorldZ, localCamX, localCamY, localCamZ) => {
