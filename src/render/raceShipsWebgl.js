@@ -174,13 +174,42 @@ export function createRaceShipsLayer() {
     return entry;
   }
 
+  function syncLighting(kind) {
+    if (kind === 'duel') {
+      hemi.color.setHex(0xffe2b0);
+      hemi.groundColor.setHex(0x3b1e08);
+      hemi.intensity = 2.4;
+      keyLight.color.setHex(0xffb347);
+      keyLight.intensity = 2.85;
+      rimLight.color.setHex(0xff7a2f);
+      rimLight.intensity = 1.35;
+    } else if (kind === 'highway' || kind === 'fork') {
+      hemi.color.setHex(0xd6ecff);
+      hemi.groundColor.setHex(0x0c1e3a);
+      hemi.intensity = 2.4;
+      keyLight.color.setHex(0x8fd3ff);
+      keyLight.intensity = 2.85;
+      rimLight.color.setHex(0x38bdf8);
+      rimLight.intensity = 1.35;
+    } else {
+      hemi.color.setHex(0xffc6c6);
+      hemi.groundColor.setHex(0x2d0f1a);
+      hemi.intensity = 2.4;
+      keyLight.color.setHex(0xff968d);
+      keyLight.intensity = 2.8;
+      rimLight.color.setHex(0x7dd3fc);
+      rimLight.intensity = 1.15;
+    }
+  }
+
   function update(isRear = false) {
-    const { player, bots, phase, finishFilm, clock } = state;
+    const { player, bots, phase, finishFilm, clock, race } = state;
     if (!player) {
       root.visible = false;
       return;
     }
     root.visible = true;
+    syncLighting(race?.kind);
 
     syncPlayerShip();
     const px = player.x * LANE;

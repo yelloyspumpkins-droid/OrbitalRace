@@ -8,6 +8,79 @@ import { getAlpha3Mesh } from '../data/alpha3Mesh.js';
 import { currentBaseBayId } from '../ui/dom.js';
 import { equippedShipSkin } from '../game/economy.js';
 
+function computeSmoothNormals(pos, indices = null, creaseDot = 0.38) {
+  const nVerts = pos.length / 3;
+  const nTris = indices ? indices.length / 3 : nVerts / 3;
+  const faceNorms = new Float32Array(nTris * 3);
+  const posKey = new Int32Array(nVerts);
+  const accum = new Map();
+
+  for (let i = 0; i < nVerts; i++) {
+    // Spatial hash key at ~1mm precision to weld UV-seam / non-indexed duplicates
+    const kx = Math.round(pos[i * 3] * 800);
+    const ky = Math.round(pos[i * 3 + 1] * 800);
+    const kz = Math.round(pos[i * 3 + 2] * 800);
+    const key = `${kx},${ky},${kz}`;
+    let bucket = accum.get(key);
+    if (!bucket) {
+      bucket = [0, 0, 0, accum.size];
+      accum.set(key, bucket);
+    }
+    posKey[i] = bucket[3];
+  }
+  const buckets = Array.from(accum.values());
+
+  for (let t = 0; t < nTris; t++) {
+    const i0 = indices ? indices[t * 3] : t * 3;
+    const i1 = indices ? indices[t * 3 + 1] : t * 3 + 1;
+    const i2 = indices ? indices[t * 3 + 2] : t * 3 + 2;
+    const ax = pos[i0 * 3], ay = pos[i0 * 3 + 1], az = pos[i0 * 3 + 2];
+    const bx = pos[i1 * 3] - ax, by = pos[i1 * 3 + 1] - ay, bz = pos[i1 * 3 + 2] - az;
+    const cx = pos[i2 * 3] - ax, cy = pos[i2 * 3 + 1] - ay, cz = pos[i2 * 3 + 2] - az;
+    const nx = by * cz - bz * cy;
+    const ny = bz * cx - bx * cz;
+    const nz = bx * cy - by * cx;
+    faceNorms[t * 3] = nx;
+    faceNorms[t * 3 + 1] = ny;
+    faceNorms[t * 3 + 2] = nz;
+    for (const vi of [i0, i1, i2]) {
+      const b = buckets[posKey[vi]];
+      b[0] += nx;
+      b[1] += ny;
+      b[2] += nz;
+    }
+  }
+
+  for (const b of buckets) {
+    const len = Math.hypot(b[0], b[1], b[2]) || 1;
+    b[0] /= len;
+    b[1] /= len;
+    b[2] /= len;
+  }
+
+  const out = new Float32Array(nVerts * 3);
+  for (let t = 0; t < nTris; t++) {
+    const fnx = faceNorms[t * 3], fny = faceNorms[t * 3 + 1], fnz = faceNorms[t * 3 + 2];
+    const flen = Math.hypot(fnx, fny, fnz) || 1;
+    const ux = fnx / flen, uy = fny / flen, uz = fnz / flen;
+    for (let k = 0; k < 3; k++) {
+      const vi = indices ? indices[t * 3 + k] : t * 3 + k;
+      const b = buckets[posKey[vi]];
+      const dot = b[0] * ux + b[1] * uy + b[2] * uz;
+      if (dot >= creaseDot) {
+        out[vi * 3] = b[0];
+        out[vi * 3 + 1] = b[1];
+        out[vi * 3 + 2] = b[2];
+      } else {
+        out[vi * 3] = ux;
+        out[vi * 3 + 1] = uy;
+        out[vi * 3 + 2] = uz;
+      }
+    }
+  }
+  return out;
+}
+
 let cachedHullGeo = null;
 export function buildShipGeometry() {
   if (cachedHullGeo) return cachedHullGeo;
@@ -40,10 +113,12 @@ export function buildShipGeometry() {
       }
     }
   }
+  const posArr = new Float32Array(pos);
+  const nrmArr = computeSmoothNormals(posArr, null, 0.35);
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nrmArr, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.computeVertexNormals();
   cachedHullGeo = geo;
   return geo;
 }
@@ -136,26 +211,24 @@ function buildPlaceholderShipGroup(bayId) {
 const customGeoCache = new Map();
 function buildCustomShipGeometry(cacheKey, meshData) {
   if (customGeoCache.has(cacheKey)) return customGeoCache.get(cacheKey);
-  const { coords, norms, uvs, faces } = meshData;
+  const { coords, uvs, faces } = meshData;
   const nVerts = coords.length / 3;
   const pos = new Float32Array(nVerts * 3);
-  const nrm = new Float32Array(nVerts * 3);
   const uvArr = new Float32Array(nVerts * 2);
   for (let i = 0; i < nVerts; i++) {
     pos[i * 3] = coords[i * 3] / 2000;
     pos[i * 3 + 1] = coords[i * 3 + 1] / 2000;
     pos[i * 3 + 2] = coords[i * 3 + 2] / 2000;
-    nrm[i * 3] = norms[i * 3] / 127;
-    nrm[i * 3 + 1] = norms[i * 3 + 1] / 127;
-    nrm[i * 3 + 2] = norms[i * 3 + 2] / 127;
     uvArr[i * 2] = uvs[i * 2] / 65535;
     uvArr[i * 2 + 1] = uvs[i * 2 + 1] / 65535;
   }
+  const idxArr = new Uint16Array(faces);
+  const nrm = computeSmoothNormals(pos, idxArr, 0.25);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
-  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(faces), 1));
+  geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
   customGeoCache.set(cacheKey, geo);
   return geo;
 }
@@ -181,9 +254,9 @@ export function createEquippedShipGroup(bayId = currentBaseBayId()) {
       tex.flipY = false;
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.needsUpdate = true;
-      mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.24, roughness: 0.52, side: THREE.DoubleSide });
+      mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.16, roughness: 0.64, side: THREE.DoubleSide });
     } else {
-      mat = new THREE.MeshStandardMaterial({ color: customSpec.fallback, metalness: 0.35, roughness: 0.45, side: THREE.DoubleSide });
+      mat = new THREE.MeshStandardMaterial({ color: customSpec.fallback, metalness: 0.25, roughness: 0.58, side: THREE.DoubleSide });
     }
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = true;
@@ -200,9 +273,9 @@ export function createEquippedShipGroup(bayId = currentBaseBayId()) {
       tex.flipY = false;
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.needsUpdate = true;
-      mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.22, roughness: 0.56, side: THREE.DoubleSide });
+      mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.16, roughness: 0.64, side: THREE.DoubleSide });
     } else {
-      mat = new THREE.MeshStandardMaterial({ color: skin.hullTint || '#b91c3b', metalness: 0.28, roughness: 0.52, side: THREE.DoubleSide });
+      mat = new THREE.MeshStandardMaterial({ color: skin.hullTint || '#b91c3b', metalness: 0.22, roughness: 0.6, side: THREE.DoubleSide });
     }
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = true;
