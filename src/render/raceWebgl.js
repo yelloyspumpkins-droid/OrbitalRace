@@ -667,14 +667,14 @@ function makeStarSpiralGalaxyTexture() {
       const dustPhase = 2 * ang - 6.6 * logR - 0.92 + (turb - 0.5) * 2.4;
       const dustLane = Math.pow(0.5 + 0.5 * Math.cos(dustPhase), 5.6) * clamp((r - 0.05) * 4.5, 0, 1) * clamp((fine - 0.18) * 1.7, 0, 1);
 
-      const core = Math.exp(-r * 8.4) * 1.55 + Math.exp(-r * 3.4) * 0.44;
-      const armDensity = arm * env * (0.36 + 0.68 * fine) * (0.65 + 0.55 * micro) * (1 - dustLane * 0.92);
+      const core = Math.exp(-r * 13.5) * 1.15 + Math.exp(-r * 5.2) * 0.36;
+      const armDensity = arm * env * (0.34 + 0.70 * fine) * (0.62 + 0.58 * micro) * (1 - dustLane * 0.94);
       const cluster = Math.pow(clamp((fine * 0.6 + micro * 0.4 - 0.52) * 2.8, 0, 1), 2.2) * arm * env;
 
-      const red = clamp(core * 255 + armDensity * 36 + cluster * 135, 0, 255);
-      const green = clamp(core * 230 + armDensity * 142 + cluster * 205, 0, 255);
-      const blue = clamp(core * 182 + armDensity * 248 + cluster * 255, 0, 255);
-      const alpha = clamp((core * 1.25 + armDensity * 1.05 + env * 0.08) * 255, 0, 255);
+      const red = clamp(core * 255 + armDensity * 38 + cluster * 125, 0, 255);
+      const green = clamp(core * 218 + armDensity * 145 + cluster * 200, 0, 255);
+      const blue = clamp(core * 155 + armDensity * 248 + cluster * 255, 0, 255);
+      const alpha = clamp((core * 1.15 + armDensity * 1.05 + env * 0.06) * 255, 0, 255);
 
       const idx = (py * size + px) * 4;
       d[idx] = red;
@@ -685,9 +685,9 @@ function makeStarSpiralGalaxyTexture() {
   }
   g.putImageData(img, 0, 0);
 
-  // Draw 3,600 crisp pinpoint stars & bright OB star-clusters along the spiral arms
+  // Draw 7,500 crisp pinpoint stars & bright OB star-clusters along the spiral arms
   g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 3600; i++) {
+  for (let i = 0; i < 7500; i++) {
     const u = rand();
     const r = 0.05 + Math.pow(u, 0.72) * 0.88;
     const armIdx = i % 2;
@@ -818,32 +818,32 @@ function buildStarDetailGroup() {
         float f2 = fbm5(p * 2.9 + w * 2.6);
         float fine = noise2(p * 18.0 + w * 5.0) * 0.6 + noise2(p * 38.0 + w * 8.0) * 0.4;
 
-        // Translucent cosmic nebula gas & wispy ionized filaments (zero opaque clouds)
-        float gas = smoothstep(0.28, 0.74, f1 * 0.65 + f2 * 0.35) * radial;
-        float filament = smoothstep(0.36, 0.62, f2) * (0.45 + 0.55 * fine) * radial;
-        float dustVeil = smoothstep(0.42, 0.76, fbm5(p * 1.8 - w * 1.4));
-        float netGas = gas * (1.0 - dustVeil * 0.58);
+        // Translucent cosmic nebula gas & crisp wispy ionized filaments
+        float gas = smoothstep(0.32, 0.78, f1 * 0.62 + f2 * 0.38) * radial;
+        float filament = pow(clamp(smoothstep(0.34, 0.66, f2) * (0.40 + 0.60 * fine), 0.0, 1.0), 1.45) * radial;
+        float dustVeil = smoothstep(0.40, 0.74, fbm5(p * 1.9 - w * 1.5));
+        float netGas = gas * (1.0 - dustVeil * 0.65);
         if (netGas + filament < 0.01) discard;
 
         vec3 col;
         if (uMode < 0.5) {
           // IMG_0687: Luminous electric-blue/cyan ionized nebula wisps with warm rose-gold star embers
-          col = vec3(0.03, 0.26, 0.86) * netGas * 0.85;
-          col += vec3(0.20, 0.78, 1.0) * filament * (0.45 + 0.55 * netGas);
+          col = vec3(0.03, 0.28, 0.92) * netGas * 0.90;
+          col += vec3(0.24, 0.82, 1.0) * filament * (0.55 + 0.65 * netGas);
           float ember = exp(-dot(d - vec2(0.08, -0.22), d - vec2(0.08, -0.22)) * 6.0) * netGas;
-          col += vec3(0.85, 0.42, 0.32) * ember * 0.45;
+          col += vec3(0.95, 0.45, 0.35) * ember * 0.55;
         } else if (uMode < 1.5) {
           // IMG_0686: Glowing ice-cyan nebula core veiled by translucent dark dust lanes
-          float core = exp(-r * 2.2) * (1.0 - dustVeil * 0.65);
-          col = vec3(0.18, 0.68, 1.0) * core * 0.85 + vec3(0.04, 0.34, 0.88) * netGas * 0.75;
-          col += vec3(0.42, 0.88, 1.0) * filament * core * 0.65;
+          float core = exp(-r * 2.2) * (1.0 - dustVeil * 0.68);
+          col = vec3(0.20, 0.72, 1.0) * core * 0.90 + vec3(0.04, 0.34, 0.88) * netGas * 0.75;
+          col += vec3(0.48, 0.92, 1.0) * filament * core * 0.75;
         } else {
           // Emerald-teal & sapphire cosmic nebula wisps
-          col = vec3(0.02, 0.46, 0.58) * netGas * 0.80;
-          col += vec3(0.16, 0.82, 0.88) * filament * 0.75;
+          col = vec3(0.02, 0.48, 0.60) * netGas * 0.85;
+          col += vec3(0.18, 0.86, 0.92) * filament * 0.85;
         }
 
-        float alpha = clamp((netGas * 0.75 + filament * 0.55) * uOpacity, 0.0, 0.78);
+        float alpha = clamp((netGas * 0.78 + filament * 0.65) * uOpacity, 0.0, 0.82);
         gl_FragColor = vec4(col * alpha, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -856,19 +856,19 @@ function buildStarDetailGroup() {
     fog: false,
   });
 
-  // Midground 3D volumetric cloud slabs framing the perimeter without obscuring galaxies or track center
+  // Midground 3D volumetric nebula slabs framing the perimeter
   const cloudPlacements = [
     // Forward perimeter framing (z = -9600..-10400)
-    { pos: [2150, -960, -9600], size: [2500, 1950], rot: [0.10, -0.32, -0.22], seed: [1.2, 3.4, 0], mode: 0, op: 0.80, light: [-0.85, 0.75] },
-    { pos: [-2150, -940, -9800], size: [2500, 1900], rot: [0.08, 0.34, 0.20], seed: [5.7, 2.1, 0], mode: 2, op: 0.76, light: [0.85, 0.65] },
-    { pos: [340, 1180, -10400], size: [2700, 1850], rot: [0.18, -0.08, 0.12], seed: [8.4, 6.2, 0], mode: 1, op: 0.78, light: [0.2, -0.85] },
-    { pos: [-1950, 1080, -10000], size: [2300, 1800], rot: [0.15, 0.24, -0.16], seed: [3.1, 9.5, 0], mode: 0, op: 0.74, light: [0.75, -0.55] },
+    { pos: [2150, -960, -9600], size: [2600, 2000], rot: [0.10, -0.32, -0.22], seed: [1.2, 3.4, 0], mode: 0, op: 0.85, light: [-0.85, 0.75] },
+    { pos: [-2150, -940, -9800], size: [2600, 1950], rot: [0.08, 0.34, 0.20], seed: [5.7, 2.1, 0], mode: 2, op: 0.82, light: [0.85, 0.65] },
+    { pos: [340, 1180, -10400], size: [2800, 1900], rot: [0.18, -0.08, 0.12], seed: [8.4, 6.2, 0], mode: 1, op: 0.84, light: [0.2, -0.85] },
+    { pos: [-1950, 1080, -10000], size: [2400, 1850], rot: [0.15, 0.24, -0.16], seed: [3.1, 9.5, 0], mode: 0, op: 0.80, light: [0.75, -0.55] },
     // Mid-track & side-banking landmarks (visible when turning/flying along corridor)
-    { pos: [-2700, 260, -5600], size: [2700, 2100], rot: [0.05, 1.15, 0.15], seed: [11.3, 4.7, 0], mode: 0, op: 0.80, light: [0.65, 0.75] },
-    { pos: [2800, -300, -5200], size: [2700, 2100], rot: [-0.08, -1.12, -0.18], seed: [14.8, 7.3, 0], mode: 1, op: 0.78, light: [-0.75, 0.65] },
-    { pos: [-2600, -520, -1400], size: [2600, 2000], rot: [0.10, 1.25, -0.12], seed: [19.2, 1.8, 0], mode: 2, op: 0.78, light: [0.85, 0.55] },
-    { pos: [2700, 480, 1600], size: [2700, 2050], rot: [-0.06, -1.20, 0.20], seed: [22.5, 5.4, 0], mode: 0, op: 0.78, light: [-0.65, 0.75] },
-    { pos: [-2300, 820, 3800], size: [2500, 1950], rot: [0.15, 0.85, 0.10], seed: [27.1, 8.9, 0], mode: 1, op: 0.76, light: [0.55, -0.65] },
+    { pos: [-2700, 260, -5600], size: [2700, 2100], rot: [0.05, 1.15, 0.15], seed: [11.3, 4.7, 0], mode: 0, op: 0.84, light: [0.65, 0.75] },
+    { pos: [2800, -300, -5200], size: [2700, 2100], rot: [-0.08, -1.12, -0.18], seed: [14.8, 7.3, 0], mode: 1, op: 0.82, light: [-0.75, 0.65] },
+    { pos: [-2600, -520, -1400], size: [2600, 2000], rot: [0.10, 1.25, -0.12], seed: [19.2, 1.8, 0], mode: 2, op: 0.82, light: [0.85, 0.55] },
+    { pos: [2700, 480, 1600], size: [2700, 2050], rot: [-0.06, -1.20, 0.20], seed: [22.5, 5.4, 0], mode: 0, op: 0.82, light: [-0.65, 0.75] },
+    { pos: [-2300, 820, 3800], size: [2500, 1950], rot: [0.15, 0.85, 0.10], seed: [27.1, 8.9, 0], mode: 1, op: 0.80, light: [0.55, -0.65] },
   ];
 
   for (const c of cloudPlacements) {
@@ -895,7 +895,7 @@ function buildStarDetailGroup() {
     rg.addColorStop(1, 'rgba(14,165,233,0)');
     g.fillStyle = rg;
     g.fillRect(0, 0, s, s);
-    for (const [w, h] of [[124, 3.2], [3.2, 124]]) {
+    for (const [w, h] of [[124, 2.2], [2.2, 124]]) {
       const lg = g.createLinearGradient(64 - w / 2, 64 - h / 2, 64 + w / 2, 64 + h / 2);
       lg.addColorStop(0, 'rgba(255,255,255,0)');
       lg.addColorStop(0.5, 'rgba(255,255,255,1)');
@@ -911,18 +911,18 @@ function buildStarDetailGroup() {
   const diffStarTex = makeDiffractionStarTex();
 
   const heroStarCoords = [
-    [-1150, 720, -8400, 380, '#cceeff'], [950, 820, -8800, 420, '#e0f4ff'],
-    [-680, 460, -8100, 320, '#ffe3a8'], [1380, -480, -8500, 350, '#cceeff'],
-    [-1450, -520, -8200, 360, '#ffe3a8'], [1850, 650, -7800, 370, '#d8f3ff'],
-    [-2600, 650, -4600, 410, '#cceeff'], [2500, -420, -4200, 360, '#ffe3a8'],
-    [-2400, -650, 800, 350, '#d8f3ff'], [2500, 750, 2200, 380, '#cceeff'],
+    [-1150, 720, -8400, 220, '#cceeff'], [950, 820, -8800, 250, '#e0f4ff'],
+    [-680, 460, -8100, 190, '#ffe3a8'], [1380, -480, -8500, 210, '#cceeff'],
+    [-1450, -520, -8200, 210, '#ffe3a8'], [1850, 650, -7800, 220, '#d8f3ff'],
+    [-2600, 650, -4600, 240, '#cceeff'], [2500, -420, -4200, 210, '#ffe3a8'],
+    [-2400, -650, 800, 210, '#d8f3ff'], [2500, 750, 2200, 220, '#cceeff'],
   ];
   for (const [x, y, z, sc, tint] of heroStarCoords) {
     const mat = new THREE.SpriteMaterial({
       map: diffStarTex,
       color: tint,
       transparent: true,
-      opacity: 0.94,
+      opacity: 0.72,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
@@ -1150,22 +1150,22 @@ function initRaceWebglBg(canvas) {
           if (uStarMode > 0.5) {
             float flow1 = fbm3(dir * 3.6 + q * 2.2);
             float flow2 = fbm3(dir * 8.4 + q * 2.8 + vec3(flow1 * 1.4, -flow1 * 1.1, flow1 * 0.8));
-            float microGas = fbm3(dir * 22.0 + vec3(flow2 * 1.8, flow1 * 1.5, -flow2 * 1.3));
-            float gas = smoothstep(0.22, 0.82, flow1 * 0.45 + flow2 * 0.35 + microGas * 0.20);
+            float microGas = fbm3(dir * 24.0 + vec3(flow2 * 1.8, flow1 * 1.5, -flow2 * 1.3));
+            float gas = smoothstep(0.32, 0.80, flow1 * 0.45 + flow2 * 0.35 + microGas * 0.20);
 
             float dustField = fbm3(dir * 5.2 + q * 1.6);
-            float softDust = smoothstep(0.32, 0.88, dustField);
-            float tealWave = smoothstep(0.32, 0.78, fbm3(dir * 4.2 + q * 1.5));
+            float softDust = smoothstep(0.30, 0.82, dustField);
+            float tealWave = smoothstep(0.34, 0.78, fbm3(dir * 4.2 + q * 1.5));
 
-            vec3 deepSpace = vec3(0.010, 0.028, 0.082);
-            vec3 sapphNeb = base.rgb * (0.55 + 0.75 * flow1) + vec3(0.02, 0.18, 0.48) * gas * (0.45 + 0.55 * cloudMask);
-            vec3 cyanGas = vec3(0.16, 0.64, 0.98) * (gas * gas) * (0.35 + 0.65 * cloudMask) * 0.72;
-            vec3 tealGas = vec3(0.04, 0.50, 0.54) * gas * tealWave * (0.30 + 0.70 * cloudMask) * 0.62;
+            vec3 deepSpace = vec3(0.003, 0.010, 0.032);
+            vec3 sapphNeb = base.rgb * (0.35 + 0.85 * flow1) + vec3(0.015, 0.14, 0.44) * gas * cloudMask;
+            vec3 cyanGas = vec3(0.14, 0.62, 0.98) * (gas * gas * gas) * cloudMask * 0.95;
+            vec3 tealGas = vec3(0.03, 0.48, 0.54) * (gas * gas) * tealWave * cloudMask * 0.70;
 
             vec3 starNeb = sapphNeb + cyanGas + tealGas;
-            starNeb = mix(starNeb, deepSpace + starNeb * 0.32, softDust * 0.64);
-            col = starNeb + deepSpace * (1.0 - cloudMask) * 0.45;
-            col *= 0.90;
+            starNeb = mix(starNeb, deepSpace + starNeb * 0.20, softDust * 0.78);
+            col = starNeb + deepSpace * (1.0 - cloudMask) * 0.55;
+            col *= 0.62;
           } else {
             col *= 0.55;
           }
@@ -1282,7 +1282,7 @@ const ROUTE_PALETTES = {
     rim: [0.28, 0.86, 1.0],
     voidTint: [0.14, 0.22, 0.56],
     nebula: ['#38bdf8', '#22d3ee', '#14b8a6', '#60a5fa', '#0ea5e9', '#67e8f9'],
-    galaxyTint: '#e0f2fe',
+    galaxyTint: '#fff7eb',
   },
   duel: {
     rim: [1.0, 0.72, 0.22],
@@ -1338,7 +1338,7 @@ function syncSkyDome(routeOverride = null) {
   for (const sprite of orbitNebulaGroup.children) {
     const idx = sprite.userData.colorIdx || 0;
     sprite.material.color.set(theme.nebula[idx % theme.nebula.length]);
-    sprite.material.opacity = isStar ? 0.065 : 0.06;
+    sprite.material.opacity = isStar ? 0.022 : 0.06;
     const p = isOrbit ? sprite.userData.orbitPos : sprite.userData.linearPos;
     if (p) sprite.position.set(p[0], p[1], p[2]);
   }
