@@ -18,6 +18,8 @@ let lastH = 0;
 let skyDome = null;
 let orbitSkyBox = null;
 let heroGalaxyMesh = null;
+let starSecondaryGalaxyMesh = null;
+let starMoonMesh = null;
 let orbitNebulaGroup = null;
 let orbitStarfield = null;
 let planetBastionMesh = null;
@@ -28,6 +30,7 @@ let lastRearCapture = -1;
 let lastDomeKey = '';
 const cachedCubeTex = {};
 let cachedGalaxyTex = null;
+let cachedStarGalaxyTex = null;
 let cachedNebulaRoundTex = null;
 let cachedNebulaWispTex = null;
 let cachedStarTex = null;
@@ -143,21 +146,24 @@ function makeOrbitCubeTexture(route = 'orbit') {
         const dust = fbm3(qx * 1.45 + 8.3, qy * 1.45 + 2.4, qz * 1.45 + 6.1);
         const ion = fbm3(dx * 1.15 + 3.6, dy * 1.15 + 9.2, dz * 1.15 + 4.4);
 
-        const latBand = 0.40 + 0.60 * Math.exp(-Math.pow(dy / 0.68, 2));
-        const cloud = smooth((base - 0.30) * 1.95) * latBand;
-        const filament = Math.pow(clamp(ridge, 0, 1), 3.4) * cloud;
-        const dustMask = smooth((dust - 0.44) * 5.2) * 0.92;
+        const latBand = route === 'star'
+          ? 0.34 + 0.66 * Math.exp(-Math.pow((dy * 0.82 - dx * 0.57) / 0.58, 2))
+          : 0.40 + 0.60 * Math.exp(-Math.pow(dy / 0.68, 2));
+        const cloud = smooth((base - 0.30) * (route === 'star' ? 2.15 : 1.95)) * latBand;
+        const filament = Math.pow(clamp(ridge, 0, 1), route === 'star' ? 2.9 : 3.4) * cloud;
+        const dustMask = smooth((dust - 0.44) * (route === 'star' ? 5.8 : 5.2)) * 0.92;
         const rim = Math.exp(-Math.pow((dust - 0.45) / 0.032, 2)) * cloud;
         const net = cloud * (1 - dustMask);
-        const ionPocket = Math.pow(clamp((ion - 0.54) * 2.8, 0, 1), 1.8) * net;
+        const ionPocket = Math.pow(clamp((ion - 0.52) * 2.8, 0, 1), 1.8) * net;
         const voidNoise = fbm3(dx * 0.9 + 6.1, dy * 0.9 + 1.9, dz * 0.9 + 8.4);
         const voidTint = smooth((voidNoise - 0.43) * 3.2) * (0.45 + 0.55 * ion) * (1 - clamp(net * 2.2, 0, 1));
 
         const idx = (py * size + px) * 4;
         if (route === 'star') {
-          d[idx] = clamp(2 + net * 18 + filament * 48 + rim * 42 + ionPocket * 85 + voidTint * 16, 0, 255);
-          d[idx + 1] = clamp(3 + net * 92 + filament * 145 + rim * 120 + ionPocket * 42 + voidTint * 24, 0, 255);
-          d[idx + 2] = clamp(6 + net * 175 + filament * 155 + rim * 135 + ionPocket * 125 + voidTint * 68, 0, 255);
+          const tealPocket = Math.pow(clamp((0.46 - ion) * 2.9, 0, 1), 1.7) * net;
+          d[idx] = clamp(2 + net * 14 + filament * 64 + rim * 78 + ionPocket * 62 + tealPocket * 14 + voidTint * 12, 0, 255);
+          d[idx + 1] = clamp(4 + net * 108 + filament * 168 + rim * 165 + ionPocket * 58 + tealPocket * 135 + voidTint * 28, 0, 255);
+          d[idx + 2] = clamp(8 + net * 195 + filament * 190 + rim * 180 + ionPocket * 140 + tealPocket * 95 + voidTint * 74, 0, 255);
         } else if (route === 'duel') {
           d[idx] = clamp(4 + net * 170 + filament * 150 + rim * 135 - ionPocket * 20 + voidTint * 14, 0, 255);
           d[idx + 1] = clamp(2 + net * 98 + filament * 112 + rim * 88 - ionPocket * 10 + voidTint * 20, 0, 255);
@@ -586,6 +592,141 @@ function makeSpiralGalaxyTexture() {
   return tex;
 }
 
+// High-contrast sapphire/cyan spiral galaxy with warm-gold core & crisp star-cluster speckles for Star track
+function makeStarSpiralGalaxyTexture() {
+  const size = 1024;
+  const N = 32;
+  let seed = 0x8d41f92b;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const make2D = (gSize) => {
+    const g = new Float32Array(gSize * gSize);
+    for (let i = 0; i < g.length; i++) g[i] = rand();
+    return (u, v) => {
+      const fx = (((u % 1) + 1) % 1) * gSize;
+      const fy = (((v % 1) + 1) % 1) * gSize;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const x1 = (x0 + 1) % gSize;
+      const y1 = (y0 + 1) % gSize;
+      const tx = fx - x0;
+      const ty = fy - y0;
+      const sx = tx * tx * (3 - 2 * tx);
+      const sy = ty * ty * (3 - 2 * ty);
+      const n00 = g[y0 * gSize + x0];
+      const n10 = g[y0 * gSize + x1];
+      const n01 = g[y1 * gSize + x0];
+      const n11 = g[y1 * gSize + x1];
+      return (n00 + (n10 - n00) * sx) + ((n01 + (n11 - n01) * sx) - (n00 + (n10 - n00) * sx)) * sy;
+    };
+  };
+  const nA = make2D(N);
+  const nB = make2D(N * 2);
+  const nC = make2D(N * 4);
+  const nD = make2D(N * 8);
+  const fbm2 = (u, v) => nA(u, v) * 0.44 + nB(u, v) * 0.28 + nC(u, v) * 0.18 + nD(u, v) * 0.10;
+
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d');
+  const img = g.createImageData(size, size);
+  const d = img.data;
+
+  for (let py = 0; py < size; py++) {
+    const ny = (py / (size - 1)) * 2 - 1;
+    for (let px = 0; px < size; px++) {
+      const nx = (px / (size - 1)) * 2 - 1;
+      const rx = nx * 0.90 + ny * 0.36;
+      const ry = (ny * 0.90 - nx * 0.36) * 1.56;
+      const r = Math.hypot(rx, ry);
+      if (r >= 1) continue;
+
+      const ang = Math.atan2(ry, rx);
+      const env = Math.pow(clamp(1 - r, 0, 1), 1.48);
+      const turb = fbm2(rx * 1.6 + 0.3, ry * 1.6 + 0.8);
+      const fine = fbm2(rx * 4.6 + 0.1, ry * 4.6 + 0.6);
+
+      const logR = Math.log(r + 0.048);
+      const phase1 = 2 * ang - 6.0 * logR + (turb - 0.5) * 2.1;
+      const phase2 = 2 * ang - 6.0 * logR - 0.62 + (fine - 0.5) * 1.7;
+      const arm = Math.pow(0.5 + 0.5 * Math.cos(phase1), 2.3) * 0.82 + Math.pow(0.5 + 0.5 * Math.cos(phase2), 3.4) * 0.42;
+
+      const dustPhase = 2 * ang - 6.0 * logR - 0.84 + (turb - 0.5) * 2.3;
+      const dustLane = Math.pow(0.5 + 0.5 * Math.cos(dustPhase), 5.2) * clamp((r - 0.05) * 4.2, 0, 1) * clamp((fine - 0.22) * 1.6, 0, 1);
+
+      const core = Math.exp(-r * 7.2) * 1.42 + Math.exp(-r * 2.9) * 0.48;
+      const armDensity = arm * env * (0.42 + 0.64 * fine) * (1 - dustLane * 0.84);
+      const cluster = Math.pow(clamp((fine - 0.56) * 2.6, 0, 1), 2.1) * arm * env;
+
+      const red = clamp(core * 255 + armDensity * 52 + cluster * 110, 0, 255);
+      const green = clamp(core * 232 + armDensity * 168 + cluster * 195, 0, 255);
+      const blue = clamp(core * 192 + armDensity * 245 + cluster * 240, 0, 255);
+      const alpha = clamp((core * 1.25 + armDensity * 1.05 + env * 0.14) * 255, 0, 255);
+
+      const idx = (py * size + px) * 4;
+      d[idx] = red;
+      d[idx + 1] = green;
+      d[idx + 2] = blue;
+      d[idx + 3] = alpha;
+    }
+  }
+  g.putImageData(img, 0, 0);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// Subtle dark moon with crisp cyan crescent rim for Star track
+function buildStarMoon() {
+  const geo = new THREE.SphereGeometry(1, 36, 24);
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      varying vec3 vLocalPos;
+      void main() {
+        vLocalPos = position;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vNormal = normalize(mat3(modelMatrix) * normal);
+        vViewDir = normalize(cameraPosition - worldPos.xyz);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      varying vec3 vLocalPos;
+      void main() {
+        vec3 N = normalize(vNormal);
+        vec3 V = normalize(vViewDir);
+        vec3 keyDir = normalize(vec3(-0.70, 0.56, 0.44));
+        float ndl = max(0.0, dot(N, keyDir));
+        float ndv = clamp(dot(N, V), 0.0, 1.0);
+        float fres = 1.0 - ndv;
+        float rim = fres * fres * fres * fres;
+        float surf = 0.5 + 0.5 * sin(vLocalPos.x * 11.0 + vLocalPos.y * 7.0) * cos(vLocalPos.z * 9.0);
+        vec3 col = vec3(0.015, 0.03, 0.065) * (0.7 + 0.3 * surf);
+        col += vec3(0.16, 0.52, 0.78) * ndl * 0.48;
+        col += vec3(0.45, 0.88, 1.0) * rim * (0.35 + 1.15 * ndl);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(2200, 2900, -15800);
+  mesh.scale.setScalar(560);
+  mesh.visible = false;
+  return mesh;
+}
+
 function initRaceWebglBg(canvas) {
   if (initialized) return true;
   if (webglFailed) return false;
@@ -619,6 +760,7 @@ function initRaceWebglBg(canvas) {
         uRimColor: { value: new THREE.Vector3(0.95, 0.34, 0.38) },
         uVoidTint: { value: new THREE.Vector3(0.16, 0.28, 0.52) },
         uTime: { value: 0 },
+        uStarMode: { value: 0 },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -633,6 +775,7 @@ function initRaceWebglBg(canvas) {
         uniform vec3 uRimColor;
         uniform vec3 uVoidTint;
         uniform float uTime;
+        uniform float uStarMode;
         varying vec3 vDir;
 
         float hash31(vec3 p) {
@@ -709,7 +852,18 @@ function initRaceWebglBg(canvas) {
           col += base.rgb * wisps * (0.48 + 0.92 * cloudMask) * (0.65 + 0.55 * dustRift);
           col += uRimColor * rim * cloudMask * (0.28 + 0.24 * dustRift);
           col += uVoidTint * wisps * (1.0 - cloudMask) * 0.14;
-          col *= 0.55;
+          if (uStarMode > 0.5) {
+            float billow = smoothstep(0.36, 0.82, f);
+            float billowEdge = (f - 0.52) / 0.036;
+            float billowRim = exp(-(billowEdge * billowEdge));
+            float tealWave = smoothstep(0.42, 0.74, noise3(dir * 5.2 + q * 1.4));
+            col *= (0.72 + 0.75 * billow);
+            col += vec3(0.06, 0.54, 0.58) * wisps * cloudMask * tealWave * 0.52;
+            col += vec3(0.38, 0.88, 1.0) * billowRim * cloudMask * (0.45 + 0.45 * dustRift);
+            col *= 0.92;
+          } else {
+            col *= 0.55;
+          }
 
           // Subtle twinkling pinpoint stars & galactic stardust
           float dustMask = smoothstep(0.06, 0.40, lum + wisps * 0.35);
@@ -718,8 +872,9 @@ function initRaceWebglBg(canvas) {
           float s3 = starLayer(dir + vec3(0.61, 0.13, 0.83), 460.0, 0.93 - 0.16 * dustMask);
           vec3 starCol1 = mix(vec3(0.85, 0.92, 1.0), vec3(1.0, 0.88, 0.82), hash31(floor(dir * 145.0)));
           vec3 starCol2 = mix(uRimColor * 0.75 + vec3(0.35), vec3(1.0, 0.94, 0.90), dustMask);
-          col += starCol1 * s1 * 0.84;
-          col += starCol2 * (s2 * 0.64 + s3 * 0.48) * (0.45 + 0.78 * dustMask);
+          float starBoost = uStarMode > 0.5 ? 1.28 : 1.0;
+          col += starCol1 * s1 * 0.84 * starBoost;
+          col += starCol2 * (s2 * 0.64 + s3 * 0.48) * (0.45 + 0.78 * dustMask) * starBoost;
 
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
@@ -734,6 +889,7 @@ function initRaceWebglBg(canvas) {
     scene.add(orbitSkyBox);
 
     if (!cachedGalaxyTex) cachedGalaxyTex = makeSpiralGalaxyTexture();
+    if (!cachedStarGalaxyTex) cachedStarGalaxyTex = makeStarSpiralGalaxyTexture();
     const galGeo = new THREE.PlaneGeometry(9200, 9200);
     const galMat = new THREE.MeshBasicMaterial({
       map: cachedGalaxyTex,
@@ -747,6 +903,23 @@ function initRaceWebglBg(canvas) {
     heroGalaxyMesh.lookAt(0, 0, 0);
     heroGalaxyMesh.visible = false;
     scene.add(heroGalaxyMesh);
+
+    const secGalGeo = new THREE.PlaneGeometry(7800, 7800);
+    const secGalMat = new THREE.MeshBasicMaterial({
+      map: cachedStarGalaxyTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    starSecondaryGalaxyMesh = new THREE.Mesh(secGalGeo, secGalMat);
+    starSecondaryGalaxyMesh.position.set(6800, -1000, -15500);
+    starSecondaryGalaxyMesh.lookAt(0, 0, -6000);
+    starSecondaryGalaxyMesh.visible = false;
+    scene.add(starSecondaryGalaxyMesh);
+
+    starMoonMesh = buildStarMoon();
+    scene.add(starMoonMesh);
 
     orbitNebulaGroup = buildOrbitNebulaGroup();
     orbitNebulaGroup.visible = false;
@@ -785,10 +958,10 @@ const ROUTE_PALETTES = {
     galaxyTint: '#ffffff',
   },
   star: {
-    rim: [0.28, 0.82, 1.0],
-    voidTint: [0.22, 0.18, 0.55],
-    nebula: ['#38bdf8', '#22d3ee', '#60a5fa', '#818cf8', '#0ea5e9', '#67e8f9'],
-    galaxyTint: '#a5d8ff',
+    rim: [0.28, 0.86, 1.0],
+    voidTint: [0.14, 0.22, 0.56],
+    nebula: ['#38bdf8', '#22d3ee', '#14b8a6', '#60a5fa', '#0ea5e9', '#67e8f9'],
+    galaxyTint: '#e0f2fe',
   },
   duel: {
     rim: [1.0, 0.72, 0.22],
@@ -805,20 +978,43 @@ function syncSkyDome(routeOverride = null) {
   lastDomeKey = route;
 
   const theme = ROUTE_PALETTES[route];
+  const isStar = route === 'star';
+  const isOrbit = route === 'orbit';
   skyDome.visible = false;
   orbitSkyBox.visible = true;
   orbitSkyBox.material.uniforms.uSky.value = makeOrbitCubeTexture(route);
   orbitSkyBox.material.uniforms.uRimColor.value.set(...theme.rim);
   orbitSkyBox.material.uniforms.uVoidTint.value.set(...theme.voidTint);
+  orbitSkyBox.material.uniforms.uStarMode.value = isStar ? 1.0 : 0.0;
 
   heroGalaxyMesh.visible = true;
+  heroGalaxyMesh.material.map = isStar ? cachedStarGalaxyTex : cachedGalaxyTex;
   heroGalaxyMesh.material.color.set(theme.galaxyTint);
+  heroGalaxyMesh.material.needsUpdate = true;
+  if (isStar) {
+    heroGalaxyMesh.position.set(-5400, 120, -14800);
+    heroGalaxyMesh.scale.set(1.12, 1.12, 1);
+    heroGalaxyMesh.lookAt(0, 0, -6000);
+    heroGalaxyMesh.rotateZ(-0.24);
+    starSecondaryGalaxyMesh.visible = true;
+    starSecondaryGalaxyMesh.position.set(3400, -850, -14800);
+    starSecondaryGalaxyMesh.scale.set(0.98, 0.98, 1);
+    starSecondaryGalaxyMesh.lookAt(0, 0, -6000);
+    starSecondaryGalaxyMesh.rotateZ(0.42);
+    starMoonMesh.visible = true;
+  } else {
+    heroGalaxyMesh.position.set(9200, 3800, -11200);
+    heroGalaxyMesh.scale.set(1, 1, 1);
+    heroGalaxyMesh.lookAt(0, 0, 0);
+    starSecondaryGalaxyMesh.visible = false;
+    starMoonMesh.visible = false;
+  }
 
   orbitNebulaGroup.visible = true;
-  const isOrbit = route === 'orbit';
   for (const sprite of orbitNebulaGroup.children) {
     const idx = sprite.userData.colorIdx || 0;
     sprite.material.color.set(theme.nebula[idx % theme.nebula.length]);
+    sprite.material.opacity = isStar ? 0.095 : 0.06;
     const p = isOrbit ? sprite.userData.orbitPos : sprite.userData.linearPos;
     if (p) sprite.position.set(p[0], p[1], p[2]);
   }
